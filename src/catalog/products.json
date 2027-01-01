@@ -394,6 +394,58 @@
       "measured": { "lengthMm": 215.9 }
     },
     {
+      "id": "brio.33463",
+      "maker": "BRIO",
+      "name": "T-Switch",
+      "itemNumber": "33463",
+      "typeId": "switch_t_left",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["T switch", "T-Switch track", "tee switch"],
+      "measured": {
+        "lengthMm": 216,
+        "radiusMm": 108,
+        "notes": "Inner curve radius about 88 mm."
+      }
+    },
+    {
+      "id": "brio.33307.h3",
+      "maker": "BRIO",
+      "name": "Curved Crossing",
+      "itemNumber": "33307-H3",
+      "typeId": "crossing_curved",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["H3 track", "curved crossing"],
+      "measured": { "radiusMm": 202 }
+    },
+    {
+      "id": "maple.10502",
+      "maker": "Maple Landmark",
+      "name": "2 inch Straight",
+      "itemNumber": "10502",
+      "typeId": "straight_2in",
+      "wikiUrl": "https://nametrains.maplelandmark.com/products/track-2-straight",
+      "aliases": ["NameTrains 2 inch", "Maple Landmark 2\""],
+      "measured": {
+        "lengthMm": 50.8,
+        "overallMm": 69.3,
+        "notes": "Maker lists overall 2.73 x 1.59 x 0.5 in, including connectors."
+      }
+    },
+    {
+      "id": "maple.10508",
+      "maker": "Maple Landmark",
+      "name": "8 inch Straight",
+      "itemNumber": "10508",
+      "typeId": "straight_8in",
+      "wikiUrl": "https://www.maplelandmark.com/products/track-8-straight",
+      "aliases": ["NameTrains 8 inch", "Maple Landmark 8\""],
+      "measured": {
+        "lengthMm": 203.2,
+        "overallMm": 221.7,
+        "notes": "Maker lists overall 8.73 x 1.59 x 0.5 in, including connectors."
+      }
+    },
+    {
       "id": "maple.10504",
       "maker": "Maple Landmark",
       "name": "4 inch Straight",
