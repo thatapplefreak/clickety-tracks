@@ -25,3 +25,8 @@ export function isTypingTarget(target: EventTarget | null): boolean {
     tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
   );
 }
+
+/** True when Space already does something on the focused control. */
+export function isPressable(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('button, a, summary') !== null;
+}

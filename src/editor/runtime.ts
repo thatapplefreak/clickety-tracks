@@ -1,6 +1,5 @@
 import { createEmptyWorkspace, placePiece, replaceLayout } from '../commands/workspace';
-import { activeLayout, createWorkspace } from '../layout/document';
-import { buildOvalLayout } from '../layout/samples';
+import { activeLayout } from '../layout/document';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
 import { PathHistory } from '../train/follower';
@@ -17,6 +16,7 @@ import { playbackFrame } from './playback';
 import { TrackScene } from './scene';
 import { TrackScene3D } from './scene3d';
 import type { TrainState } from '../layout/types';
+import { createFirstRunWorkspace } from '../ui/first-run';
 import { EditorHistory } from '../ui/history';
 import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
@@ -63,7 +63,9 @@ export class EditorRuntime {
   snapOk = false;
   playing = true;
   speedMmS = 90;
-  dragging: { id: string; dx: number; dy: number; z: number } | null = null;
+  /** `moved` is set once the drag has changed the layout and has an undo entry. */
+  dragging: { id: string; dx: number; dy: number; z: number; moved?: boolean } | null =
+    null;
   panning: { x: number; y: number } | null = null;
   pinch: { distance: number; angle: number } | null = null;
   pinchRotated = false;
@@ -71,6 +73,7 @@ export class EditorRuntime {
   lastEvents: SimEvent[] = [];
   lastWreckAlert = '';
   productSearch = '';
+  setSearch = '';
   histories: PathHistory[];
   savesEnabled: boolean;
   private readonly validate = createLayoutValidator();
@@ -90,6 +93,7 @@ export class EditorRuntime {
     this.savesEnabled = savesEnabled;
     this.ui = mountShell(root);
     this.scene = new TrackScene(this.ui.canvas);
+    this.scene.coveredPx = () => this.ui.dock.offsetHeight + 12;
     this.scene3d = new TrackScene3D(this.ui.canvas3d, createEditor3D(this));
     this.prefs = loadPrefs();
     applyTheme(this.prefs.theme, this.prefs.reducedMotion);
@@ -118,15 +122,18 @@ export class EditorRuntime {
       workspace = createEmptyWorkspace();
       warning = `Saved workspace could not be read and was left unchanged: ${loaded.error}`;
     } else {
-      workspace = createWorkspace(buildOvalLayout());
+      workspace = createFirstRunWorkspace();
     }
-    return new EditorRuntime(
+    const runtime = new EditorRuntime(
       root,
       store,
       workspace,
       warning,
       loaded.status !== 'corrupt',
     );
+    // Show the sample as it is, with no piece highlighted.
+    if (loaded.status === 'empty') runtime.selectedId = null;
+    return runtime;
   }
 
   start(): void {
@@ -348,6 +355,7 @@ export class EditorRuntime {
       canRedo: this.history.canRedo,
       issues: this.validate(this.layout(), this.workspace.collection),
       productSearch: this.productSearch,
+      setSearch: this.setSearch,
     };
   }
 

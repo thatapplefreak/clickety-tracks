@@ -147,6 +147,8 @@ async function loadDeadEnd(): Promise<void> {
 
 describe('button names', () => {
   it('names each clear and delete button for what it removes', () => {
+    app.selectedId = app.layout().pieces[0]!.id;
+    app.drawUi();
     const names = [...app.root.querySelectorAll('button')]
       .map((item) => item.getAttribute('aria-label') ?? item.textContent)
       .filter((name) => /clear|blank|delete/i.test(name));
