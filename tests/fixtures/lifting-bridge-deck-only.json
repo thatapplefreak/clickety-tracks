@@ -1,0 +1,737 @@
+{
+  "format": "train-table-builder",
+  "version": 2,
+  "catalogRevision": "40mm-wooden-2027-01-e",
+  "revision": 1,
+  "collection": {
+    "revision": 1,
+    "products": [
+      {
+        "id": "generic.straight_long",
+        "name": "Long straight",
+        "typeId": "straight_long",
+        "quantity": 12,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_medium",
+        "name": "Medium straight",
+        "typeId": "straight_medium",
+        "quantity": 12,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_short",
+        "name": "Short straight",
+        "typeId": "straight_short",
+        "quantity": 16,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_mini",
+        "name": "Mini straight",
+        "typeId": "straight_mini",
+        "quantity": 8,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_half",
+        "name": "Half straight",
+        "typeId": "straight_half",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_2in",
+        "name": "2 inch straight",
+        "typeId": "straight_2in",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_4in",
+        "name": "4 inch straight",
+        "typeId": "straight_4in",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_5_75in",
+        "name": "5 3/4 inch straight",
+        "typeId": "straight_5_75in",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_6in",
+        "name": "6 inch straight",
+        "typeId": "straight_6in",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_8in",
+        "name": "8 inch straight",
+        "typeId": "straight_8in",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_8_5in",
+        "name": "8.5 inch straight",
+        "typeId": "straight_8_5in",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_ikea_50",
+        "name": "50 mm straight",
+        "typeId": "straight_ikea_50",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_ikea_100",
+        "name": "100 mm straight",
+        "typeId": "straight_ikea_100",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_ikea_146",
+        "name": "146 mm straight",
+        "typeId": "straight_ikea_146",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_ikea_205",
+        "name": "205 mm straight",
+        "typeId": "straight_ikea_205",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.straight_ikea_240",
+        "name": "240 mm straight",
+        "typeId": "straight_ikea_240",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.curve_large",
+        "name": "Large curve",
+        "typeId": "curve_large",
+        "quantity": 24,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.curve_large_right",
+        "name": "Large curve right",
+        "typeId": "curve_large_right",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.curve_small",
+        "name": "Small curve",
+        "typeId": "curve_small",
+        "quantity": 12,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.curve_small_right",
+        "name": "Small curve right",
+        "typeId": "curve_small_right",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.curve_ikea_large",
+        "name": "Large curve, 185 mm inner",
+        "typeId": "curve_ikea_large",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.curve_half_22",
+        "name": "Half curve 22.5°",
+        "typeId": "curve_half_22",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_left",
+        "name": "Left switch",
+        "typeId": "switch_left",
+        "quantity": 2,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_right",
+        "name": "Right switch",
+        "typeId": "switch_right",
+        "quantity": 2,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_left_short",
+        "name": "Short left switch",
+        "typeId": "switch_left_short",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_right_short",
+        "name": "Short right switch",
+        "typeId": "switch_right_short",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_y",
+        "name": "Y switch",
+        "typeId": "switch_y",
+        "quantity": 2,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_left_sockets",
+        "name": "Left switch, socket branches",
+        "typeId": "switch_left_sockets",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_right_sockets",
+        "name": "Right switch, socket branches",
+        "typeId": "switch_right_sockets",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_left_short_sockets",
+        "name": "Short left switch, socket branches",
+        "typeId": "switch_left_short_sockets",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_right_short_sockets",
+        "name": "Short right switch, socket branches",
+        "typeId": "switch_right_short_sockets",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_y_sockets",
+        "name": "Y switch, socket branches",
+        "typeId": "switch_y_sockets",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_t_left",
+        "name": "Left T-switch",
+        "typeId": "switch_t_left",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.switch_t_right",
+        "name": "Right T-switch",
+        "typeId": "switch_t_right",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.crossing",
+        "name": "4-way crossing (108 mm)",
+        "typeId": "crossing",
+        "quantity": 2,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.crossing_116",
+        "name": "4-way crossing (116 mm)",
+        "typeId": "crossing_116",
+        "quantity": 1,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.crossing_45",
+        "name": "45° criss-cross (144 mm)",
+        "typeId": "crossing_45",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.crossing_curved",
+        "name": "Curved crossing",
+        "typeId": "crossing_curved",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.bridge_tied_arch",
+        "name": "Tied-arch bridge deck",
+        "typeId": "bridge_tied_arch",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.bridge_arch",
+        "name": "Arch bridge deck",
+        "typeId": "bridge_arch",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.bridge_double_suspension",
+        "name": "Double suspension bridge deck",
+        "typeId": "bridge_double_suspension",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.bridge_suspension",
+        "name": "Suspension bridge deck",
+        "typeId": "bridge_suspension",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.bridge_stone",
+        "name": "Arched stone bridge",
+        "typeId": "bridge_stone",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.bridge_lifting",
+        "name": "Lifting bridge",
+        "typeId": "bridge_lifting",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.bridge_grey",
+        "name": "Grey plastic bridge track",
+        "typeId": "bridge_grey",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.adapter_male_male",
+        "name": "Male-male adapter",
+        "typeId": "adapter_male_male",
+        "quantity": 4,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.adapter_female_female",
+        "name": "Female-female adapter",
+        "typeId": "adapter_female_female",
+        "quantity": 4,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.adapter_male_male_2in",
+        "name": "2 inch male-male adapter",
+        "typeId": "adapter_male_male_2in",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.adapter_female_female_2in",
+        "name": "2 inch female-female adapter",
+        "typeId": "adapter_female_female_2in",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.adapter_lionel_2in",
+        "name": "2 inch system adapter",
+        "typeId": "adapter_lionel_2in",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.ramp_ascending",
+        "name": "Ascending ramp",
+        "typeId": "ramp_ascending",
+        "quantity": 4,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.ramp_end",
+        "name": "Track-to-surface ramp",
+        "typeId": "ramp_end",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.ramp_hill_arch",
+        "name": "Hill",
+        "typeId": "ramp_hill_arch",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.ramp_hill_end",
+        "name": "Hill end ramp",
+        "typeId": "ramp_hill_end",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.ramp_hill_end_female",
+        "name": "Hill end ramp, female low end",
+        "typeId": "ramp_hill_end_female",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.riser_64",
+        "name": "Elevated straight on 64 mm risers",
+        "typeId": "riser_64",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.tunnel_portal",
+        "name": "Tunnel portal",
+        "typeId": "tunnel_portal",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.tunnel_straight",
+        "name": "Tunnel straight",
+        "typeId": "tunnel_straight",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.buffer_stop",
+        "name": "Buffer stop",
+        "typeId": "buffer_stop",
+        "quantity": 4,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.buffer_40",
+        "name": "Buffer stop 40 mm",
+        "typeId": "buffer_40",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.buffer_40_male",
+        "name": "Male buffer stop 40 mm",
+        "typeId": "buffer_40_male",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.turntable_4way",
+        "name": "4-way turntable",
+        "typeId": "turntable_4way",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.station_track",
+        "name": "Station track",
+        "typeId": "station_track",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.dest_water_tower",
+        "name": "Red water tower",
+        "typeId": "dest_water_tower",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.dest_signal_house",
+        "name": "Stop & Go station",
+        "typeId": "dest_signal_house",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.dest_grain_mill",
+        "name": "Grain loader",
+        "typeId": "dest_grain_mill",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.engine_shed_track",
+        "name": "Engine shed track",
+        "typeId": "engine_shed_track",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.dest_crane",
+        "name": "Double-track cargo crane",
+        "typeId": "dest_crane",
+        "quantity": 0,
+        "variant": "generic"
+      },
+      {
+        "id": "generic.dest_sawmill",
+        "name": "Two-level sawmill",
+        "typeId": "dest_sawmill",
+        "quantity": 0,
+        "variant": "generic"
+      }
+    ]
+  },
+  "layouts": [
+    {
+      "id": "layout_bridges",
+      "name": "Lifting bridges",
+      "revision": 1,
+      "table": {
+        "widthMm": 1200,
+        "depthMm": 800
+      },
+      "pieces": [
+        {
+          "id": "bridge",
+          "typeId": "bridge_lifting",
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "rotation": 0,
+          "pitch": 0,
+          "flipped": false,
+          "raised": true
+        },
+        {
+          "id": "west",
+          "typeId": "straight_long",
+          "x": -216,
+          "y": 0,
+          "z": 64,
+          "rotation": 0,
+          "pitch": 0,
+          "flipped": false
+        },
+        {
+          "id": "east",
+          "typeId": "straight_long",
+          "x": 216,
+          "y": 0,
+          "z": 64,
+          "rotation": 0,
+          "pitch": 0,
+          "flipped": false
+        },
+        {
+          "id": "turned",
+          "typeId": "bridge_lifting",
+          "x": 800,
+          "y": 300,
+          "z": 0,
+          "rotation": 1.5707963267948966,
+          "pitch": 0,
+          "flipped": true
+        },
+        {
+          "id": "turned_in",
+          "typeId": "straight_long",
+          "x": 800,
+          "y": 84,
+          "z": 64,
+          "rotation": 1.5707963267948966,
+          "pitch": 0,
+          "flipped": false
+        },
+        {
+          "id": "turned_out",
+          "typeId": "straight_long",
+          "x": 800,
+          "y": 516,
+          "z": 64,
+          "rotation": 1.5707963267948966,
+          "pitch": 0,
+          "flipped": false
+        }
+      ],
+      "connections": [
+        {
+          "id": "c_4881f658-3ccd-48da-8711-0fd4bb842c21",
+          "aPieceId": "bridge",
+          "aConnectorId": "a",
+          "bPieceId": "west",
+          "bConnectorId": "b",
+          "flexMm": 0,
+          "flexRad": 0
+        },
+        {
+          "id": "c_8c03dea8-a21e-4540-8a6a-680f1f062b5c",
+          "aPieceId": "bridge",
+          "aConnectorId": "b",
+          "bPieceId": "east",
+          "bConnectorId": "a",
+          "flexMm": 0,
+          "flexRad": 0
+        },
+        {
+          "id": "c_187c2799-71dd-4e85-ba60-2f927456497c",
+          "aPieceId": "turned",
+          "aConnectorId": "a",
+          "bPieceId": "turned_in",
+          "bConnectorId": "b",
+          "flexMm": 0,
+          "flexRad": 0
+        },
+        {
+          "id": "c_75b08de9-73e1-4fd0-94dc-6a43583fb440",
+          "aPieceId": "turned",
+          "aConnectorId": "b",
+          "bPieceId": "turned_out",
+          "bConnectorId": "a",
+          "flexMm": 0,
+          "flexRad": 0
+        }
+      ],
+      "objects": [],
+      "trains": [
+        {
+          "id": "train_295935c6-370f-4f42-9926-2369d87fb717",
+          "name": "Blue train",
+          "cars": [
+            {
+              "kind": "engine",
+              "lengthMm": 78
+            },
+            {
+              "kind": "car",
+              "lengthMm": 62
+            },
+            {
+              "kind": "car",
+              "lengthMm": 62
+            }
+          ]
+        },
+        {
+          "id": "train_6a76c4ab-21ee-4382-859f-be338aab6352",
+          "name": "Green train",
+          "cars": [
+            {
+              "kind": "engine",
+              "lengthMm": 78
+            },
+            {
+              "kind": "car",
+              "lengthMm": 62
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "activeLayoutId": "layout_bridges",
+  "catalog": {
+    "revision": "40mm-wooden-2027-01-e",
+    "pieces": {
+      "bridge_lifting": {
+        "typeId": "bridge_lifting",
+        "name": "Lifting bridge",
+        "category": "bridge",
+        "connectors": [
+          {
+            "id": "a",
+            "x": -108,
+            "y": 0,
+            "z": 64,
+            "heading": 3.141592653589793,
+            "pitch": 0,
+            "gender": "female"
+          },
+          {
+            "id": "b",
+            "x": 108,
+            "y": 0,
+            "z": 64,
+            "heading": 0,
+            "pitch": 0,
+            "gender": "male"
+          }
+        ],
+        "routes": [
+          {
+            "id": "through",
+            "from": "a",
+            "to": "b",
+            "via": "through",
+            "segments": [
+              {
+                "kind": "line",
+                "x1": -108,
+                "y1": 0,
+                "x2": 108,
+                "y2": 0
+              }
+            ]
+          }
+        ],
+        "switchable": false,
+        "underpass": {
+          "fromMm": -20,
+          "toMm": 62
+        }
+      },
+      "straight_long": {
+        "typeId": "straight_long",
+        "name": "Long straight",
+        "category": "straight",
+        "connectors": [
+          {
+            "id": "a",
+            "x": -108,
+            "y": 0,
+            "z": 0,
+            "heading": 3.141592653589793,
+            "pitch": 0,
+            "gender": "female"
+          },
+          {
+            "id": "b",
+            "x": 108,
+            "y": 0,
+            "z": 0,
+            "heading": 0,
+            "pitch": 0,
+            "gender": "male"
+          }
+        ],
+        "routes": [
+          {
+            "id": "through",
+            "from": "a",
+            "to": "b",
+            "via": "through",
+            "segments": [
+              {
+                "kind": "line",
+                "x1": -108,
+                "y1": 0,
+                "x2": 108,
+                "y2": 0
+              }
+            ]
+          }
+        ],
+        "switchable": false
+      }
+    }
+  }
+}

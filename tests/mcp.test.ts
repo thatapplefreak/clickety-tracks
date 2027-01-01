@@ -357,13 +357,14 @@ describe('MCP tools', () => {
         await call('create_layout', { name: typeId });
         const placed = last((await call('place_piece', { typeId })).data);
         expect(placed).toMatchObject({ typeId, z: 0 });
+        // The lifting bridge has its peg at the hut's end, so the ramp up is turned over.
         const joiner = {
-          bridge_lifting: 'ramp_ascending',
-          bridge_stone: 'straight_long',
-          ramp_hill_arch: 'ramp_hill_end',
-        }[typeId];
+          bridge_lifting: { typeId: 'ramp_ascending', flipped: true },
+          bridge_stone: { typeId: 'straight_long' },
+          ramp_hill_arch: { typeId: 'ramp_hill_end' },
+        }[typeId]!;
         const joined = await call('attach_piece', {
-          typeId: joiner,
+          ...joiner,
           targetPieceId: placed.id,
           targetConnectorId: 'a',
         });
