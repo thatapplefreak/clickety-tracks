@@ -112,6 +112,7 @@ export interface LayoutIssue {
     | 'open'
     | 'bounds'
     | 'overlap'
+    | 'unsupported'
     | 'empty'
     | 'connection';
   message: string;

@@ -21,7 +21,11 @@ export function repairAndPack(
 ): BuiltMotif[] {
   const out: BuiltMotif[] = [];
   for (const motif of motifs) {
-    if (Date.now() > deadline) break;
+    // Out of time: skip the repair, but keep the layout. The caller validates it.
+    if (Date.now() > deadline) {
+      out.push(motif);
+      continue;
+    }
     const repaired = repairLayout(motif.layout, inventory);
     if (repaired) out.push({ ...motif, layout: repaired });
   }

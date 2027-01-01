@@ -369,32 +369,34 @@ export function buildYard(
   return finishMotif(builder, inventory, table, 'Yard branches', undefined);
 }
 
+/** Hill loop. Any level track between the ramps is on risers, so it is supported. */
 export function buildHill(
   inventory: Inventory,
   table: TableSize,
   ids: BuilderIds,
-  extraStraights: number,
+  risers: number,
   templateId?: string,
 ): BuiltMotif | null {
   if (countOf(inventory, 'ramp_ascending') < 2) return null;
   if (countOf(inventory, 'curve_large') < 8) return null;
-  if (countOf(inventory, 'straight_long') < extraStraights + 2) return null;
+  if (countOf(inventory, 'straight_long') < 2) return null;
+  if (countOf(inventory, 'riser_64') < risers) return null;
+  if (countOf(inventory, 'straight_short') < risers) return null;
 
-  const flipped = buildFlippedHill(inventory, table, ids, extraStraights, templateId);
+  const flipped = buildFlippedHill(inventory, table, ids, risers, templateId);
   if (flipped) return flipped;
 
   if (countOf(inventory, 'adapter_female_female') < 1) return null;
   if (countOf(inventory, 'adapter_male_male') < 1) return null;
-  if (countOf(inventory, 'straight_short') < 1) return null;
-  if (countOf(inventory, 'straight_long') < extraStraights * 2 + 2) return null;
+  if (countOf(inventory, 'straight_short') < risers + 1) return null;
 
   const builder = new TrackBuilder(inventory, ids);
   const rampUp = builder.placeFirst('ramp_ascending', { x: 0, y: 0 });
   if (!rampUp) return null;
   let cursor: Cursor = { piece: rampUp, exitId: 'b' };
 
-  for (let i = 0; i < extraStraights; i += 1) {
-    const next = attachThrough(builder, cursor, 'straight_long');
+  for (let i = 0; i < risers; i += 1) {
+    const next = attachThrough(builder, cursor, 'riser_64');
     if (!next) return null;
     cursor = next;
   }
@@ -419,8 +421,8 @@ export function buildHill(
     if (!next) return null;
     cursor = next;
   }
-  for (let i = 0; i < extraStraights + 2; i += 1) {
-    const next = attachThrough(builder, cursor, 'straight_long');
+  for (const typeId of lowerSide(risers)) {
+    const next = attachThrough(builder, cursor, typeId);
     if (!next) return null;
     cursor = next;
   }
@@ -440,15 +442,15 @@ function buildFlippedHill(
   inventory: Inventory,
   table: TableSize,
   ids: BuilderIds,
-  extraStraights: number,
+  risers: number,
   templateId?: string,
 ): BuiltMotif | null {
   const builder = new TrackBuilder(inventory, ids);
   const rampUp = builder.placeFirst('ramp_ascending', { x: 0, y: 0 });
   if (!rampUp) return null;
   let cursor: Cursor = { piece: rampUp, exitId: 'b' };
-  for (let i = 0; i < extraStraights; i += 1) {
-    const next = attachThrough(builder, cursor, 'straight_long');
+  for (let i = 0; i < risers; i += 1) {
+    const next = attachThrough(builder, cursor, 'riser_64');
     if (!next) return null;
     cursor = next;
   }
@@ -462,8 +464,8 @@ function buildFlippedHill(
     if (!next) return null;
     cursor = next;
   }
-  for (let i = 0; i < extraStraights + 2; i += 1) {
-    const next = attachThrough(builder, cursor, 'straight_long');
+  for (const typeId of lowerSide(risers)) {
+    const next = attachThrough(builder, cursor, typeId);
     if (!next) return null;
     cursor = next;
   }
@@ -473,6 +475,15 @@ function buildFlippedHill(
     cursor = next;
   }
   return finishMotif(builder, inventory, table, 'Hill loop', templateId);
+}
+
+/** Table-level side opposite the ramps: two long straights match the ramp pair. */
+function lowerSide(risers: number): string[] {
+  return [
+    'straight_long',
+    'straight_long',
+    ...Array.from({ length: risers }, () => 'straight_short'),
+  ];
 }
 
 export function buildPackedOval(
