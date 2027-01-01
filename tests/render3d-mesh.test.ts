@@ -6,7 +6,7 @@ import { worldConnectors } from '../src/geometry/pose';
 import { makePlacedPiece } from '../src/layout/piece';
 import { layoutToThree } from '../src/render3d/coords';
 import type { ElevatedSample } from '../src/render3d/elevation';
-import { trackProfile } from '../src/render3d/profile';
+import { EDGE_BEVEL_MM, trackProfile } from '../src/render3d/profile';
 import { sweepTrack } from '../src/render3d/sweep';
 import {
   applyPieceTransform,
@@ -55,9 +55,10 @@ describe('track end caps', () => {
       }
       area[end]! += face.getArea();
     }
-    // 40 x 12 mm section less two 6 x 3 mm grooves.
-    expect(area[0]).toBeCloseTo(444, 2);
-    expect(area[1]).toBeCloseTo(444, 2);
+    // 40 x 12 mm section less two 6 x 3 mm grooves and the two softened edges.
+    const section = 444 - EDGE_BEVEL_MM ** 2;
+    expect(area[0]).toBeCloseTo(section, 2);
+    expect(area[1]).toBeCloseTo(section, 2);
   });
 });
 

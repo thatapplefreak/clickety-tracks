@@ -65,7 +65,11 @@ Ramp connectors store z and pitch. A descending ramp is the same piece flipped: 
 
 ## 3D view
 
-**3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Orbit, pan, and zoom use OrbitControls. Pieces can be selected, moved, snap-placed, rotated, and deleted in 3D through the shared command layer. Topple animation follows `TrainState.motion` and `WreckPose`, and uses derail/crash impact speed when the host passes simulation events. A toppled vehicle comes to rest on the table beside table-level track, or on top of the piece when the track is elevated (`src/render3d/topplePose.ts`).
+**3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Orbit, pan, and zoom use OrbitControls, held above the table. The default view fits the layout to the canvas shape and fits it again on resize until the user moves it, and whenever the table size changes (`camera.ts`). Shadows are drawn again only when track, scenery, the ghost, or a train changes.
+
+Toy models are code, not files. `model.ts` merges painted wooden parts into one geometry with vertex colours; `scenery.ts` has the table objects, `structures.ts` what belongs to a track piece (tunnels, bridge sides, riser blocks, platforms, sheds), and `trainMesh.ts` the vehicles. Everything solid shares one material with a generated grain texture, and models are cached by shape. `batch.ts` draws equal meshes as instances, while the hidden per-piece meshes only answer to picking. Table objects are listed in `src/layout/objects.ts`; each entry needs a model of the same id in `scenery.ts`.
+
+Pieces can be selected, moved, snap-placed, rotated, and deleted in 3D through the shared command layer. Topple animation follows `TrainState.motion` and `WreckPose`, and uses derail/crash impact speed when the host passes simulation events. A toppled vehicle comes to rest on the table beside table-level track, or on top of the piece when the track is elevated (`src/render3d/topplePose.ts`).
 
 Engines are generic blocks with a plain grey front. No faces, logos, or brand marks.
 

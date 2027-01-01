@@ -1,11 +1,87 @@
 import { newId } from './ids';
 import type { Layout, SceneObject } from './types';
 
-export const OBJECT_PRESETS = [
-  { id: 'station', kind: 'building' as const, name: 'Station' },
-  { id: 'shed', kind: 'building' as const, name: 'Engine shed' },
-  { id: 'stop', kind: 'destination' as const, name: 'Stop' },
+export type ObjectModel = 'station' | 'shed' | 'stop' | 'tree' | 'pine' | 'hill';
+
+export interface ObjectPreset {
+  id: ObjectModel;
+  kind: SceneObject['kind'];
+  name: string;
+  /** Ground the object covers at rotation 0, millimetres. */
+  widthMm: number;
+  depthMm: number;
+  /** Flat colour for views that draw only the footprint. */
+  color: number;
+}
+
+export const OBJECT_PRESETS: readonly ObjectPreset[] = [
+  {
+    id: 'station',
+    kind: 'building',
+    name: 'Station',
+    widthMm: 96,
+    depthMm: 56,
+    color: 0xb5503c,
+  },
+  {
+    id: 'shed',
+    kind: 'building',
+    name: 'Engine shed',
+    widthMm: 96,
+    depthMm: 70,
+    color: 0x8b5a3c,
+  },
+  {
+    id: 'stop',
+    kind: 'destination',
+    name: 'Stop',
+    widthMm: 44,
+    depthMm: 26,
+    color: 0x3d6ea8,
+  },
+  {
+    id: 'tree',
+    kind: 'scenery',
+    name: 'Tree',
+    widthMm: 46,
+    depthMm: 46,
+    color: 0x5f9a4a,
+  },
+  {
+    id: 'pine',
+    kind: 'scenery',
+    name: 'Pine tree',
+    widthMm: 40,
+    depthMm: 40,
+    color: 0x2f6f4b,
+  },
+  {
+    id: 'hill',
+    kind: 'scenery',
+    name: 'Hill',
+    widthMm: 170,
+    depthMm: 120,
+    color: 0x86b05a,
+  },
 ];
+
+const MODEL_FOR_KIND: Record<SceneObject['kind'], ObjectModel> = {
+  building: 'station',
+  destination: 'stop',
+  scenery: 'tree',
+};
+
+/**
+ * Preset that an object on the table was made from. Saves keep only the kind and the
+ * name, so an object with an unknown name gets the usual preset for its kind.
+ */
+export function presetOf(object: Pick<SceneObject, 'kind' | 'name'>): ObjectPreset {
+  const exact = OBJECT_PRESETS.find(
+    (item) => item.kind === object.kind && item.name === object.name,
+  );
+  const usual = MODEL_FOR_KIND[object.kind];
+  return exact ?? OBJECT_PRESETS.find((item) => item.id === usual)!;
+}
 
 export function placeObject(
   layout: Layout,
