@@ -9,12 +9,9 @@ import {
   workspaceByteLength,
 } from '../src/layout/document';
 import type { WorkspaceDocument } from '../src/layout/types';
+import { resolveDataDir } from './data-dir';
 
-// The second name is from before the app was renamed. vite.config.ts reads both too.
-const DATA_DIR =
-  process.env.CLICKETY_TRACKS_DATA_DIR ??
-  process.env.TRAIN_TABLE_DATA_DIR ??
-  path.resolve('data');
+const DATA_DIR = resolveDataDir();
 const WORKSPACE_PATH = path.join(DATA_DIR, 'workspace.json');
 
 export class FileWorkspaceStore implements WorkspaceStore {
