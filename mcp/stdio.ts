@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import path from 'node:path';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { FilePlaybackStore } from './file-playback';
