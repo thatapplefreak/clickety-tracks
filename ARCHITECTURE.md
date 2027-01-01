@@ -23,6 +23,7 @@ src/
   persist/       Async store interface, localStorage, IndexedDB
   editor/        2D scene, 3D mount, app wiring
   render3d/      Three.js 3D view: track meshes, trains, camera, 3D editing
+  agent/         Tools for AI agents in the browser, WebMCP, the AI dialog
   ui/            Toolbar, palette, inspector, dialogs, theme, layout chrome
   main.ts        Browser entry
 mcp/
@@ -30,6 +31,7 @@ mcp/
   stdio.ts       Stdio entry point
   store.ts       Atomic file-backed workspace
   playback.ts    Run/stop flag shared with the local editor
+  file-playback.ts  The flag in a file, apart as the browser cannot load it
 ```
 
 ## Data model
@@ -119,6 +121,12 @@ Useful tools for an AI loading a collection:
 - `run_trains` (also sets speed, routing, and safe running) / `stop_trains` / `uncouple_train`
 
 The browser and MCP share workspace JSON. During `npm run dev`, Vite watches `data/workspace.json` and `data/playback.json`, polls mtimes as a fallback, and pushes updates to the open editor. **Reload MCP file** still works as a manual fallback.
+
+### Agents in the browser
+
+`src/agent/tools.ts` calls `registerTools` from `mcp/server.ts` with a `LiveStore`, which reads and commits `EditorRuntime.workspace`. So the browser tools have the names and schemas of the MCP tools. Each change is checked with `parseWorkspace` first, as in the file store, and gets one undo step: of a layout, the collection, or, when layouts are added or replaced, the whole workspace.
+
+The tools are in their own chunk. It loads when WebMCP is present, or at the first use of `window.clicketyTracks`. `mcp/server.ts` imports the MCP SDK, which the build leaves out of the browser. Keep imports of Node modules out of `mcp/server.ts` and `mcp/playback.ts`.
 
 ### Remote Cloudflare Worker MCP
 
