@@ -7,7 +7,7 @@ import type { WorkspaceDocument } from '../layout/types';
  * `unreadable` means storage failed, so a save may exist that was not seen. Nothing may
  * be written over it. An older copy can come with it as `document`.
  */
-export type LoadStatus = 'empty' | 'ok' | 'corrupt' | 'unreadable';
+type LoadStatus = 'empty' | 'ok' | 'corrupt' | 'unreadable';
 
 export interface LoadResult {
   status: LoadStatus;
