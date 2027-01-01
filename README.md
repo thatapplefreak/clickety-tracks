@@ -29,7 +29,9 @@ Open the URL Vite prints (usually `http://localhost:5173`).
 | `npm run format`   | Prettier                           |
 | `npm run mcp`      | Start the local stdio MCP server   |
 
-The browser tests need Chromium. Install it once with `npx playwright install chromium`. They start their own server, so `npm run dev` can stay open.
+The browser tests need Chromium. Install it once with `npx playwright install chromium`. They start their own server, so `npm run dev` can stay open. Run them with `E2E_WIDE_TEXT=1` too after a layout change: it checks that wide system fonts fit. CI runs both.
+
+Bundle sizes and load times are in `PERFORMANCE.md`.
 
 ## Using the editor
 
@@ -41,7 +43,7 @@ The browser tests need Chromium. Install it once with `npx playwright install ch
 6. The train dock has **Play / Pause**, speed, add/remove train, and **Re-rail**. A new layout starts two trains. Open ends derail; a buffer stop halts a train. Trains stop for a few seconds at station track. **Options** on a train's card sets its speed (slow, normal, fast) and how it takes switches, and has **Uncouple last car**. **Safe running** makes trains wait for each other instead of crashing. An engine that is uncoupled stays parked until you set its speed or reverse it.
    - With **Safe running** off, nothing keeps trains apart. A train that stops at a station can be hit from behind by the next one, so turn **Safe running** on, or leave plenty of room, when you use station track.
    - **Safe running** holds whole pieces of track: a train waits until the next piece is clear. With too many trains for the track, or two that meet head-on with no siding, every train can end up waiting for good. Six trains on the 12-piece oval do this; five keep moving. The editor shows a message when it happens. Remove or reverse a train to free the others.
-7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`. Select, drag, snap-place, rotate, and delete pieces there; 2D and 3D stay in sync.
+7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`, and its code loads the first time you open it. Select, drag, snap-place, rotate, and delete pieces there; 2D and 3D stay in sync.
 8. Place a station, shed, or stop from **Table objects**. Placement outside the table is refused.
 9. The collection panel shows used versus owned counts and warns when the layout uses more than you own.
 10. **Load a set** adds the track from a boxed set to your collection. An **Unconfirmed** badge marks sets whose contents are not fully known; hover it for the reason.
