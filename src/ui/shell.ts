@@ -493,14 +493,13 @@ export function mountShell(root: HTMLElement): EditorDom {
       chip.classList.toggle('active', chip.dataset.category === state.palette.category);
     }
     const warnings = overuseWarnings(state.layout, state.workspace.collection);
-    if (warnings.length > 0) {
-      status.dataset.kind = 'warn';
-      status.textContent = `Using more than you own: ${warnings
-        .map((row) => `${row.piece.shortName} ${row.used}/${row.owned}`)
-        .join(', ')}`;
-    } else if (status.dataset.kind === 'warn') {
-      status.textContent = '';
-      delete status.dataset.kind;
+    if (warnings.length === 0) {
+      if (status.dataset.kind === 'overuse') clearStatus(status);
+    } else if (status.dataset.kind !== 'warn') {
+      const list = warnings.map(
+        (row) => `${row.piece.shortName} ${row.used}/${row.owned}`,
+      );
+      setStatus(status, `Using more than you own: ${list.join(', ')}`, 'overuse');
     }
   }
 
@@ -773,11 +772,19 @@ function renderIssues(host: HTMLElement, state: ShellState): void {
   host.append(list);
 }
 
+/** `warn` is a wreck message and `overuse` is redrawn from the collection. */
+export type StatusKind = 'info' | 'error' | 'warn' | 'overuse';
+
 export function setStatus(
   status: HTMLElement,
   message: string,
-  kind: 'info' | 'error' | 'warn' = 'info',
+  kind: StatusKind = 'info',
 ): void {
   status.textContent = message;
   status.dataset.kind = kind;
+}
+
+export function clearStatus(status: HTMLElement): void {
+  status.textContent = '';
+  delete status.dataset.kind;
 }

@@ -3,7 +3,8 @@ import { activeLayout, createWorkspace } from '../layout/document';
 import { buildOvalLayout } from '../layout/samples';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
-import { createTrainsOnLayout, PathHistory } from '../train/follower';
+import { PathHistory } from '../train/follower';
+import { rerailAll } from '../train/wreck';
 import {
   currentLayout,
   derailMissingPieces,
@@ -19,10 +20,16 @@ import type { TrainState } from '../layout/types';
 import { EditorHistory } from '../ui/history';
 import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
-import { mountShell, setStatus, type EditorDom, type ShellState } from '../ui/shell';
+import {
+  clearStatus,
+  mountShell,
+  setStatus,
+  type EditorDom,
+  type ShellState,
+} from '../ui/shell';
 import { drawIssueOverlay } from '../ui/overlay';
 import { createLayoutValidator } from '../ui/validation';
-import { wreckAlert } from '../ui/wreck-alerts';
+import { toppledCount, wreckAlert } from '../ui/wreck-alerts';
 import { ghostPose } from './ghost';
 import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
@@ -176,25 +183,8 @@ export class EditorRuntime {
     this.histories = spawned.histories;
   }
 
-  /** Put every train back on the track, spread out, keeping its own settings. */
   rerailAll(): void {
-    const placed = createTrainsOnLayout(this.layout());
-    this.trains = this.trains.map((train, index) => {
-      const next = placed[index] ?? placed[0];
-      if (!next) return train;
-      const restored: TrainState = {
-        ...next,
-        id: train.id,
-        cars: train.cars,
-        direction: train.direction,
-        motion: 'running',
-      };
-      const speed = train.speedMmS ?? next.speedMmS;
-      const target = train.targetSpeedMmS ?? next.targetSpeedMmS;
-      if (speed !== undefined) restored.speedMmS = speed;
-      if (target !== undefined) restored.targetSpeedMmS = target;
-      return restored;
-    });
+    this.trains = rerailAll(this.layout(), this.trains);
     this.histories = seedHistories(this.layout(), this.trains);
     this.lastWreckAlert = '';
     this.drawUi();
@@ -205,6 +195,11 @@ export class EditorRuntime {
   }
 
   drawUi(): void {
+    // The wreck message stays up until every train is back on the track.
+    const { status } = this.ui;
+    if (status.dataset.kind === 'warn' && toppledCount(this.trains) === 0) {
+      clearStatus(status);
+    }
     this.ui.render(this.shellState());
   }
 
