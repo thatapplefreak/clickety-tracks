@@ -182,6 +182,20 @@ export const ADAPTER_2IN_MM = STRAIGHT_2IN_MM;
 export const STATION_TRACK_MM = STRAIGHT_MEDIUM_MM;
 export const ENGINE_SHED_TRACK_MM = STRAIGHT_MEDIUM_MM;
 
+// Buildings with several tracks of their own. Sizes are estimated from photos, next to
+// vehicles of a known length.
+/** Middle of each lane under the cargo crane, from the middle of the piece. */
+export const CRANE_LANE_OFFSET_MM = 22;
+export const CRANE_WIDTH_MM = STRAIGHT_SHORT_MM;
+export const CRANE_DEPTH_MM = 116;
+export const SAWMILL_WIDTH_MM = 288;
+export const SAWMILL_DEPTH_MM = 210;
+/** Loading track on the table, along the front. */
+export const SAWMILL_LOWER_Y_MM = -85;
+/** Dumping track at the back, as high as the top of an ascending ramp. */
+export const SAWMILL_UPPER_Y_MM = 55;
+export const SAWMILL_UPPER_LENGTH_MM = 180;
+
 /** How close a dragged connector must be before a snap is offered. */
 export const SNAP_DISTANCE_MM = 22;
 /** Heading error allowed while searching for a snap, in radians (~14°). */

@@ -1,8 +1,14 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { geometryOf } from '../catalog/geometry';
+import { geometryOf, hasSeparateTracks, routeAt } from '../catalog/geometry';
 import { nextHop } from '../layout/graph';
-import type { Layout, PlacedPiece, TrackClaim, TrainState } from '../layout/types';
+import type {
+  Layout,
+  PlacedPiece,
+  TrackClaim,
+  TrackSpot,
+  TrainState,
+} from '../layout/types';
 import type { AheadStep } from './ahead';
 import { consistLength, hasEngine, spotBehind, type PathHistory } from './follower';
 
@@ -11,10 +17,19 @@ export const WAIT_GAP_MM = 40;
 /** Track kept behind the last car, so it is clear of the joint before others use it. */
 const TAIL_CLEARANCE_MM = 40;
 
+/**
+ * Names the track that one train at a time may hold: a whole piece, or one lane of a
+ * piece whose tracks never meet.
+ */
+function trackKey(piece: PlacedPiece, routeId: string | undefined): string {
+  return hasSeparateTracks(geometryOf(piece)) ? `${piece.id}:${routeId}` : piece.id;
+}
+
 /** What safe running needs to know about one other train. */
 export interface Occupancy {
   train: TrainState;
-  pieces: Set<string>;
+  /** Keys from `trackKey` of the track it stands on. */
+  tracks: Set<string>;
   /** Pieces its nose is on or cleared for, and the ends it will leave by. */
   heading: TrackClaim[];
 }
@@ -25,16 +40,22 @@ export function occupancyOf(
   history?: PathHistory,
 ): Occupancy {
   const back = consistLength(train.cars) + TAIL_CLEARANCE_MM;
-  const pieces = history?.covers(back)
-    ? history.piecesBehind(back)
-    : piecesBehind(layout, train, back);
-  pieces.add(train.pieceId);
+  const spots: Pick<TrackSpot, 'pieceId' | 'routeId'>[] = history?.covers(back)
+    ? history.spotsBehind(back)
+    : spotsBehind(layout, train, back);
+  const byId = new Map(layout.pieces.map((piece) => [piece.id, piece]));
+  const tracks = new Set(
+    [...spots, train].map(({ pieceId, routeId }) => {
+      const piece = byId.get(pieceId);
+      return piece ? trackKey(piece, routeId) : pieceId;
+    }),
+  );
   const running = (train.motion ?? 'running') === 'running' && hasEngine(train);
   const claims = running ? (train.claims ?? []) : [];
   const exit = running ? exitOf(layout, train) : null;
   return {
     train,
-    pieces,
+    tracks,
     heading: exit ? [{ pieceId: train.pieceId, exitConnectorId: exit }, ...claims] : [],
   };
 }
@@ -46,19 +67,19 @@ function exitOf(layout: Layout, train: TrainState): string | null {
   return train.direction > 0 ? route.to : route.from;
 }
 
-function piecesBehind(layout: Layout, train: TrainState, backMm: number): Set<string> {
-  const pieces = new Set<string>();
-  if (!layout.pieces.some((piece) => piece.id === train.pieceId)) return pieces;
+function spotsBehind(layout: Layout, train: TrainState, backMm: number): TrackSpot[] {
+  const spots: TrackSpot[] = [];
+  if (!layout.pieces.some((piece) => piece.id === train.pieceId)) return spots;
   for (let back = 0; back < backMm + 20; back += 20) {
-    pieces.add(spotBehind(layout, train, Math.min(back, backMm)).pieceId);
+    spots.push(spotBehind(layout, train, Math.min(back, backMm)));
   }
-  return pieces;
+  return spots;
 }
 
 /** A switch or crossing: trains wait before it, never on it. */
 function isNode(piece: PlacedPiece): boolean {
   const type = geometryOf(piece);
-  return type.switchable || type.connectors.length > 2;
+  return type.switchable || (type.connectors.length > 2 && !hasSeparateTracks(type));
 }
 
 /** True when a train is coming the other way along the track up to the next switch. */
@@ -116,10 +137,15 @@ export function clearAhead(
     const step = steps[i]!;
     const afterNode = i > 1 && isNode(steps[i - 1]!.piece);
     if (step.entryMm > needMm && !afterNode) return grant(steps, i);
+    const keyAt = (connectorId: string) =>
+      trackKey(step.piece, routeAt(step.piece, connectorId)?.id);
+    const key = keyAt(step.exitConnectorId);
     const held = others.some(
       (other) =>
-        other.pieces.has(step.piece.id) ||
-        other.heading.some((item) => item.pieceId === step.piece.id),
+        other.tracks.has(key) ||
+        other.heading.some(
+          (item) => item.pieceId === step.piece.id && keyAt(item.exitConnectorId) === key,
+        ),
     );
     if (
       held ||

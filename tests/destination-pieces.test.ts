@@ -164,10 +164,12 @@ it.each(['dest_water_tower', 'dest_signal_house'])(
 
 it('keeps the catalog valid, with a ground plan for each of these pieces', () => {
   expect(validateCatalog()).toEqual([]);
-  const ids = listPieceTypes().map((type) => type.id);
-  expect(ids.filter((id) => id.startsWith('dest_')).sort()).toEqual(
-    Object.keys(DESTINATION_PLANS).sort(),
-  );
+  const types = listPieceTypes().filter(({ id }) => id.startsWith('dest_'));
+  // The crane and the sawmill, which have several tracks, give one footprint instead.
+  const planned = types.filter(({ footprint }) => !footprint).map(({ id }) => id);
+  expect(planned.sort()).toEqual(Object.keys(DESTINATION_PLANS).sort());
+  const others = types.filter(({ footprint }) => footprint).map(({ id }) => id);
+  expect(others.sort()).toEqual(['dest_crane', 'dest_sawmill']);
 });
 
 describe('saves from before these were track', () => {

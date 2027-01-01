@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { geometryOf } from '../catalog/geometry';
+import { footprintCorners, geometryOf } from '../catalog/geometry';
 import { worldConnectors } from '../geometry/pose';
 import type { Layout } from '../layout/types';
 
@@ -19,9 +19,10 @@ export interface FitView {
  * is the share of the canvas height hidden under the train controls at the bottom.
  */
 export function fitView(layout: Layout, aspect: number, covered = 0): FitView {
-  const points = layout.pieces.flatMap((piece) =>
-    worldConnectors(piece, geometryOf(piece)).map((connector) => connector.position),
-  );
+  const points = layout.pieces.flatMap((piece) => [
+    ...worldConnectors(piece, geometryOf(piece)).map((connector) => connector.position),
+    ...footprintCorners(piece),
+  ]);
   if (points.length === 0) {
     return { centerX: 0, centerY: 0, viewHeight: EMPTY_VIEW_HEIGHT_MM };
   }

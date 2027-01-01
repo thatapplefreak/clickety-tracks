@@ -7,7 +7,7 @@ import {
   type DestinationPlan,
   type PlanRect,
 } from '../catalog/destinations';
-import { geometryOf } from '../catalog/geometry';
+import { footprintOf, geometryOf } from '../catalog/geometry';
 import {
   PEG_DIAMETER_MM,
   PEG_LENGTH_MM,
@@ -22,10 +22,11 @@ import {
   sampleElevatedRoute,
 } from '../geometry/elevatedRoute';
 import {
-  isElevated,
   levelMarks,
   pieceHeightMm,
   supportingRisers,
+  TABLE_HEIGHT_MM,
+  trackMiddles,
 } from '../layout/elevation';
 import { tunnelsOverTrack } from '../layout/cover';
 import { objectsBackToFront, presetOf } from '../layout/objects';
@@ -250,7 +251,11 @@ export class TrackScene {
     this.lastLiftKey = key;
     this.clear(this.liftRoot);
     for (const piece of spans) {
-      const span = drawLiftSpan(piece, this.liftShare(piece), selectedIds.includes(piece.id));
+      const span = drawLiftSpan(
+        piece,
+        this.liftShare(piece),
+        selectedIds.includes(piece.id),
+      );
       if (span) this.liftRoot.add(span);
     }
   }
@@ -285,7 +290,11 @@ export class TrackScene {
     this.drawGrid(layout, surface.grid);
     this.drawObjects(layout, selectedIds);
     const occupied = occupiedConnectors(layout.connections);
-    const covering = layout.objects.length > 0 || layout.pieces.some(isElevated);
+    const covering =
+      layout.objects.length > 0 ||
+      layout.pieces.some((piece) =>
+        trackMiddles(piece).some(({ z }) => z > TABLE_HEIGHT_MM),
+      );
     for (const piece of layout.pieces) {
       const group = new THREE.Group();
       group.name = `track:${piece.id}`;
@@ -406,6 +415,9 @@ export class TrackScene {
   ): void {
     const type = geometryOf(piece);
     const color = ghost ? (selected ? SNAP : 0xb7c7b0) : WOOD;
+    const ground = buildingGround(piece, selected, ghost);
+    if (ground) parent.add(ground);
+    if (ground && !ghost) parent.add(buildingLabel(piece));
     // The span of a lifting bridge is drawn by itself, but the preview shows it all.
     const span = ghost ? null : liftSpan(piece);
     const half = pieceLengthMm(piece) / 2;
@@ -431,10 +443,10 @@ export class TrackScene {
       bumper.rotation.z = piece.rotation + Math.PI / 2;
       parent.add(bumper);
     }
-    if (height > 8 || type.category === 'ramp' || type.category === 'riser') {
-      parent.add(
-        heightLabelAt(piece.x, piece.y + 22, `${Math.round(height)} mm`, height),
-      );
+    for (const { x, y, z } of trackMiddles(piece)) {
+      if (z > 8 || type.category === 'ramp' || type.category === 'riser') {
+        parent.add(heightLabelAt(x, y + 22, `${Math.round(z)} mm`, z));
+      }
     }
     if (type.category === 'ramp') {
       parent.add(heightTick(piece, 'a'));
@@ -765,6 +777,55 @@ function clashMarker(x: number, y: number, z: number): THREE.Mesh {
   );
   mesh.position.set(x, y, z + WARNING_LIFT);
   return mesh;
+}
+
+/** Ground under the building of a piece, just below the track that lies on it. */
+function buildingGround(
+  piece: PlacedPiece,
+  selected: boolean,
+  ghost: boolean,
+): THREE.Group | null {
+  const footprint = footprintOf(piece);
+  if (!footprint) return null;
+  const { widthMm, depthMm, color } = footprint;
+  const edge = selected ? (ghost ? SNAP : SELECT) : COVERED;
+  const group = new THREE.Group();
+  group.name = 'footprint';
+  // The table is at -0.3, and its grid and edge are just above it.
+  for (const [grow, paint, lift] of [
+    [selected ? 8 : 3, edge, 0],
+    [0, color, 0.05],
+  ] as const) {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(widthMm + grow, depthMm + grow),
+      new THREE.MeshBasicMaterial({
+        color: paint,
+        transparent: ghost,
+        opacity: ghost ? 0.55 : 1,
+      }),
+    );
+    mesh.position.z = lift;
+    if (ghost) mesh.renderOrder = GHOST_ORDER;
+    group.add(mesh);
+  }
+  group.position.set(piece.x, piece.y, piece.z - 0.1);
+  group.rotation.z = piece.rotation;
+  return group;
+}
+
+/** Name of a piece's building, just past the edge of its ground. */
+function buildingLabel(piece: PlacedPiece): THREE.Sprite {
+  const { widthMm, depthMm } = footprintOf(piece)!;
+  const reach =
+    (Math.abs(Math.cos(piece.rotation)) * depthMm +
+      Math.abs(Math.sin(piece.rotation)) * widthMm) /
+    2;
+  return heightLabelAt(
+    piece.x,
+    piece.y + reach + 8,
+    tryGetPieceType(piece.typeId)?.shortName ?? geometryOf(piece).name,
+    piece.z,
+  );
 }
 
 function tunnelMark(piece: PlacedPiece, height: number): THREE.Group {

@@ -8,7 +8,8 @@ import { transformSegments, worldConnectors } from '../geometry/pose';
 import { connectorKey, occupiedConnectors } from '../layout/connections';
 import type { Layout, PlacedPiece } from '../layout/types';
 import { layoutToThree, threeToLayout } from './coords';
-import { deckHeightMm } from '../geometry/elevatedRoute';
+import { profileHeight } from '../geometry/profile';
+import { routeProfile } from '../layout/elevation';
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Highest deck the table-plane fallback may pick, millimetres. */
@@ -189,8 +190,10 @@ export function nearestPiece(layout: Layout, x: number, y: number): PlacedPiece 
   let best: PlacedPiece | null = null;
   let bestDist = TRACK_WIDTH_MM * 0.75;
   for (const piece of layout.pieces) {
-    if (deckHeightMm(piece) > LOW_DECK_MM) continue;
     for (const route of geometryOf(piece).routes) {
+      const profile = routeProfile(piece, route);
+      const deck = Math.max(...[0, 0.5, 1].map((t) => profileHeight(profile, t)));
+      if (piece.z + deck > LOW_DECK_MM) continue;
       const points = sampleCenterline(transformSegments(piece, route.segments), 8);
       for (const point of points) {
         const dist = Math.hypot(point.x - x, point.y - y);

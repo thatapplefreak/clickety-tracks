@@ -73,6 +73,11 @@ function bounds(piece: PieceType): {
     consider(fromX, -fromY, 2);
     consider(toX, -toY, 2);
   }
+  if (piece.footprint) {
+    const { widthMm, depthMm } = piece.footprint;
+    consider(-widthMm / 2, -depthMm / 2, 2);
+    consider(widthMm / 2, depthMm / 2, 2);
+  }
   for (const connector of piece.connectors) {
     const reach = connector.gender === 'male' ? PEG_LENGTH_MM + 4 : SOCKET_DIAMETER_MM;
     consider(
@@ -151,6 +156,22 @@ export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSV
     'aria-hidden': 'true',
     class: 'piece-thumb',
   });
+  if (piece.footprint) {
+    const { widthMm, depthMm, color } = piece.footprint;
+    svg.append(
+      svgEl('rect', {
+        x: String(-widthMm / 2),
+        y: String(-depthMm / 2),
+        width: String(widthMm),
+        height: String(depthMm),
+        rx: '3',
+        fill: `#${color.toString(16).padStart(6, '0')}`,
+        stroke: '#3a2a1c',
+        'stroke-width': '2',
+        class: 'piece-footprint',
+      }),
+    );
+  }
   const seen = new Set<string>();
   for (const route of piece.routes) {
     for (const segment of route.segments) {

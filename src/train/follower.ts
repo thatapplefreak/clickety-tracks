@@ -328,15 +328,10 @@ export class PathHistory {
     return enough && spot ? spotBehind(layout, spot, remaining) : null;
   }
 
-  /** Pieces under the path from the nose back to this distance. */
-  piecesBehind(backMm: number): Set<string> {
+  /** Spots on the track from the nose back to this distance. */
+  spotsBehind(backMm: number): TrackSpot[] {
     const { index } = this.split(backMm);
-    const ids = new Set<string>();
-    for (let i = Math.max(0, index); i < this.samples.length; i += 1) {
-      const id = this.samples[i]!.spot?.pieceId;
-      if (id) ids.add(id);
-    }
-    return ids;
+    return this.samples.slice(Math.max(0, index)).flatMap(({ spot }) => spot ?? []);
   }
 
   /** The path of a vehicle whose nose is this far behind. */

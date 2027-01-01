@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
 import { destinationPlan } from '../catalog/destinations';
-import { geometryOf } from '../catalog/geometry';
+import { footprintCorners, geometryOf } from '../catalog/geometry';
 import { localPoint } from '../geometry/pose';
 import { presetOf } from '../layout/objects';
 import type { Layout } from '../layout/types';
@@ -81,6 +81,10 @@ export function layoutPoints(layout: Layout): THREE.Vector3[] {
   const side = TRACK_WIDTH_MM / 2 + 6;
   for (const piece of layout.pieces) {
     const headroom = Math.max(pieceHeadroomMm(piece), TRAIN_HEADROOM_MM);
+    for (const { x, y } of footprintCorners(piece)) {
+      add(x, y, piece.z);
+      add(x, y, piece.z + headroom);
+    }
     for (const route of geometryOf(piece).routes) {
       for (const at of sampleElevatedRoute(piece, route.segments, 50, route)) {
         for (const reach of [-side, side]) {
