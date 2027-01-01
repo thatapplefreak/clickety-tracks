@@ -126,8 +126,14 @@ export function mountShell(root: HTMLElement): EditorDom {
   );
   const chromeTools = el('div', { class: 'tool-group' });
   chromeTools.append(
-    button('toggle-left', 'Pieces', { 'aria-controls': 'palette-panel' }),
-    button('toggle-right', 'Inspect', { 'aria-controls': 'inspect-panel' }),
+    button('toggle-left', 'Pieces', {
+      'aria-controls': 'palette-panel',
+      'aria-expanded': 'true',
+    }),
+    button('toggle-right', 'Inspect', {
+      'aria-controls': 'inspect-panel',
+      'aria-expanded': 'true',
+    }),
     button('help', 'Shortcuts'),
     button('settings', 'Settings'),
   );
@@ -275,8 +281,30 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('close-settings', 'Done'),
   );
 
+  const onboarding = el('dialog', { class: 'modal', 'data-onboarding': '' });
+  onboarding.setAttribute('aria-labelledby', 'onboarding-title');
+  onboarding.append(
+    el('h2', { id: 'onboarding-title' }, 'Welcome to Train Table'),
+    el(
+      'p',
+      {},
+      'Build a 40 mm wooden track layout, keep a local collection, and run trains. Nothing leaves this browser.',
+    ),
+    el('ol', { class: 'onboard-steps' }),
+  );
+  const steps = onboarding.querySelector('ol')!;
+  for (const text of [
+    'Pick a piece from the palette. Pegs join sockets only.',
+    'Click the table to place it, then drag pieces to snap them together.',
+    'Use Play to run trains. Open ends derail; a buffer stop halts a train.',
+    'On a tablet, drag to pan, pinch to zoom, and twist to rotate a selected piece.',
+  ]) {
+    steps.append(el('li', {}, text));
+  }
+  onboarding.append(button('dismiss-onboarding', 'Start building', { class: 'primary' }));
+
   const shell = el('div', { class: 'shell' });
-  shell.append(skip, top, workspace, help, settings);
+  shell.append(skip, top, workspace, help, settings, onboarding);
   root.replaceChildren(shell);
 
   const toast = new ToastHost(toastRoot);
@@ -305,6 +333,14 @@ export function mountShell(root: HTMLElement): EditorDom {
     hint.classList.toggle('hidden', !state.prefs.showHints);
     left.classList.toggle('collapsed', !state.prefs.leftOpen);
     right.classList.toggle('collapsed', !state.prefs.rightOpen);
+    top
+      .querySelector('[data-action="toggle-left"]')
+      ?.setAttribute('aria-expanded', state.prefs.leftOpen ? 'true' : 'false');
+    top
+      .querySelector('[data-action="toggle-right"]')
+      ?.setAttribute('aria-expanded', state.prefs.rightOpen ? 'true' : 'false');
+    if (!state.prefs.dismissedOnboarding && !onboarding.open) onboarding.showModal();
+    if (state.prefs.dismissedOnboarding && onboarding.open) onboarding.close();
     const undoBtn = top.querySelector<HTMLButtonElement>('[data-undo]');
     const redoBtn = top.querySelector<HTMLButtonElement>('[data-redo]');
     if (undoBtn) undoBtn.disabled = !state.canUndo;
@@ -450,7 +486,34 @@ function renderTrains(host: HTMLElement, state: ShellState): void {
   for (const def of state.layout.trains) {
     const live = state.trains.find((item) => item.id === def.id);
     const motion = live?.motion ?? 'running';
-    list.append(el('li', {}, `${def.name} · ${motion}`));
+    const item = el('li', { class: 'train-card' });
+    const speed = live?.targetSpeedMmS ?? live?.speedMmS ?? state.speedMmS;
+    const slider = el('input', {
+      type: 'range',
+      min: '20',
+      max: '240',
+      value: String(speed),
+      'data-train-speed': def.id,
+      'aria-label': `${def.name} speed`,
+    });
+    const reverse = el(
+      'button',
+      { type: 'button', 'data-action': 'reverse-train', 'data-train': def.id },
+      live?.direction === -1 ? 'Forward' : 'Reverse',
+    );
+    const remove = el(
+      'button',
+      { type: 'button', 'data-action': 'remove-train', 'data-train': def.id },
+      'Remove',
+    );
+    item.append(
+      el('strong', {}, def.name),
+      el('span', { class: 'muted' }, motion),
+      slider,
+      reverse,
+      remove,
+    );
+    list.append(item);
   }
   host.append(list);
 }

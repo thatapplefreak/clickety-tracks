@@ -265,6 +265,7 @@ select {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .hidden {
@@ -399,6 +400,21 @@ select {
 
 .train-list {
   margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.train-card {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.onboard-steps {
   padding-left: 18px;
 }
 

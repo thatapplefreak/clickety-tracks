@@ -18,6 +18,9 @@ import { pinchRotateDelta, pinchSample, pinchZoomFactor } from '../src/ui/gestur
 import { isRedoShortcut, isUndoShortcut } from '../src/ui/shortcuts';
 import { thumbMarkupSummary } from '../src/ui/thumbs';
 import { loadPrefs, savePrefs, DEFAULT_PREFS } from '../src/ui/prefs';
+import { clampTrainSpeed, snapRotation } from '../src/ui/train-speed';
+import { stepTrains } from '../src/train/sim';
+import { createTrainsOnLayout, PathHistory } from '../src/train/follower';
 
 describe('palette model', () => {
   it('filters by search, category, and owned count', () => {
@@ -127,6 +130,32 @@ describe('prefs and shortcuts', () => {
     const loaded = loadPrefs(storage);
     expect(loaded.theme).toBe('dusk');
     expect(loaded.showHints).toBe(false);
+    expect(loaded.dismissedOnboarding).toBe(false);
+  });
+
+  it('clamps per-train speed and snaps twist rotation', () => {
+    expect(clampTrainSpeed(4)).toBe(20);
+    expect(clampTrainSpeed(400)).toBe(240);
+    expect(snapRotation(Math.PI / 5)).toBeCloseTo(Math.PI / 4);
+  });
+
+  it('steps a train at its own target speed', () => {
+    const layout = buildOvalLayout();
+    const trains = createTrainsOnLayout(layout).map((train, index) => ({
+      ...train,
+      speedMmS: index === 0 ? 40 : 160,
+      targetSpeedMmS: index === 0 ? 40 : 160,
+    }));
+    const histories = trains.map((train) => {
+      const history = new PathHistory();
+      history.seed(layout, train);
+      return history;
+    });
+    const before = trains.map((train) => train.distanceMm);
+    const next = stepTrains(layout, trains, histories, 90 * 0.05, 0.05);
+    const slow = Math.abs(next[0]!.distanceMm - before[0]!);
+    const fast = Math.abs(next[1]!.distanceMm - before[1]!);
+    expect(fast).toBeGreaterThan(slow);
   });
 
   it('recognizes undo and redo chords', () => {
