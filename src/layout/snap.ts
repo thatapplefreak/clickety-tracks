@@ -9,6 +9,7 @@ import {
 } from '../geometry/pose';
 import { angleDelta, distance, rotate, vec, wrapAngle } from '../geometry/vec';
 import { connectorKey, gendersMate, occupiedConnectors } from './connections';
+import { pieceHeightMm } from './elevation';
 import type { Connection, PlacedPiece } from './types';
 
 export interface SnapCandidate {
@@ -38,10 +39,13 @@ export function poseToMate(
   const local = localConnectorAfterFlip(movingConnector, moving.flipped);
   const rotation = wrapAngle(target.heading + Math.PI - local.heading);
   const rotated = rotate(vec(local.x, local.y), rotation);
+  const rise = moving.geometry.riseMm ?? 0;
+  const localZ =
+    moving.flipped && rise > 0 ? rise - (movingConnector.z ?? 0) : (movingConnector.z ?? 0);
   return {
     x: target.position.x - rotated.x,
     y: target.position.y - rotated.y,
-    z: target.z - (local.z ?? 0),
+    z: target.z - localZ,
     rotation,
     // A flat piece keeps its own pitch. Only a ramp carries a slope.
     pitch: moving.pitch,
@@ -113,7 +117,7 @@ export function overlapWarning(
   const movingPts = bodyPoints(moving);
   for (const other of placed) {
     if (other.id === moving.id) continue;
-    if (Math.abs(moving.z - other.z) >= 8) continue;
+    if (Math.abs(pieceHeightMm(moving) - pieceHeightMm(other)) >= 8) continue;
     const otherEnds = worldConnectors(other, geometryOf(other));
     const joined = movingEnds.some((a) =>
       otherEnds.some(

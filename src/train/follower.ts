@@ -1,6 +1,7 @@
 import { geometryOf } from '../catalog/geometry';
 import { routeLength, sampleRoute } from '../geometry/paths';
 import { chooseRoute, findRoute, nextHop, orientedRouteSegments } from '../layout/graph';
+import { worldConnectors } from '../geometry/pose';
 import { newId } from '../layout/ids';
 import type { Layout, TrainCar, TrainState } from '../layout/types';
 
@@ -167,10 +168,14 @@ export function poseOnTrain(layout: Layout, train: TrainState): ConsistPose | nu
     orientedRouteSegments(piece, route, false),
     Math.min(length, Math.max(0, train.distanceMm)),
   );
-  const rise = geometryOf(piece).riseMm ?? 0;
   const t = length === 0 ? 0 : train.distanceMm / length;
+  const ends = worldConnectors(piece, geometryOf(piece));
+  const from = ends.find((connector) => connector.connectorId === route.from);
+  const to = ends.find((connector) => connector.connectorId === route.to);
   const z =
-    piece.z + (train.direction > 0 || route.from === 'a' ? rise * t : rise * (1 - t));
+    from && to
+      ? from.z + (to.z - from.z) * t
+      : piece.z + (geometryOf(piece).riseMm ?? 0) * t;
   return {
     kind: 'engine',
     x: sample.position.x,
