@@ -16,26 +16,24 @@ import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
 import { SHORTFALL_KEY } from '../src/ui/shortfall';
 
 // WebGL is not available here. Everything else is the real editor.
-vi.mock('../src/editor/scene', () => ({
-  TrackScene: class {
-    fitLayout(): void {}
-    refitOnResize(): void {}
-    resize(): void {}
-    render(): void {}
-  },
-}));
+vi.mock('../src/editor/scene', async () => {
+  const { createFakeEditorScene } = await import('./fakes/editor-scene');
+  return { TrackScene: createFakeEditorScene().TrackScene };
+});
 const view3d = vi.hoisted(() => ({ built: 0, broken: false }));
-vi.mock('../src/editor/scene3d', () => ({
-  TrackScene3D: class {
-    constructor() {
-      if (view3d.broken) throw new Error('No 3D here');
-      view3d.built += 1;
-    }
-    fitLayout(): void {}
-    resize(): void {}
-    render(): void {}
-  },
-}));
+vi.mock('../src/editor/scene3d', async () => {
+  const { createFakeEditorScene } = await import('./fakes/editor-scene');
+  return {
+    TrackScene3D: createFakeEditorScene({
+      scene3d: {
+        onConstruct() {
+          if (view3d.broken) throw new Error('No 3D here');
+          view3d.built += 1;
+        },
+      },
+    }).TrackScene3D,
+  };
+});
 
 let app: EditorRuntime;
 let frames: FrameRequestCallback[] = [];

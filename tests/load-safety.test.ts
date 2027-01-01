@@ -5,16 +5,14 @@ import { createWorkspace, serializeWorkspace } from '../src/layout/document';
 import { buildOvalLayout } from '../src/layout/samples';
 import { renameLayout } from '../src/ui/layout-ops';
 
-vi.mock('../src/editor/scene', () => ({
-  TrackScene: class {
-    fitLayout(): void {}
-  },
-}));
-vi.mock('../src/editor/scene3d', () => ({
-  TrackScene3D: class {
-    fitLayout(): void {}
-  },
-}));
+vi.mock('../src/editor/scene', async () => {
+  const { createFakeEditorScene } = await import('./fakes/editor-scene');
+  return { TrackScene: createFakeEditorScene().TrackScene };
+});
+vi.mock('../src/editor/scene3d', async () => {
+  const { createFakeEditorScene } = await import('./fakes/editor-scene');
+  return { TrackScene3D: createFakeEditorScene().TrackScene3D };
+});
 
 const KEY = 'train-table-builder.workspace.v2';
 const SAMPLE = 'Over and under';

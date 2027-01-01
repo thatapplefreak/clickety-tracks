@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { placePiece } from '../src/commands/workspace';
-import { findConnection, rebuildConnections } from '../src/layout/connections';
-import { activeLayout, createWorkspace, emptyLayout } from '../src/layout/document';
+import { findConnection } from '../src/layout/connections';
+import { activeLayout } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
 import {
   buildBridgeLayout,
@@ -13,14 +13,7 @@ import type { Layout, PlacedPiece, WorkspaceDocument } from '../src/layout/types
 import { createTrainOnLayout } from '../src/train/follower';
 import { trafficDelta } from '../src/train/traffic';
 import { detectCrash } from '../src/train/wreck';
-
-function workspaceOf(pieces: PlacedPiece[]): WorkspaceDocument {
-  return createWorkspace({
-    ...emptyLayout('Test'),
-    pieces,
-    connections: rebuildConnections(pieces),
-  });
-}
+import { layoutOf, workspaceOf } from './helpers';
 
 function joined(doc: WorkspaceDocument, id: string, connectorId: string): boolean {
   return Boolean(findConnection(activeLayout(doc).connections, id, connectorId));
@@ -30,7 +23,6 @@ const ramp = (pose: Partial<PlacedPiece> = {}) =>
   makePlacedPiece('ramp_ascending', { id: 'ramp', x: 0, y: 0, ...pose });
 
 describe('multi-level checks', () => {
-  const layoutOf = (pieces: PlacedPiece[]): Layout => activeLayout(workspaceOf(pieces));
   const mismatches = (layout: Layout) =>
     validateLayout(layout).filter((issue) => issue.code === 'gender_mismatch');
 
