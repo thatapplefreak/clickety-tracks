@@ -19,7 +19,7 @@ import {
   sampleElevatedRoute,
   sampleLocalRoute,
   type ElevatedSample,
-} from './elevation';
+} from '../geometry/elevatedRoute';
 import { contactMaterial, paintMaterial, PEG, PIER, SOCKET } from './materials';
 import { block, carve, ModelCache, turned } from './model';
 import { contactRibbon, grooveInlay, sweepTrack } from './sweep';

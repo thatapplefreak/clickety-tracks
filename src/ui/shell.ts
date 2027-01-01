@@ -203,7 +203,6 @@ export function mountShell(root: HTMLElement): EditorDom {
     'More',
     'more',
     [
-      button('close', 'Close loop'),
       button('open-sets', 'Load a set'),
       button('open-collection', 'Collection'),
       button('open-suggest', 'Suggest'),

@@ -1,6 +1,5 @@
-import { deletePiece, toggleSwitch, updatePiece } from '../commands/workspace';
+import { deletePiece, dropPiece, toggleSwitch, updatePiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
-import { rebuildConnections } from '../layout/connections';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { isPressable, isTypingTarget } from './dom';
@@ -220,12 +219,7 @@ export function bindInput(app: EditorRuntime): void {
       app.pinchRotated = false;
     }
     if (app.dragging?.moved) {
-      void app.commit(
-        replaceActiveLayout(app.workspace, {
-          ...app.layout(),
-          connections: rebuildConnections(app.layout().pieces),
-        }),
-      );
+      void app.commit(dropPiece(app.workspace, app.dragging.id));
     }
     app.dragging = null;
     app.panning = null;

@@ -4,7 +4,7 @@ import { geometryOf } from '../catalog/geometry';
 import { presetOf } from '../layout/objects';
 import type { Layout } from '../layout/types';
 import { layoutToThree } from './coords';
-import { sampleElevatedRoute } from './elevation';
+import { sampleElevatedRoute } from '../geometry/elevatedRoute';
 import { pieceHeadroomMm } from './structures';
 
 /** Direction the default view looks from: front right, about 38 degrees up. */
