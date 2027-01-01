@@ -8,6 +8,11 @@ export type UndoEntry =
 export class UndoStack {
   private entries: UndoEntry[] = [];
 
+  /** Undos left. Older entries are dropped past the limit, so callers must not count. */
+  get size(): number {
+    return this.entries.length;
+  }
+
   pushLayout(layout: Layout): void {
     this.entries.push({
       scope: 'layout',
