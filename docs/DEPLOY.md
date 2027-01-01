@@ -19,9 +19,16 @@ To check a build locally, run `npm run build:site`, then `npx wrangler deploy --
 
 ## Legal pages
 
-The pages in `legal/` are static and are built into `dist/legal/`. Text marked `TODO-LEGAL` there and in `src/ui/legal.ts` is a placeholder. To check that none is left before a release, run `LEGAL_RELEASE=1 npx vitest run tests/legal.test.ts`. CI does not run that check yet.
+The pages in `legal/` are static and are built into `dist/legal/`. The contact address on all of them is `legal@clicketytracks.app`.
 
-The build lists every bundled package on `/legal/licenses/` and in `THIRD_PARTY_LICENSES.txt`. It fails if a package has no license, or one that `build/licenses.ts` does not allow. LGPL and MPL packages are allowed with a warning.
+One placeholder is left, `TODO-LEGAL LICENSE-PATH` in `legal/licenses/index.html`. It waits for the owner to decide whether the repository goes public or the LGPL claim is removed. The build leaves the note out of the site. `npm test` fails if any other placeholder appears. To check that none at all is left, run `LEGAL_RELEASE=1 npx vitest run tests/legal.test.ts`.
+
+- `public/_redirects` sends `/privacy`, `/terms`, `/licenses`, `/trademarks` and `/copyright` to the pages. Cloudflare reads it, and `npx wrangler dev` does too. Vite does not.
+- `public/.well-known/security.txt` has an `Expires` date, 2027-12-31. Renew it before then.
+- When the wording of the privacy notice or the terms changes, change the effective date too.
+- The `email_off` comments stop Cloudflare from replacing the email address with a script, which the pages' security policy would block.
+
+The build lists every bundled package on `/legal/licenses/` and in `THIRD_PARTY_LICENSES.txt`. It fails if a package has no license, or one that `build/licenses.ts` does not allow. LGPL and MPL packages are allowed with a warning. License comments in the packages are kept in the minified files. The last scan is in [LICENSE_SCAN.md](LICENSE_SCAN.md).
 
 ## Serving from a folder
 

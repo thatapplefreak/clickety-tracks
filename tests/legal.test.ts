@@ -75,6 +75,7 @@ describe('legal pages in the build', () => {
       const html = files.get(`legal/${page}index.html`) ?? '';
       expect(html).toContain('>Open Clickety Tracks</a>');
       for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
+        if (href === 'mailto:legal@clicketytracks.app') continue;
         const url = new URL(href!, `https://site.test/legal/${page}`);
         if (url.host !== 'site.test' || url.pathname === '/favicon.svg') continue;
         const file = url.pathname.slice(1).replace(/(^|\/)$/, '$1index.html');
@@ -90,20 +91,41 @@ describe('legal pages in the build', () => {
     expect(text).toContain('Copyright (c) 2026-2027 Byron Zaharako');
     expect(licenses).toContain('GNU LESSER GENERAL PUBLIC LICENSE');
     expect(licenses).not.toContain('<!-- ');
+
+    // Three.js marks its license comment. Minifying must not drop it.
+    const three = [...files].filter(([name]) => /^assets\/three-.*\.js$/.test(name));
+    expect(three).toHaveLength(2);
+    for (const [name, code] of three) {
+      expect(code, name).toMatch(/@license\s[^/]*Copyright[^/]*three\.js authors/i);
+    }
+
+    const aliases = readFileSync('public/_redirects', 'utf8').matchAll(
+      /^\/.* \/(.*) 302$/gm,
+    );
+    const targets = [...aliases].map(([, target]) => `${target}index.html`);
+    expect(targets).toHaveLength(10);
+    for (const target of targets) expect(files.has(target), target).toBe(true);
   }, 60_000);
 });
 
-// Not part of CI yet. Run with `LEGAL_RELEASE=1` before a release. See docs/DEPLOY.md.
-describe.runIf(process.env.LEGAL_RELEASE === '1')('legal wording', () => {
-  it('has no placeholder left', () => {
+describe('legal wording', () => {
+  // The owner's decision about the app's own license is still open. `LEGAL_RELEASE=1`
+  // allows no placeholder at all. See docs/DEPLOY.md.
+  it('has no placeholder left but LICENSE-PATH', () => {
     const files = ['legal', 'src'].flatMap((folder) =>
       readdirSync(folder, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
         .map((entry) => path.join(entry.parentPath, entry.name)),
     );
-    const left = ['index.html', '404.html', ...files].filter((file) =>
-      readFileSync(file, 'utf8').includes('TODO-LEGAL'),
+    const left = ['index.html', '404.html', ...files].flatMap((file) =>
+      [...readFileSync(file, 'utf8').matchAll(/TODO-LEGAL(?: [A-Z-]+)?/g)].map(
+        ([marker]) => `${file}: ${marker}`,
+      ),
     );
-    expect(left).toEqual([]);
+    expect(left).toEqual(
+      process.env.LEGAL_RELEASE === '1'
+        ? []
+        : [`${path.join('legal', 'licenses', 'index.html')}: TODO-LEGAL LICENSE-PATH`],
+    );
   });
 });

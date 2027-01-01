@@ -153,6 +153,8 @@ export function thirdPartyLicenses(): Plugin {
       const read = (file: string) =>
         escapeHtml(readFileSync(path.join(root, file), 'utf8').trimEnd());
       const page = html
+        // Notes to ourselves stay in the source.
+        .replace(/\s*<!-- TODO-LEGAL[^]*?-->/g, '')
         .replace('<!-- LGPL_TEXT -->', () => read('LICENSE'))
         .replace('<!-- GPL_TEXT -->', () => read('COPYING'));
       return ctx.server

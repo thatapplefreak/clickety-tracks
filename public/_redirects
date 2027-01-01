@@ -1,0 +1,11 @@
+# Short addresses for the legal pages. Cloudflare sends /legal to /legal/ by itself.
+/privacy /legal/privacy/ 302
+/privacy/ /legal/privacy/ 302
+/terms /legal/terms/ 302
+/terms/ /legal/terms/ 302
+/licenses /legal/licenses/ 302
+/licenses/ /legal/licenses/ 302
+/trademarks /legal/trademarks/ 302
+/trademarks/ /legal/trademarks/ 302
+/copyright /legal/copyright/ 302
+/copyright/ /legal/copyright/ 302

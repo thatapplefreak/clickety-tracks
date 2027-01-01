@@ -6,16 +6,14 @@ test('opens the legal pages from the welcome card and the More menu', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const card = page.getByRole('dialog', { name: 'Welcome to Clickety Tracks' });
-  await expect(card.getByText('Not affiliated with Mattel or BRIO')).toBeInViewport();
+  await expect(card.getByText(/^Not affiliated with Mattel/)).toBeInViewport();
   await card.getByRole('link', { name: 'Privacy' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy notice');
 
   const nav = page.getByRole('navigation', { name: 'Legal pages' });
   for (const [link, heading] of [
-    ['Legal', 'Legal'],
+    ['Legal & trademarks', 'Legal & trademarks'],
     ['Terms', 'Terms of use'],
-    ['Trademarks', 'Trademarks'],
-    ['Copyright', 'Copyright and takedown requests'],
     ['Licenses', 'Open source licenses'],
   ] as const) {
     await nav.getByRole('link', { name: link, exact: true }).click();

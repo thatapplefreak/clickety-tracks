@@ -145,6 +145,8 @@ export default defineConfig({
         'legal/licenses/index.html',
       ],
       output: {
+        // Vite drops these when it minifies. MIT and others require the notice to stay.
+        comments: { legal: true },
         // Libraries change less often than the app, so browsers can keep them cached
         // between releases. The 2D table needs these too. Code that only the 3D view
         // uses, including Three.js extras, stays with that view. See PERFORMANCE.md.
