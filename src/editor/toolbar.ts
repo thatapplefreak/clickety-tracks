@@ -194,12 +194,8 @@ export function bindToolbar(app: EditorRuntime): void {
             rotation: piece.rotation + Math.PI,
           }),
         );
-      } else if (action === 'flip' && app.selectedId) {
-        app.pushUndo();
-        const piece = app.layout().pieces.find((item) => item.id === app.selectedId)!;
-        await app.commit(
-          updatePiece(app.workspace, app.selectedId, { flipped: !piece.flipped }),
-        );
+      } else if (action === 'flip') {
+        await app.flipSelected();
       } else if (action === 'delete' && app.selectedId) {
         app.pushUndo();
         await app.commit(deletePiece(app.workspace, app.selectedId));

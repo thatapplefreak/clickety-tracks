@@ -216,13 +216,7 @@ export function bindInput(app: EditorRuntime): void {
       (app.selectedId || app.ghost)
     ) {
       if (app.ghost) app.ghost = { ...app.ghost, flipped: !app.ghost.flipped };
-      else if (app.selectedId) {
-        const piece = app.layout().pieces.find((item) => item.id === app.selectedId)!;
-        app.pushUndo();
-        void app.commit(
-          updatePiece(app.workspace, app.selectedId, { flipped: !piece.flipped }),
-        );
-      }
+      else void app.flipSelected();
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && app.selectedId) {
       app.pushUndo();
       void app.commit(deletePiece(app.workspace, app.selectedId));
