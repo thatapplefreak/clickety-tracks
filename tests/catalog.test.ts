@@ -5,7 +5,7 @@ import {
   listCatalogSets,
   parseCollectionPaste,
 } from '../src/catalog/api';
-import { matchCatalogQuery } from '../src/catalog/match';
+import { matchCatalogQuery, normalizeQuery } from '../src/catalog/match';
 import { listCatalogProducts, validateProductFile } from '../src/catalog/products';
 import { validateCatalog } from '../src/catalog/validate';
 import raw from '../src/catalog/products.json';
@@ -153,8 +153,36 @@ describe('catalog', () => {
     for (const set of listCatalogSets()) {
       // These numbers also name single products, so the lookup may not pick the set.
       if (productNumbers.some((number) => set.itemNumber.includes(number))) continue;
-      const { matched } = parseCollectionPaste(`${set.maker} ${set.itemNumber}`);
-      expect(matched[0]?.setId, set.id).toBe(set.id);
+      for (const query of [`${set.maker} ${set.itemNumber}`, set.itemNumber]) {
+        const { matched } = parseCollectionPaste(query);
+        expect(matched[0]?.setId, query).toBe(set.id);
+      }
+    }
+  });
+
+  it("does not use another set's item number as an alias", () => {
+    const sets = listCatalogSets();
+    for (const set of sets) {
+      const aliases = (set.aliases ?? []).map(normalizeQuery);
+      for (const other of sets) {
+        if (other.id === set.id) continue;
+        expect(aliases, `${set.id} / ${other.id}`).not.toContain(
+          normalizeQuery(other.itemNumber),
+        );
+      }
+    }
+  });
+
+  it('leaves a set name shared by two makers unmatched until the maker is given', () => {
+    for (const name of ['Classic Figure 8 Set', 'Classic Figure-8 Set']) {
+      const { matched, unmatched } = parseCollectionPaste(name);
+      expect(matched).toEqual([]);
+      expect(unmatched).toHaveLength(1);
+      expect(parseCollectionPaste(name, 'BRIO').matched[0]?.setId).toBe('brio.33028');
+      expect(parseCollectionPaste(name, 'Thomas').matched[0]?.setId).toBe(
+        'thomas.lc09802',
+      );
+      expect(parseCollectionPaste(`BRIO ${name}`).matched[0]?.setId).toBe('brio.33028');
     }
   });
 
