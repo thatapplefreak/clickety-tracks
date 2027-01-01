@@ -44,7 +44,13 @@ import { disposeSharedRenderCaches } from './resources';
 import { createSawmillMoves, SawmillMoves, tipVehicle } from './sawmillMoves';
 import { createSceneObject } from './scenery';
 import { createStructure } from './structures';
-import { createFloor, createTable, disposeTable, setFloorReach } from './table';
+import {
+  createFloor,
+  createTable,
+  disposeTable,
+  setFloorReach,
+  setFloorTheme,
+} from './table';
 import {
   applyPieceTransform,
   createContact,
@@ -132,6 +138,7 @@ export class TrackView3D {
   private readonly ghostRoot = new THREE.Group();
   private readonly tableRoot = new THREE.Group();
   private table: { mesh: THREE.Mesh; floor: THREE.Group; key: string } | null = null;
+  private theme: ThemeName = 'warm';
   private readonly sun: THREE.DirectionalLight;
   private lastKey = '';
   private lastGhostKey = '';
@@ -234,11 +241,13 @@ export class TrackView3D {
     else this.setLimits(this.frame(this.layout));
   }
 
-  /** Color the background and fog for a theme. */
+  /** Color the background, fog and floor for a theme. */
   setTheme(theme: ThemeName): void {
+    this.theme = theme;
     const color = SCENE_BACKGROUNDS[theme];
     this.renderer.setClearColor(color, 1);
     (this.scene.fog as THREE.Fog).color.setHex(color);
+    if (this.table) setFloorTheme(this.table.floor, theme);
   }
 
   /** The background color now in use. */
@@ -360,7 +369,7 @@ export class TrackView3D {
     this.tableRoot.clear();
     this.table = {
       mesh: createTable(layout.table),
-      floor: createFloor(layout.table),
+      floor: createFloor(layout.table, this.theme),
       key,
     };
     setFloorReach(this.table.floor, this.camera.far);

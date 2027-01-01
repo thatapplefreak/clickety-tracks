@@ -10,6 +10,9 @@ import { READY_LAYOUTS } from '../src/presets/ready';
 import { DEFAULT_PREFS, loadPrefs, savePrefs } from '../src/ui/prefs';
 import { SHORTCUTS, shortcutFor } from '../src/ui/shortcuts';
 import { applyTheme, THEME_COLORS } from '../src/ui/theme';
+import * as THREE from 'three';
+import { emptyLayout } from '../src/layout/document';
+import { FLOOR_COLORS } from '../src/render3d/table';
 import { SCENE_BACKGROUNDS, TrackView3D } from '../src/render3d/view';
 
 // WebGL is not available here. Everything else is the real editor.
@@ -237,6 +240,29 @@ describe('theme sync', () => {
     applyTheme('warm', false);
     await Promise.resolve();
     expect(view.backgroundColor()).toBe(SCENE_BACKGROUNDS.dusk);
+  });
+
+  it('colors the 3D floor for the theme, at start and on a switch', async () => {
+    const floorColor = (view: TrackView3D) =>
+      (
+        view.scene.getObjectByName('floor')!.children[0] as THREE.Mesh<
+          THREE.BufferGeometry,
+          THREE.MeshBasicMaterial
+        >
+      ).material.color.getHex();
+    expect(FLOOR_COLORS.dusk).not.toBe(FLOOR_COLORS.warm);
+    applyTheme('dusk', false);
+    const view = new TrackView3D(document.createElement('canvas'));
+    view.render(emptyLayout('Floor'), []);
+    expect(floorColor(view)).toBe(FLOOR_COLORS.dusk);
+    applyTheme('warm', false);
+    await Promise.resolve();
+    expect(floorColor(view)).toBe(FLOOR_COLORS.warm);
+    applyTheme('dusk', false);
+    await Promise.resolve();
+    expect(floorColor(view)).toBe(FLOOR_COLORS.dusk);
+    view.dispose();
+    applyTheme('warm', false);
   });
 });
 
