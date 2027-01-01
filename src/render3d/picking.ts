@@ -6,7 +6,7 @@ import { transformSegments, worldConnectors } from '../geometry/pose';
 import { connectorKey, occupiedConnectors } from '../layout/connections';
 import type { Layout, PlacedPiece } from '../layout/types';
 import { layoutToThree, threeToLayout } from './coords';
-import { deckHeightMm } from './elevation';
+import { deckHeightMm } from '../geometry/elevatedRoute';
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Highest deck the table-plane fallback may pick, millimetres. */
