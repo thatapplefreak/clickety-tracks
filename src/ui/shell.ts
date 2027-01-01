@@ -276,6 +276,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   const palette = el('div', { class: 'palette-grid', 'data-palette': '' });
   const objects = el('div', { class: 'object-row' });
   for (const preset of OBJECT_PRESETS) {
+    if (preset.retired) continue;
     objects.append(
       el('button', { type: 'button', 'data-object': preset.id }, preset.name),
     );

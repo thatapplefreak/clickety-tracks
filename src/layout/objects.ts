@@ -1,10 +1,12 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
+import { destinationPlan } from '../catalog/destinations';
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
 import { geometryOf } from '../catalog/geometry';
 import { elevationAt } from '../geometry/elevatedRoute';
 import { routeLength, sampleCenterline, sampleRoute } from '../geometry/paths';
-import { transformSegments } from '../geometry/pose';
+import { localPoint, transformSegments } from '../geometry/pose';
+import type { Vec2 } from '../geometry/vec';
 import { newId } from './ids';
 import type { Layout, PlacedPiece, SceneObject, TrackAttachment } from './types';
 
@@ -39,6 +41,11 @@ export interface ObjectPreset {
   color: number;
   /** How the object holds on to track. Missing means it only stands on the table. */
   attachMode?: 'trackside-magnet';
+  /**
+   * Now a track piece (`dest_…` in the catalog), so the palette leaves it out. Saved and
+   * ready-made layouts still hold it as an object.
+   */
+  retired?: boolean;
 }
 
 /** An object this near the middle of a track snaps to its side. */
@@ -102,6 +109,7 @@ export const OBJECT_PRESETS: readonly ObjectPreset[] = [
     widthMm: 72,
     depthMm: 64,
     color: 0xc8302c,
+    retired: true,
   },
   {
     id: 'water_tower_yellow',
@@ -119,6 +127,7 @@ export const OBJECT_PRESETS: readonly ObjectPreset[] = [
     widthMm: 60,
     depthMm: 48,
     color: 0x3c4247,
+    retired: true,
   },
   {
     id: 'crane',
@@ -135,6 +144,7 @@ export const OBJECT_PRESETS: readonly ObjectPreset[] = [
     widthMm: 74,
     depthMm: 116,
     color: 0x17704c,
+    retired: true,
   },
   {
     id: 'sawmill',
@@ -296,7 +306,7 @@ function nearestOnRoute(
 /**
  * Place beside the nearest track for an object that holds on to it, on the side nearer
  * the point. Null when no track has its middle within `maxDistMm`, or when the object
- * would leave the table there.
+ * would leave the table or stand in a building with its own track there.
  */
 export function findTrackSnapForObject(
   layout: Layout,
@@ -312,6 +322,7 @@ export function findTrackSnapForObject(
     if (best && near.distMm >= best.distMm) continue;
     const pose = attachedPose(piece, near.attachedTo, preset.depthMm);
     if (!pose || !insideTable(layout, pose.x, pose.y)) continue;
+    if (coversDestination(layout, rectCorners(pose, preset), pose.rotation)) continue;
     best = { distMm: near.distMm, snap: { ...pose, attachedTo: near.attachedTo } };
   }
   return best?.snap ?? null;
@@ -566,9 +577,15 @@ export function clampToTable(
 
 /** Corners of the ground an object covers. */
 export function footprint(object: SceneObject): { x: number; y: number }[] {
-  const { widthMm, depthMm } = presetOf(object);
-  const cos = Math.cos(object.rotation);
-  const sin = Math.sin(object.rotation);
+  return rectCorners(object, presetOf(object));
+}
+
+function rectCorners(
+  { x, y, rotation }: Pick<SceneObject, 'x' | 'y' | 'rotation'>,
+  { widthMm, depthMm }: Pick<ObjectPreset, 'widthMm' | 'depthMm'>,
+): Vec2[] {
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
   return [
     [-1, -1],
     [1, -1],
@@ -577,7 +594,7 @@ export function footprint(object: SceneObject): { x: number; y: number }[] {
   ].map(([sx, sy]) => {
     const dx = (sx! * widthMm) / 2;
     const dy = (sy! * depthMm) / 2;
-    return { x: object.x + dx * cos - dy * sin, y: object.y + dx * sin + dy * cos };
+    return { x: x + dx * cos - dy * sin, y: y + dx * sin + dy * cos };
   });
 }
 
@@ -594,25 +611,50 @@ function distanceToObject(object: SceneObject, x: number, y: number): number {
   );
 }
 
-/** Whether two objects stand on some of the same ground. */
-export function objectsOverlap(a: SceneObject, b: SceneObject): boolean {
-  const corners = [footprint(a), footprint(b)];
+/** Overlap too small to count, millimetres. */
+const TOUCHING_MM = 0.01;
+
+/** Whether two rectangles overlap by more than `slackMm`. Each has its corners and angle. */
+function rectsOverlap(
+  a: Vec2[],
+  angleA: number,
+  b: Vec2[],
+  angleB: number,
+  slackMm = 0,
+): boolean {
   // Two rectangles are apart when they are apart along a side of either one.
-  return [a.rotation, b.rotation]
+  return [angleA, angleB]
     .flatMap((angle) => [angle, angle + Math.PI / 2])
     .every((angle) => {
-      const [first, second] = corners.map((points) => {
+      const [first, second] = [a, b].map((points) => {
         const along = points.map(
           (point) => point.x * Math.cos(angle) + point.y * Math.sin(angle),
         );
         return { min: Math.min(...along), max: Math.max(...along) };
       });
-      return first!.min < second!.max && second!.min < first!.max;
+      return first!.min < second!.max - slackMm && second!.min < first!.max - slackMm;
     });
 }
 
-/** Overlap too small to count, millimetres. */
-const TOUCHING_MM = 0.01;
+/** Whether two objects stand on some of the same ground. */
+export function objectsOverlap(a: SceneObject, b: SceneObject): boolean {
+  return rectsOverlap(footprint(a), a.rotation, footprint(b), b.rotation);
+}
+
+/** Whether a rectangle is on the wood beside the track of a building with its own track. */
+function coversDestination(layout: Layout, corners: Vec2[], angle: number): boolean {
+  return layout.pieces.some((piece) =>
+    destinationPlan(piece.typeId)?.bases.some(({ fromX, toX, fromY, toY }) => {
+      const base = [
+        { x: fromX, y: fromY },
+        { x: toX, y: fromY },
+        { x: toX, y: toY },
+        { x: fromX, y: toY },
+      ].map((corner) => localPoint(piece, corner));
+      return rectsOverlap(corners, angle, base, piece.rotation, TOUCHING_MM);
+    }),
+  );
+}
 
 /** Whether an object stands within `marginMm` of any track, at any height. */
 export function coversTrack(layout: Layout, object: SceneObject, marginMm = 0): boolean {

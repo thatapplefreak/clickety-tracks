@@ -85,35 +85,55 @@ test('places scenery in 3D and fits the view to the window shape', async ({
   await expect.poll(allInView).toBe(true);
 });
 
-test('runs a train over a hill next to a water tower in 3D', async ({ page, table }) => {
+test('runs a train through a water tower and over a hill in 3D', async ({
+  page,
+  table,
+}) => {
   // CI runners have no GPU, so 3D frames are slow.
   test.slow();
+  await table.pause();
   await table.clearTable();
-  await table.pickPiece('Hill');
-  await table.clickTable(0, 0);
-  await table.pickPiece('Hill end ramp');
-  // A little off the joint, so the ramp has to snap to the hill.
-  await table.clickTable(-140, 4);
+  // The train starts on the first piece. Each later click is a little off its joint, so
+  // the piece has to snap.
+  for (const [name, x, y] of [
+    ['Long straight', -231, 0],
+    ['Red water tower', -68, 4],
+    ['Hill end ramp, female low end', 19, 4],
+    ['Hill', 163, 4],
+    ['Hill end ramp', 307, 4],
+  ] as const) {
+    await table.pickPiece(name);
+    await table.clickTable(x, y);
+  }
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Water tower', exact: true }).click();
-  await table.clickTable(0, 90);
-  await page.getByRole('button', { name: '3D', exact: true }).click();
-  await expect(table.canvas3d).toBeVisible();
 
   const layout = await page.evaluate(() => window.__trainTable!.layout());
   expect(layout.pieces.map((piece) => piece.typeId)).toEqual([
+    'straight_long',
+    'dest_water_tower',
+    'ramp_hill_end_female',
     'ramp_hill_arch',
     'ramp_hill_end',
   ]);
-  expect(layout.connections).toHaveLength(1);
-  expect(layout.objects.map((object) => object.name)).toEqual(['Water tower']);
+  expect(layout.connections).toHaveLength(4);
+  expect(layout.objects).toEqual([]);
+  const [start, tower, , hill] = layout.pieces.map((piece) => piece.id);
+
+  await table.open3d();
+  const train = () => page.evaluate(() => window.__trainTable!.trains()[0]!);
+  expect((await train()).pieceId).toBe(start);
+  await table.play();
+  // It stops at the tower for a moment, then goes on.
+  await expect.poll(async () => (await train()).pieceId, { timeout: 30_000 }).toBe(tower);
   await expect
-    .poll(() =>
-      page.evaluate(() =>
-        Math.max(...window.__trainTable!.trains().map((train) => train.position?.z ?? 0)),
-      ),
+    .poll(
+      async () => {
+        const { pieceId, motion, position } = await train();
+        return pieceId === hill && motion === 'running' && position!.z > 20;
+      },
+      { timeout: 30_000 },
     )
-    .toBeGreaterThan(20);
+    .toBe(true);
 });
 
 test('takes removed trains out of the 3D view', async ({ page, table }) => {

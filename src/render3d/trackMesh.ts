@@ -50,10 +50,22 @@ const PEG_ORIGIN_MM = 1;
 const SOCKET_ORIGIN_MM = -0.5;
 /** How far a hole reaches into the wood. */
 const SOCKET_REACH_MM = PEG_CENTRE_MM + SOCKET_DIAMETER_MM / 2;
-/** Joints show on top of the wood: a dark hole, with the peg a little above it. Half of
- * each lift is at the top, and it still clears the wood where a ramp starts to climb. */
-const SOCKET_LIFT_MM = 1.4;
-const PEG_LIFT_MM = 2.2;
+/** Joints show on top of the wood: a dark hole, with the peg a little above it. Each lift
+ * still clears the wood where a ramp starts to climb. */
+const SOCKET_LIFT_MM = 0.7;
+const PEG_LIFT_MM = 1.1;
+/** Fittings end just above the underside of the wood, so none reach into the table. */
+const FITTING_FOOT_MM = 0.05;
+
+/** Height of a fitting, and its middle measured from the middle of the wood. */
+function fitting(liftMm: number): { tall: number; y: number } {
+  return {
+    tall: TRACK_HEIGHT_MM + liftMm - FITTING_FOOT_MM,
+    y: (liftMm + FITTING_FOOT_MM) / 2,
+  };
+}
+const PEG_FIT = fitting(PEG_LIFT_MM);
+const SOCKET_FIT = fitting(SOCKET_LIFT_MM);
 
 // Shared by every piece. Rebuilds run on each drag step, so nothing here is per piece.
 const neckGeometry = (color: number) =>
@@ -61,9 +73,9 @@ const neckGeometry = (color: number) =>
     carve(
       [
         block(
-          [NECK_MM + 4, TRACK_HEIGHT_MM + PEG_LIFT_MM, PEG_NECK_MM],
+          [NECK_MM + 4, PEG_FIT.tall, PEG_NECK_MM],
           color,
-          { x: NECK_MM / 2 - PEG_ORIGIN_MM },
+          { x: NECK_MM / 2 - PEG_ORIGIN_MM, y: PEG_FIT.y },
           0.6,
         ),
       ],
@@ -73,7 +85,7 @@ const neckGeometry = (color: number) =>
 const pegGeometry = (color: number) =>
   geometryCache.get(`peg:${color}`, () =>
     carve(
-      [turned(PEG_DIAMETER_MM / 2, TRACK_HEIGHT_MM + PEG_LIFT_MM, color, {}, 20)],
+      [turned(PEG_DIAMETER_MM / 2, PEG_FIT.tall, color, { y: PEG_FIT.y }, 20)],
       false,
     ),
   );
@@ -83,15 +95,15 @@ const socketGeometry = (color: number) =>
       [
         turned(
           SOCKET_DIAMETER_MM / 2,
-          TRACK_HEIGHT_MM + SOCKET_LIFT_MM,
+          SOCKET_FIT.tall,
           color,
-          { x: -PEG_CENTRE_MM },
+          { x: -PEG_CENTRE_MM, y: SOCKET_FIT.y },
           20,
         ),
         block(
-          [NECK_MM + 1.6, TRACK_HEIGHT_MM + SOCKET_LIFT_MM, SOCKET_NECK_MM + 1.5],
+          [NECK_MM + 1.6, SOCKET_FIT.tall, SOCKET_NECK_MM + 1.5],
           color,
-          { x: -NECK_MM / 2 },
+          { x: -NECK_MM / 2, y: SOCKET_FIT.y },
           0,
         ),
       ],

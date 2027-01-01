@@ -14,6 +14,8 @@ export interface Part {
   color: number;
   /** Moves the grain along, so equal planks look different. */
   grainShift?: number;
+  /** Leaves out the shade at the foot, to match the wood of the track. */
+  unshaded?: boolean;
 }
 
 export interface Placement {
@@ -201,7 +203,7 @@ function addGrainUv(geometry: THREE.BufferGeometry, shift: number): void {
 
 /** Merge parts into one geometry with colour, grain, and a little shade at the foot. */
 export function carve(parts: Part[], footShade = true): THREE.BufferGeometry {
-  const ready = parts.map(({ geometry, color, grainShift = 0 }) => {
+  const ready = parts.map(({ geometry, color, grainShift = 0, unshaded }) => {
     const plain = geometry.index ? geometry.toNonIndexed() : geometry;
     if (plain !== geometry) geometry.dispose();
     addGrainUv(plain, grainShift);
@@ -210,7 +212,7 @@ export function carve(parts: Part[], footShade = true): THREE.BufferGeometry {
     const colors = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i += 1) {
       const up = Math.min(1, Math.max(0, position.getY(i) / SHADE_HEIGHT_MM));
-      const shade = footShade ? SHADE_AT_FOOT + (1 - SHADE_AT_FOOT) * up : 1;
+      const shade = footShade && !unshaded ? SHADE_AT_FOOT + (1 - SHADE_AT_FOOT) * up : 1;
       colors[i * 3] = paint.r * shade;
       colors[i * 3 + 1] = paint.g * shade;
       colors[i * 3 + 2] = paint.b * shade;

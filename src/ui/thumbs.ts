@@ -7,6 +7,7 @@ import {
   SOCKET_DIAMETER_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
+import { destinationPlan, type PlanRect } from '../catalog/destinations';
 import type { ConnectorDef, PathSeg, PieceType } from '../catalog/types';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -68,6 +69,10 @@ function bounds(piece: PieceType): {
       }
     }
   }
+  for (const { fromX, toX, fromY, toY } of destinationPlan(piece.id)?.bases ?? []) {
+    consider(fromX, -fromY, 2);
+    consider(toX, -toY, 2);
+  }
   for (const connector of piece.connectors) {
     const reach = connector.gender === 'male' ? PEG_LENGTH_MM + 4 : SOCKET_DIAMETER_MM;
     consider(
@@ -123,6 +128,16 @@ function drawConnector(svg: SVGSVGElement, connector: ConnectorDef): void {
   svg.append(hole);
 }
 
+function planRect(rect: PlanRect, fill: string): SVGRectElement {
+  return svgEl('rect', {
+    x: String(rect.fromX),
+    y: String(-rect.toY),
+    width: String(rect.toX - rect.fromX),
+    height: String(rect.toY - rect.fromY),
+    fill,
+  });
+}
+
 /** Draw a catalog piece as SVG, including peg and socket ends. */
 export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSVGElement {
   const box = bounds(piece);
@@ -159,6 +174,12 @@ export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSV
         }),
       );
     }
+  }
+  const plan = destinationPlan(piece.id);
+  for (const base of plan?.bases ?? []) svg.append(planRect(base, '#c9955a'));
+  for (const building of plan?.buildings ?? []) {
+    const fill = `#${building.color.toString(16).padStart(6, '0')}`;
+    svg.append(planRect(building, fill));
   }
   if (piece.category === 'buffer') {
     svg.append(

@@ -1,6 +1,12 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import * as THREE from 'three';
+import { tryGetPieceType } from '../catalog/catalog';
+import {
+  destinationPlan,
+  type DestinationPlan,
+  type PlanRect,
+} from '../catalog/destinations';
 import { geometryOf } from '../catalog/geometry';
 import {
   PEG_DIAMETER_MM,
@@ -9,7 +15,7 @@ import {
   SOCKET_DIAMETER_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
-import { worldConnectors } from '../geometry/pose';
+import { localPoint, worldConnectors } from '../geometry/pose';
 import {
   localHeightAt,
   pieceLengthMm,
@@ -445,6 +451,8 @@ export class TrackScene {
     if (type.category === 'tunnel') {
       parent.add(tunnelMark(piece, height));
     }
+    const plan = destinationPlan(piece.typeId);
+    if (plan) parent.add(destinationMark(piece, plan, height, color, selected && !ghost));
     if (type.switchable) {
       parent.add(makeMarker(piece.x, piece.y, height, 0x8b3a3a));
     }
@@ -765,6 +773,43 @@ function tunnelMark(piece: PlacedPiece, height: number): THREE.Group {
   body.position.set(piece.x, piece.y, height + 0.55);
   body.rotation.z = piece.rotation;
   group.add(body);
+  return group;
+}
+
+/** Ground plan and short name of a building that is one piece with its track. */
+function destinationMark(
+  piece: PlacedPiece,
+  plan: DestinationPlan,
+  height: number,
+  wood: number,
+  selected: boolean,
+): THREE.Group {
+  const group = new THREE.Group();
+  const add = (rect: PlanRect, color: number, lift: number, edge: number): void => {
+    const { fromX, toX, fromY, toY } = rect;
+    const middle = localPoint(piece, { x: (fromX + toX) / 2, y: (fromY + toY) / 2 });
+    const body = new THREE.Mesh(
+      new THREE.PlaneGeometry(toX - fromX, toY - fromY),
+      new THREE.MeshBasicMaterial({ color }),
+    );
+    body.position.set(middle.x, middle.y, height + lift);
+    body.rotation.z = piece.rotation;
+    body.add(
+      new THREE.LineSegments(
+        new THREE.EdgesGeometry(body.geometry),
+        new THREE.LineBasicMaterial({ color: edge }),
+      ),
+    );
+    group.add(body);
+  };
+  for (const base of plan.bases) add(base, wood, 0.05, selected ? SELECT : WOOD_DARK);
+  for (const building of plan.buildings) add(building, building.color, 0.3, WOOD_DARK);
+  const first = plan.buildings[0];
+  const name = tryGetPieceType(piece.typeId)?.shortName;
+  if (first && name) {
+    const at = localPoint(piece, { x: 0, y: (first.fromY + first.toY) / 2 });
+    group.add(heightLabelAt(at.x, at.y, name, height));
+  }
   return group;
 }
 
