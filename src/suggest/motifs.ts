@@ -74,6 +74,9 @@ export function generateMotifs(
 
   if (Date.now() <= deadline) {
     push(buildPackedOval(inventory, table, ids));
+    push(buildBridgeOval(inventory, table, ids));
+    push(buildRiserHill(inventory, table, ids));
+    push(buildShedSiding(inventory, table, ids));
   }
 
   return built;
@@ -89,16 +92,21 @@ export function buildOval(
   name: string,
   templateId?: string,
 ): BuiltMotif | null {
-  if (countOf(inventory, curveType) < 8) return null;
+  const curve = resolveCurve(inventory, curveType);
+  if (!curve) return null;
   const builder = new TrackBuilder(inventory, ids);
-  const firstType = sideA[0] ?? curveType;
-  const first = builder.placeFirst(firstType, { x: 0, y: 0 });
+  const firstType = sideA[0] ?? curve.typeId;
+  const first = builder.placeFirst(firstType, {
+    x: 0,
+    y: 0,
+    flipped: sideA.length === 0 ? curve.flipped : false,
+  });
   if (!first) return null;
   let cursor: Cursor = { piece: first, exitId: firstExit(first) };
 
   if (sideA.length === 0 && sideB.length === 0) {
     for (let i = 0; i < 7; i += 1) {
-      const next = attachThrough(builder, cursor, curveType);
+      const next = attachThrough(builder, cursor, curve.typeId, curve.flipped);
       if (!next) return null;
       cursor = next;
     }
@@ -110,7 +118,7 @@ export function buildOval(
       cursor = next;
     }
     for (let i = 0; i < 4; i += 1) {
-      const next = attachThrough(builder, cursor, curveType);
+      const next = attachThrough(builder, cursor, curve.typeId, curve.flipped);
       if (!next) return null;
       cursor = next;
     }
@@ -120,7 +128,7 @@ export function buildOval(
       cursor = next;
     }
     for (let i = 0; i < 4; i += 1) {
-      const next = attachThrough(builder, cursor, curveType);
+      const next = attachThrough(builder, cursor, curve.typeId, curve.flipped);
       if (!next) return null;
       cursor = next;
     }
@@ -220,7 +228,14 @@ export function buildSiding(
       : countOf(inventory, 'switch_right') > 0
         ? 'switch_right'
         : null;
-  if (!switchType || countOf(inventory, 'buffer_stop') < 1) return null;
+  if (
+    !switchType ||
+    (countOf(inventory, 'buffer_stop') < 1 &&
+      countOf(inventory, 'buffer_40') < 1 &&
+      countOf(inventory, 'engine_shed_track') < 1)
+  ) {
+    return null;
+  }
 
   const builder = new TrackBuilder(inventory, ids);
   const first = builder.placeFirst('straight_medium', { x: 0, y: 0 });
@@ -433,16 +448,190 @@ function attachSpur(
   switchPiece: PlacedPiece,
   divergeId: string,
 ): boolean {
+  const stops = ['buffer_stop', 'buffer_40', 'engine_shed_track'].filter((typeId) =>
+    builder.canTake(typeId),
+  );
   if (builder.canTake('straight_short')) {
     const straight = builder.attachMated('straight_short', switchPiece, divergeId, 'a');
     if (straight) {
       const exit = unusedExit(builder, straight.piece, 'b');
-      if (exit && builder.attachMated('buffer_stop', straight.piece, exit, 'a')) {
-        return true;
+      if (exit) {
+        for (const stop of stops) {
+          if (builder.attachMated(stop, straight.piece, exit, 'a')) return true;
+        }
       }
     }
   }
-  return Boolean(builder.attachMated('buffer_stop', switchPiece, divergeId, 'a'));
+  for (const stop of stops) {
+    if (builder.attachMated(stop, switchPiece, divergeId, 'a')) return true;
+  }
+  return false;
+}
+
+function resolveCurve(
+  inventory: Inventory,
+  curveType: string,
+): { typeId: string; flipped: boolean } | null {
+  if (countOf(inventory, curveType) >= 8) return { typeId: curveType, flipped: false };
+  const right = curveType === 'curve_small' ? 'curve_small_right' : 'curve_large_right';
+  if (countOf(inventory, right) >= 8) return { typeId: right, flipped: true };
+  return null;
+}
+
+export function buildBridgeOval(
+  inventory: Inventory,
+  table: TableSize,
+  ids: BuilderIds,
+  templateId?: string,
+): BuiltMotif | null {
+  if (countOf(inventory, 'bridge_arch') >= 2) {
+    return buildOval(
+      inventory,
+      table,
+      ids,
+      'curve_large',
+      ['bridge_arch'],
+      ['bridge_arch'],
+      'Bridge oval',
+      templateId,
+    );
+  }
+  if (
+    countOf(inventory, 'bridge_arch') >= 1 &&
+    countOf(inventory, 'straight_long') >= 1
+  ) {
+    return buildOval(
+      inventory,
+      table,
+      ids,
+      'curve_large',
+      ['bridge_arch'],
+      ['straight_long'],
+      'Bridge oval',
+      templateId,
+    );
+  }
+  if (countOf(inventory, 'bridge_tied_arch') >= 2) {
+    return buildOval(
+      inventory,
+      table,
+      ids,
+      'curve_large',
+      ['bridge_tied_arch'],
+      ['bridge_tied_arch'],
+      'Bridge oval',
+      templateId,
+    );
+  }
+  return null;
+}
+
+export function buildRiserHill(
+  inventory: Inventory,
+  table: TableSize,
+  ids: BuilderIds,
+  templateId?: string,
+): BuiltMotif | null {
+  if (countOf(inventory, 'riser_64') < 1) return null;
+  if (countOf(inventory, 'ramp_ascending') < 2) return null;
+  if (
+    countOf(inventory, 'curve_large') < 8 &&
+    countOf(inventory, 'curve_large_right') < 8
+  ) {
+    return null;
+  }
+  if (countOf(inventory, 'adapter_female_female') < 1) return null;
+  if (countOf(inventory, 'adapter_male_male') < 1) return null;
+  if (countOf(inventory, 'straight_long') < 3) return null;
+
+  const curve = resolveCurve(inventory, 'curve_large');
+  if (!curve) return null;
+  const builder = new TrackBuilder(inventory, ids);
+  const rampUp = builder.placeFirst('ramp_ascending', { x: 0, y: 0 });
+  if (!rampUp) return null;
+  let cursor: Cursor = { piece: rampUp, exitId: 'b' };
+  const riser = attachThrough(builder, cursor, 'riser_64');
+  if (!riser) return null;
+  cursor = riser;
+
+  const down = builder.attachConnector(
+    'ramp_ascending',
+    cursor.piece,
+    cursor.exitId,
+    'b',
+  );
+  if (!down) return null;
+  const lowExit = unusedExit(builder, down.piece, 'a');
+  if (!lowExit) return null;
+  const genderFix = builder.attachMated('adapter_male_male', down.piece, lowExit, 'a');
+  if (!genderFix) return null;
+  const adapterExit = unusedExit(builder, genderFix.piece, 'b');
+  if (!adapterExit) return null;
+  cursor = { piece: genderFix.piece, exitId: adapterExit };
+
+  for (let i = 0; i < 4; i += 1) {
+    const next = attachThrough(builder, cursor, curve.typeId, curve.flipped);
+    if (!next) return null;
+    cursor = next;
+  }
+  for (let i = 0; i < 3; i += 1) {
+    const next = attachThrough(builder, cursor, 'straight_long');
+    if (!next) return null;
+    cursor = next;
+  }
+  for (let i = 0; i < 4; i += 1) {
+    const next = attachThrough(builder, cursor, curve.typeId, curve.flipped);
+    if (!next) return null;
+    cursor = next;
+  }
+  return finishMotif(builder, inventory, table, 'Riser hill', templateId);
+}
+
+export function buildShedSiding(
+  inventory: Inventory,
+  table: TableSize,
+  ids: BuilderIds,
+  templateId?: string,
+): BuiltMotif | null {
+  if (countOf(inventory, 'engine_shed_track') < 1) return null;
+  if (countOf(inventory, 'curve_large') < 8) return null;
+  if (countOf(inventory, 'straight_medium') < 3) return null;
+  const switchType =
+    countOf(inventory, 'switch_left') > 0
+      ? 'switch_left'
+      : countOf(inventory, 'switch_right') > 0
+        ? 'switch_right'
+        : null;
+  if (!switchType) return null;
+
+  const builder = new TrackBuilder(inventory, ids);
+  const first = builder.placeFirst('straight_medium', { x: 0, y: 0 });
+  if (!first) return null;
+  let cursor: Cursor = { piece: first, exitId: 'b' };
+  const switched = builder.attachMated(switchType, cursor.piece, cursor.exitId, 'stem');
+  if (!switched) return null;
+  const diverge = unusedExit(builder, switched.piece, 'diverge');
+  const main = unusedExit(builder, switched.piece, 'main');
+  if (!diverge || !main) return null;
+  if (!builder.attachMated('engine_shed_track', switched.piece, diverge, 'a'))
+    return null;
+  cursor = { piece: switched.piece, exitId: main };
+  for (let i = 0; i < 4; i += 1) {
+    const next = attachThrough(builder, cursor, 'curve_large');
+    if (!next) return null;
+    cursor = next;
+  }
+  for (let i = 0; i < 2; i += 1) {
+    const next = attachThrough(builder, cursor, 'straight_medium');
+    if (!next) return null;
+    cursor = next;
+  }
+  for (let i = 0; i < 4; i += 1) {
+    const next = attachThrough(builder, cursor, 'curve_large');
+    if (!next) return null;
+    cursor = next;
+  }
+  return finishMotif(builder, inventory, table, 'Shed siding', templateId);
 }
 
 function attachThrough(

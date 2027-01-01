@@ -43,6 +43,8 @@ export { layoutIsValid, validateSuggestedLayout } from './validate';
 export { layoutToSvg } from './svg';
 export { TEMPLATES } from './templates';
 export { analyzeLayout } from './score';
+export { handleSuggestRequest } from './worker-api';
+export type { SuggestWorkerRequest, SuggestWorkerResponse } from './worker-api';
 
 /**
  * Rank closed, buildable layouts for a collection and table.

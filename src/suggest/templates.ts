@@ -2,9 +2,12 @@ import type { TableSize } from '../layout/types';
 import type { BuilderIds } from './builder';
 import { countOf } from './inventory';
 import {
+  buildBridgeOval,
   buildFigureEight,
   buildHill,
   buildOval,
+  buildRiserHill,
+  buildShedSiding,
   buildSiding,
   type BuiltMotif,
 } from './motifs';
@@ -47,6 +50,21 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'hill-loop',
     name: 'Hill loop',
     description: 'A closed loop that climbs one ramp and descends the other.',
+  },
+  {
+    id: 'bridge-oval',
+    name: 'Bridge oval',
+    description: 'A closed oval with a bridge deck on one or both sides.',
+  },
+  {
+    id: 'riser-hill',
+    name: 'Riser hill',
+    description: 'A hill loop with a level elevated straight between the ramps.',
+  },
+  {
+    id: 'shed-siding',
+    name: 'Shed siding',
+    description: 'A closed oval with a switch and an engine-shed dead end.',
   },
 ];
 
@@ -114,5 +132,8 @@ export function buildTemplates(
 
   add(buildSiding(inventory, table, ids, 'curve_large', 'station-siding'));
   add(buildHill(inventory, table, ids, 0, 'hill-loop'));
+  add(buildBridgeOval(inventory, table, ids, 'bridge-oval'));
+  add(buildRiserHill(inventory, table, ids, 'riser-hill'));
+  add(buildShedSiding(inventory, table, ids, 'shed-siding'));
   return built;
 }
