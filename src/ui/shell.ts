@@ -649,7 +649,7 @@ function renderTrains(host: HTMLElement, state: ShellState): void {
     );
     item.append(
       el('strong', {}, def.name),
-      el('span', { class: 'muted' }, motion),
+      el('span', { class: 'muted', 'data-testid': 'train-motion' }, motion),
       slider,
       reverse,
       remove,

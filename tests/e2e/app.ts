@@ -18,6 +18,8 @@ export class TrainTable {
   readonly canvas2d;
   readonly canvas3d;
   readonly inspector;
+  /** One label for each train, such as "running" or "toppled". */
+  readonly motionLabels;
 
   constructor(readonly page: Page) {
     this.canvas2d = page.getByLabel('2D table view');
@@ -25,6 +27,7 @@ export class TrainTable {
     this.inspector = page.getByRole('complementary', {
       name: 'Inspector and collection',
     });
+    this.motionLabels = this.inspector.getByTestId('train-motion');
   }
 
   async clearTable(): Promise<void> {
