@@ -70,10 +70,14 @@ export function pasteError(error: unknown, workspace: boolean): Error {
   const subject = name.charAt(0).toUpperCase() + name.slice(1);
   let problem = 'is missing or invalid';
   if (issue?.code === 'invalid_type') {
-    if (issue.expected === 'number') problem = 'must be a number';
-    if (issue.expected === 'string') problem = 'must be text';
+    // A missing field is an invalid type in Zod, with "received undefined".
+    if (/received undefined$/.test(issue.message)) problem = 'is missing';
+    else if (issue.expected === 'number') problem = 'must be a number';
+    else if (issue.expected === 'string') problem = 'must be text';
   } else if (issue?.code === 'too_big' && issue.origin === 'array') {
-    return new Error(`Use at most ${issue.maximum} ${parts.at(-1)}.`, { cause: error });
+    return new Error(`Use at most ${issue.maximum} ${parts.at(-1) ?? 'items'}.`, {
+      cause: error,
+    });
   } else if (issue?.code === 'too_small' && issue.origin === 'number') {
     problem = `must be ${issue.inclusive ? 'at least' : 'greater than'} ${issue.minimum}`;
   }

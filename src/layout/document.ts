@@ -415,7 +415,7 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
       if (!tryGetPieceType(piece.typeId) && piece.geometry?.typeId !== piece.typeId) {
         throw new Error(`A piece has an unknown track type "${piece.typeId}".`);
       }
-      if (!piece.geometry) throw new Error(`Piece ${piece.id} is missing geometry`);
+      if (!piece.geometry) throw new Error('A piece is missing its track shape.');
       if (piece.productId && !productIds.has(piece.productId)) {
         throw new Error(
           `A piece in the layout "${layout.name}" refers to a product that is not in the collection.`,
