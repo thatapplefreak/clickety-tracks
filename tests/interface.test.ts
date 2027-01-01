@@ -173,17 +173,21 @@ describe('editor', () => {
     app.drawUi();
     const names = [
       ...app.root.querySelectorAll<HTMLElement>(
-        '[data-action="toggle-switch"], [data-action="reverse-train"], [data-action="remove-train"]',
+        '[data-action="toggle-switch"], [data-action="reverse-train"], [data-action="remove-train"], [data-action="uncouple-train"], [data-action="toggle-train-options"]',
       ),
     ].map(nameOf);
-    expect(names).toHaveLength(7);
-    expect(new Set(names).size).toBe(7);
+    expect(names).toHaveLength(11);
+    expect(new Set(names).size).toBe(11);
     expect(names).toEqual(
       expect.arrayContaining([
         'Reverse Blue train',
         'Remove Blue train',
         'Reverse Green train',
         'Remove Green train',
+        'Uncouple last car of Blue train',
+        'Uncouple last car of Green train',
+        'Options for Blue train',
+        'Options for Green train',
       ]),
     );
   });

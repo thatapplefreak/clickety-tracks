@@ -61,6 +61,8 @@ Units are millimetres. Layout XY is the table plane. `z` is elevation.
 - Two trains crash on contact, including overlapping bodies on a level 4-way crossing. A grade-separated pass does not crash.
 - `rerailTrain` and `rerailAll` put toppled trains back on the nearest track.
 - Facing switch moves follow the set route. Trailing moves follow the entered branch and spring the switch to that branch. `switchMode: 'alternate'` flips the switch after a train leaves it.
+- `TrainDef.routing` lets a train choose its own branch at facing switches. `Layout.safeRunning` makes trains wait for each other.
+- `trainStatus` in `src/train/roster.ts` gives the label to show: a motion, or `at station`, `waiting`, `parked`.
 - Renderers read `TrainState.motion` and `WreckPose`. They do not invent a second simulation.
 
 ### Simulation events
@@ -70,6 +72,7 @@ Units are millimetres. Layout XY is the table plane. `z` is elevation.
 - `derail`: `trainId`, `speedMmS`, `direction`, `impact` (`x`, `y`, `z`, `heading`)
 - `crash`: `trainIds`, `speedMmS`, `impact`, and each train's speed and pose
 - `topple`: `trainId` and the settled `WreckPose` list
+- `couple`: `trainId` of the train that carries on and `joinedId` of the one that is gone. The layout's `trains` and the `histories` array passed in are updated to match. The 3D view does not use it.
 
 `stepTrains` stays available and returns only the next train list.
 

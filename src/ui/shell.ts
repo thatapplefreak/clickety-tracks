@@ -1,4 +1,6 @@
 import { OBJECT_PRESETS } from '../layout/objects';
+import { trainStatus } from '../train/roster';
+import { safeRunningToggle, trainOptionControls, uncoupleButton } from './train-options';
 import type { Layout, PlacedPiece, TrainState, WorkspaceDocument } from '../layout/types';
 import { clear, el } from '../editor/dom';
 import { confirmDialog, promptDialog } from './dialogs';
@@ -606,7 +608,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     const warnings = overuseWarnings(state.layout, state.workspace.collection);
     if (warnings.length === 0) {
       if (status.dataset.kind === 'overuse') clearStatus(status);
-    } else if (status.dataset.kind !== 'warn') {
+    } else if (!['warn', 'waiting'].includes(status.dataset.kind ?? '')) {
       const list = warnings.map(
         (row) => `${row.piece.shortName} ${row.used}/${row.owned}`,
       );
@@ -618,7 +620,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     const labels = trainsBox.querySelectorAll<HTMLElement>('[data-train-motion]');
     for (const label of labels) {
       const train = trains.find((item) => item.id === label.dataset.trainMotion);
-      label.textContent = train?.motion ?? 'running';
+      label.textContent = trainStatus(train);
     }
     renderWreckBadge(wreckBadge, trains);
   }
@@ -744,15 +746,22 @@ function renderInspector(host: HTMLElement, state: ShellState): void {
 }
 
 function renderTrains(host: HTMLElement, state: ShellState): void {
+  // The list is drawn again after every change, so keep the open options open.
+  const open = new Set(
+    [...host.querySelectorAll<HTMLElement>('[data-train-options]:not(.hidden)')].map(
+      (node) => node.dataset.trainOptions,
+    ),
+  );
   clear(host);
   if (state.layout.trains.length === 0) {
     host.append(el('p', { class: 'muted' }, 'No trains on this table.'));
     return;
   }
+  host.append(safeRunningToggle(state.layout));
   const list = el('ul', { class: 'train-list' });
   for (const def of state.layout.trains) {
     const live = state.trains.find((item) => item.id === def.id);
-    const motion = live?.motion ?? 'running';
+    const motion = trainStatus(live);
     const item = el('li', { class: 'train-card' });
     const speed = live?.targetSpeedMmS ?? live?.speedMmS ?? state.speedMmS;
     const slider = el('input', {
@@ -773,7 +782,19 @@ function renderTrains(host: HTMLElement, state: ShellState): void {
       'aria-label': `Remove ${def.name}`,
     });
     const actions = el('div', { class: 'train-actions' });
-    actions.append(reverse, remove);
+    const options = el('div', {
+      class: open.has(def.id) ? 'train-options' : 'train-options hidden',
+      id: `train-options-${def.id}`,
+      'data-train-options': def.id,
+    });
+    options.append(...trainOptionControls(def, live, speed), uncoupleButton(def, live));
+    const toggle = button('toggle-train-options', 'Options', {
+      'data-train': def.id,
+      'aria-label': `Options for ${def.name}`,
+      'aria-controls': options.id,
+      'aria-expanded': String(open.has(def.id)),
+    });
+    actions.append(reverse, remove, toggle);
     const head = el('div', { class: 'train-head' });
     head.append(
       el('strong', {}, def.name),
@@ -783,7 +804,7 @@ function renderTrains(host: HTMLElement, state: ShellState): void {
         motion,
       ),
     );
-    item.append(head, slider, actions);
+    item.append(head, slider, actions, options);
     list.append(item);
   }
   host.append(list);
@@ -1000,8 +1021,11 @@ function renderIssues(host: HTMLElement, state: ShellState): void {
   host.append(list);
 }
 
-/** `warn` is a wreck message and `overuse` is redrawn from the collection. */
-export type StatusKind = 'info' | 'error' | 'warn' | 'overuse';
+/**
+ * `warn` is a wreck message, `waiting` is safe running holding every train, and
+ * `overuse` is redrawn from the collection.
+ */
+export type StatusKind = 'info' | 'error' | 'warn' | 'waiting' | 'overuse';
 
 export function setStatus(
   status: HTMLElement,

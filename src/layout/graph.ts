@@ -88,6 +88,57 @@ export function nextAlternateState(piece: PlacedPiece): PlacedPiece['switchState
   return piece.switchState === 'diverge' ? 'main' : 'diverge';
 }
 
+/** Branches a train entering here can be sent down; empty unless this is a facing switch. */
+export function facingBranches(
+  piece: PlacedPiece,
+  fromConnectorId: string,
+): { state: SwitchState; exitConnectorId: string }[] {
+  const type = geometryOf(piece);
+  if (!type.switchable) return [];
+  const branches = type.routes.flatMap((route) =>
+    route.from === fromConnectorId && route.via !== 'through'
+      ? [{ state: route.via, exitConnectorId: route.to }]
+      : [],
+  );
+  return branches.length > 1 ? branches : [];
+}
+
+/**
+ * True when a train leaving by this end can keep running for ever, given the right
+ * switch settings. False when every way on ends at a buffer or an open end.
+ */
+export function leadsOn(
+  layout: Layout,
+  pieceId: string,
+  leaveConnectorId: string,
+): boolean {
+  const open = new Set<string>();
+  const dead = new Set<string>();
+  const visit = (fromPieceId: string, leaveId: string): boolean => {
+    const connection = findConnection(layout.connections, fromPieceId, leaveId);
+    if (!connection) return false;
+    const next = otherEnd(connection, fromPieceId, leaveId);
+    const key = `${next.pieceId}:${next.connectorId}`;
+    if (open.has(key)) return true;
+    if (dead.has(key)) return false;
+    const piece = layout.pieces.find((item) => item.id === next.pieceId);
+    if (!piece) return false;
+    open.add(key);
+    const facing = facingBranches(piece, next.connectorId);
+    const exits =
+      facing.length > 0
+        ? facing.map((branch) => branch.exitConnectorId)
+        : routesForTravel(piece, next.connectorId).map(({ route, reversed }) =>
+            exitConnector(route, reversed),
+          );
+    if (exits.some((exit) => visit(piece.id, exit))) return true;
+    open.delete(key);
+    dead.add(key);
+    return false;
+  };
+  return visit(pieceId, leaveConnectorId);
+}
+
 export function routeWorldLength(piece: PlacedPiece, route: RouteDef): number {
   return routeLength(transformSegments(piece, route.segments));
 }
