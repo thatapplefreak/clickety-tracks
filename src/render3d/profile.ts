@@ -49,7 +49,3 @@ export function trackProfile(): ProfilePoint[] {
     { s: -halfW, h: top - EDGE_BEVEL_MM, groove: false },
   ];
 }
-
-export function profilePointCount(): number {
-  return trackProfile().length;
-}

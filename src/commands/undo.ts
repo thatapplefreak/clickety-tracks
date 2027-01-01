@@ -1,6 +1,5 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { activeLayout } from '../layout/document';
 import type { Collection, Layout, WorkspaceDocument } from '../layout/types';
 
 export type UndoEntry =
@@ -64,22 +63,4 @@ export class UndoStack {
       ),
     };
   }
-}
-
-export function withLayoutUndo(
-  undo: UndoStack,
-  doc: WorkspaceDocument,
-  mutate: (doc: WorkspaceDocument) => WorkspaceDocument,
-): WorkspaceDocument {
-  undo.pushLayout(activeLayout(doc));
-  return mutate(doc);
-}
-
-export function withCollectionUndo(
-  undo: UndoStack,
-  doc: WorkspaceDocument,
-  mutate: (doc: WorkspaceDocument) => WorkspaceDocument,
-): WorkspaceDocument {
-  undo.pushCollection(doc.collection);
-  return mutate(doc);
 }
