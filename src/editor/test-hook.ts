@@ -21,6 +21,8 @@ export interface TrainTableHook {
   /** A copy of the active layout. */
   layout(): Layout;
   trains(): TrainSample[];
+  /** Engines and cars in the 3D scene as last drawn. Null until 3D has been opened. */
+  vehicles3d(): { trainId: string; kind: 'engine' | 'car' }[] | null;
   /** Page position of a layout point in the view now showing, in CSS pixels. */
   worldToScreen(x: number, y: number, z?: number): { x: number; y: number };
 }
@@ -44,6 +46,7 @@ export function createTestHook(app: EditorRuntime): TrainTableHook {
           position: pose ? { x: pose.x, y: pose.y, z: pose.z } : null,
         };
       }),
+    vehicles3d: () => app.scene3d?.drawnVehicles() ?? null,
     worldToScreen: (x, y, z = 0) => {
       const canvas = app.view3d ? app.ui.canvas3d : app.ui.canvas;
       const rect = canvas.getBoundingClientRect();

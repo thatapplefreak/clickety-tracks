@@ -115,3 +115,35 @@ test('runs a train over a hill next to a water tower in 3D', async ({ page, tabl
     )
     .toBeGreaterThan(20);
 });
+
+test('takes removed trains out of the 3D view', async ({ page, table }) => {
+  // CI runners have no GPU, so 3D frames are slow.
+  test.slow();
+  await table.pause();
+  await table.open3d();
+  const state = () =>
+    page.evaluate(() => {
+      const hook = window.__trainTable!;
+      const listed = hook.layout().trains;
+      return {
+        listed: listed.length,
+        live: hook.trains().length,
+        vehicles: hook.vehicles3d()?.length,
+        listedVehicles: listed.reduce((sum, train) => sum + train.cars.length, 0),
+      };
+    });
+  const expectTrains = (count: number, vehicles: number) =>
+    expect.poll(state, { timeout: 20_000 }).toEqual({
+      listed: count,
+      live: count,
+      vehicles,
+      listedVehicles: vehicles,
+    });
+  await expectTrains(2, 5);
+  await table.inspector.getByRole('button', { name: 'Remove Blue train' }).click();
+  await expectTrains(1, 2);
+  await table.inspector.getByRole('button', { name: 'Remove Green train' }).click();
+  await expectTrains(0, 0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expectTrains(1, 2);
+});

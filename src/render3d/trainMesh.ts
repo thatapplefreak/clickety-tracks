@@ -144,6 +144,8 @@ export function syncVehicleMeshes(
     const mesh =
       spec.kind === 'engine' ? createEngineMesh(spec.color) : createCarMesh(spec.color);
     mesh.userData.stamp = stamp;
+    mesh.userData.trainId = spec.trainId;
+    mesh.userData.kind = spec.kind;
     return mesh;
   });
   const kept = new Set<THREE.Object3D>(next);
