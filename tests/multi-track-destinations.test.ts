@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { getPieceType } from '../src/catalog/catalog';
 import { footprintCorners, geometryOf } from '../src/catalog/geometry';
+import { DEAD_END } from '../src/catalog/types';
 import { fitView } from '../src/editor/fit';
 import { pieceAt } from '../src/editor/pick';
 import { withRebuiltConnections } from '../src/layout/connections';
@@ -18,11 +19,9 @@ import { duplicateTrack } from '../src/layout/duplicate';
 import {
   coversBuilding,
   duplicateObject,
-  moveObject,
   OBJECT_PRESETS,
   placeObject,
   presetOf,
-  syncAttachedObjects,
 } from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
 import { applySnap, findSnap } from '../src/layout/snap';
@@ -81,6 +80,7 @@ function heightsOnTheWay(
   from: string,
   over: { pieceId: string; routeId: string },
   to: string,
+  events: string[] = [],
 ): number[] {
   const table = new Table(layout, [trainAt('a', from, 90)]);
   const heights: number[] = [];
@@ -93,7 +93,7 @@ function heightsOnTheWay(
     return train.pieceId === to;
   }, 60);
   expect([...routes]).toEqual([over.routeId]);
-  expect(table.events).toEqual([]);
+  expect(table.types()).toEqual(events);
   return heights;
 }
 
@@ -208,7 +208,7 @@ describe('cargo crane', () => {
 });
 
 describe('sawmill', () => {
-  /** Ramps up to the high track, and a straight at both ends of the low one. */
+  /** Ramps up to the high track, and a straight at each of the two pegs on the table. */
   function millLayout(): TrackLayer {
     const track = new TrackLayer();
     track.first('mill', 'dest_sawmill');
@@ -216,21 +216,23 @@ describe('sawmill', () => {
     track.add('down', 'ramp_ascending', 'mill.b_upper', 'b');
     track.add('foot', 'straight_long', 'down.a', 'b');
     track.add('west', 'straight_long', 'mill.a_lower', 'a');
-    track.add('east', 'straight_long', 'mill.b_lower', 'a');
+    track.add('inner', 'straight_long', 'mill.a2_lower', 'a');
     return track;
   }
 
-  it('has two pegs on the table and two sockets 64 mm up', () => {
+  it('has both pegs on the left end, and nothing on the right end of the saw', () => {
+    const peg = { x: -144, z: 0, heading: Math.PI, gender: 'male' };
     expect(ends('dest_sawmill')).toEqual([
-      { id: 'a_lower', x: -144, y: -85, z: 0, heading: Math.PI, gender: 'male' },
-      { id: 'b_lower', x: 144, y: -85, z: 0, heading: 0, gender: 'male' },
       { id: 'a_upper', x: -90, y: 55, z: 64, heading: Math.PI, gender: 'female' },
       { id: 'b_upper', x: 90, y: 55, z: 64, heading: 0, gender: 'female' },
+      { id: 'a_lower', y: -85, ...peg },
+      { id: 'a2_lower', y: -41, ...peg },
     ]);
     const { routes, switchable } = getPieceType('dest_sawmill');
     expect(routes.map(({ id, from, to, via }) => [id, from, to, via])).toEqual([
-      ['lower', 'a_lower', 'b_lower', 'through'],
       ['upper', 'a_upper', 'b_upper', 'through'],
+      ['lower', 'a_lower', DEAD_END, 'through'],
+      ['lower2', 'a2_lower', DEAD_END, 'through'],
     ]);
     expect(switchable).toBe(false);
   });
@@ -256,7 +258,10 @@ describe('sawmill', () => {
     expect(validateLayout(joined).map(({ code }) => code)).not.toContain('overlap');
   });
 
-  it.each(['a_lower', 'b_lower'])('snaps a straight to %s', (id) => {
+  it.each([
+    ['a_lower', -85],
+    ['a2_lower', -41],
+  ])('snaps a straight to %s', (id, y) => {
     const track = new TrackLayer();
     track.first('mill', 'dest_sawmill');
     track.add('straight', 'straight_long', `mill.${id}`, 'a');
@@ -265,22 +270,26 @@ describe('sawmill', () => {
     const snap = findSnap(dropped, [track.pieces[0]!], [])!;
     expect(snap.target.connectorId).toBe(id);
     expect(snap.pose.z).toBe(0);
-    expect(snap.pose.y).toBeCloseTo(-85);
+    expect(snap.pose.y).toBeCloseTo(y);
   });
 
-  it('lets a train run along the low track', () => {
-    const track = millLayout();
-    const start = track.layout();
-    // The peg of the mill meets the socket end, so the west straight runs b to a.
-    const table = new Table(start, [trainAt('a', 'west', 60, { direction: -1 })]);
-    const routes = new Set<string>();
-    table.until(() => {
-      const train = table.train('a');
-      if (train.pieceId === 'mill') routes.add(train.routeId);
-      expect(poseOnTrain(table.layout, train)!.z).toBeCloseTo(0);
-      return train.pieceId === 'east';
-    }, 60);
-    expect([...routes]).toEqual(['lower']);
+  it.each([
+    ['west', 'lower'],
+    ['inner', 'lower2'],
+  ])('stops a train from %s at the saw, without harm', (from, routeId) => {
+    // The peg of the mill meets the socket end, so the straight runs b to a.
+    const start = trainAt('a', from, 200, { direction: -1, speedMmS: 150 });
+    const table = new Table(millLayout().layout(), [start]);
+    table.until(() => table.train('a').motion === 'stopped', 20);
+    table.run(5);
+    expect(table.train('a')).toMatchObject({
+      pieceId: 'mill',
+      routeId,
+      motion: 'stopped',
+    });
+    const { x, z } = poseOnTrain(table.layout, table.train('a'))!;
+    expect(x).toBeLessThanOrEqual(-134);
+    expect(z).toBeCloseTo(0);
     expect(table.events).toEqual([]);
   });
 
@@ -290,6 +299,7 @@ describe('sawmill', () => {
       'up',
       { pieceId: 'mill', routeId: 'upper' },
       'foot',
+      ['dump'],
     );
     expect(Math.max(...heights)).toBeCloseTo(64, 0);
     expect(heights.at(-1)!).toBeLessThan(5);
@@ -303,7 +313,7 @@ describe('sawmill', () => {
     ]);
     const done = new Set<string>();
     table.until(() => {
-      if (table.train('low').pieceId === 'east') done.add('low');
+      if (table.train('low').motion === 'stopped') done.add('low');
       if (table.train('high').pieceId === 'down') done.add('high');
       return done.size === 2;
     }, 60);
@@ -316,19 +326,26 @@ describe('sawmill', () => {
     expectOnTable(piece);
     expect(box.max.y).toBeGreaterThan(145);
     expect(box.max.y).toBeLessThan(160);
-    // Pegs reach past the ends, so the length is that of the building and the wood.
-    const building = boxOf(createStructure(piece)!).getSize(new THREE.Vector3());
-    expect(Math.abs(building.x - 288)).toBeLessThan(4);
+    // The saw reaches the right end, and stops short of the left one for the pegs.
+    const building = boxOf(createStructure(piece)!);
+    expect(building.max.x).toBeCloseTo(144, 0);
+    expect(building.min.x).toBeCloseTo(-134, 0);
     expect(Math.abs(box.getSize(new THREE.Vector3()).z - 210)).toBeLessThan(2);
   });
 
-  it.each([false, true])('leaves room for trains on both tracks, flipped: %s', (flip) => {
-    const piece = at('dest_sawmill', { flipped: flip });
-    const side = flip ? -1 : 1;
-    // The high line is clear far past its ends, where the ramps are.
-    expect(inTheWay(piece, 55 * side, 64, 56)).toEqual([]);
-    expect(inTheWay(piece, -85 * side, 0, 64)).toEqual([]);
-  });
+  it.each([false, true])(
+    'leaves room for trains on all its tracks, flipped: %s',
+    (flip) => {
+      const piece = at('dest_sawmill', { flipped: flip });
+      const side = flip ? -1 : 1;
+      // The high line is clear far past its ends, where the ramps are.
+      expect(inTheWay(piece, 55 * side, 64, 56)).toEqual([]);
+      // Nothing of the building reaches over the pegs, where the cars wait for the halves.
+      for (const y of [-85, -41]) {
+        expect(Math.min(...inTheWay(piece, y * side, 0, 64))).toBeGreaterThan(-134.5);
+      }
+    },
+  );
 
   it('keeps the hut clear of a train on the ramp', () => {
     const piece = at('dest_sawmill');
@@ -348,15 +365,16 @@ describe('sawmill', () => {
   it('draws the wood of each track at its own height', () => {
     const mesh = createTrackMesh(at('dest_sawmill'), paintMaterial);
     mesh.updateMatrixWorld(true);
-    const topAt = (y: number): number => {
+    const topAt = (x: number, y: number): number => {
       const ray = new THREE.Raycaster(
-        new THREE.Vector3(5, 300, -y),
+        new THREE.Vector3(x, 300, -y),
         new THREE.Vector3(0, -1, 0),
       );
       return ray.intersectObject(mesh, true)[0]!.point.y;
     };
-    expect(topAt(-85)).toBeCloseTo(WOOD_MM, 0);
-    expect(topAt(55)).toBeCloseTo(64 + WOOD_MM, 0);
+    expect(topAt(-139, -85)).toBeCloseTo(WOOD_MM, 0);
+    expect(topAt(-139, -41)).toBeCloseTo(WOOD_MM, 0);
+    expect(topAt(-60, 55)).toBeCloseTo(64 + WOOD_MM, 0);
   });
 });
 
@@ -445,21 +463,12 @@ describe('yellow water tower', () => {
     expect(tower(at('dest_crane'), x, y).objects[0]!.attachedTo).toBeUndefined();
   });
 
-  it('takes hold of the front of the sawmill only, and follows it', () => {
-    const mill = at('dest_sawmill');
-    expect(tower(mill, 0, -40).objects[0]!.attachedTo).toBeUndefined();
-    const layout = tower(mill, 20, -130);
-    const [object] = layout.objects;
-    expect(object!.attachedTo).toMatchObject({ pieceId: mill.id, side: -1 });
-    expect(object!.y).toBeCloseTo(-85 - 20 - 34);
-    expect(coversBuilding(layout, object!)).toBe(false);
-    // Flipped, the front is on the other side, and the tower with it.
-    const flipped = { ...layout, pieces: [{ ...mill, flipped: true }] };
-    const after = syncAttachedObjects(flipped, mill.id);
-    expect(after.objects[0]!.y).toBeCloseTo(85 + 20 + 34);
-    expect(coversBuilding(after, after.objects[0]!)).toBe(false);
-    const away = moveObject(layout, object!.id, 20, -300);
-    expect(away.objects[0]!.attachedTo).toBeUndefined();
+  it.each([
+    [0, -40],
+    [20, -130],
+    [20, 130],
+  ])('does not take hold of the sawmill, which has no open track, at %i, %i', (x, y) => {
+    expect(tower(at('dest_sawmill'), x, y).objects[0]!.attachedTo).toBeUndefined();
   });
 });
 
@@ -492,11 +501,14 @@ describe('saves', () => {
     }
   });
 
-  it.each(['dest_crane', 'dest_sawmill'])('saves and opens %s', (typeId) => {
+  it.each([
+    ['dest_crane', 2],
+    ['dest_sawmill', 3],
+  ])('saves and opens %s', (typeId, routes) => {
     const layout = { ...emptyLayout(), pieces: [at(typeId, { rotation: 0.5 })] };
     const saved = serializeWorkspace(createWorkspace(layout));
     const [piece] = activeLayout(parseWorkspace(JSON.parse(saved))).pieces;
     expect(piece).toEqual(layout.pieces[0]);
-    expect(geometryOf(piece!).routes).toHaveLength(2);
+    expect(geometryOf(piece!).routes).toHaveLength(routes);
   });
 });

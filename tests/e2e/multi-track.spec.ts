@@ -39,7 +39,7 @@ test('places, picks, copies, saves and drags the crane and the sawmill', async (
     'dest_crane',
   ]);
   await table.importWorkspace(path);
-  expect((await pieces()).map((piece) => piece.geometry.routes.length)).toEqual([2, 2]);
+  expect((await pieces()).map((piece) => piece.geometry.routes.length)).toEqual([3, 2]);
 
   await table.open3d();
   const crane = async () =>
@@ -61,4 +61,32 @@ test('places, picks, copies, saves and drags the crane and the sawmill', async (
   await page.mouse.up();
   await expect.poll(async () => (await crane()).x).toBeGreaterThan(before.x + 10);
   await expect(table.inspector).toContainText('Double-track cargo crane');
+});
+
+test('tips a log through the sawmill in 2D and in 3D', async ({ page, table }) => {
+  // CI runners have no GPU, so 3D frames are slow.
+  test.slow();
+  await table.pause();
+  await table.clearTable();
+  await table.pickPiece('Two-level sawmill');
+  await table.clickTable(0, 0);
+  await page.keyboard.press('Escape');
+  const time = () =>
+    page.evaluate(() => {
+      const table = window.__trainTable!;
+      return table.sawmillTime(table.layout().pieces[0]!.id);
+    });
+  expect(await time()).toBeNull();
+  const at = await table.toScreen(60, -63);
+  await page.mouse.dblclick(at.x, at.y);
+  await expect.poll(time).toBeGreaterThan(0);
+  await expect.poll(time, { timeout: 40_000 }).toBeNull();
+  await page.getByRole('button', { name: 'Tip a log', exact: true }).click();
+  await expect.poll(time).toBeGreaterThan(0);
+  await expect.poll(time, { timeout: 40_000 }).toBeNull();
+
+  await table.open3d();
+  const spot = await page.evaluate(() => window.__trainTable!.worldToScreen(60, -63, 45));
+  await page.mouse.click(spot.x, spot.y);
+  await expect.poll(time).toBeGreaterThan(0);
 });

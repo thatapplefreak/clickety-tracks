@@ -41,7 +41,10 @@ import { consistPoses, type PathHistory } from '../train/follower';
 import { fitView } from './fit';
 import { drawLabel } from './label';
 import { drawLiftSpan } from './lift-span';
+import { drawSawmill } from './sawmill-plan';
 import { deckBetween, isRaised, liftSpan } from '../layout/lifting';
+import { isSawmill } from '../layout/sawmill';
+import type { SawmillRuns } from '../train/sawmill';
 
 const WOOD = 0xc9955a;
 const WOOD_DARK = 0x8a6234;
@@ -94,6 +97,7 @@ export class TrackScene {
   readonly scene = new THREE.Scene();
   private readonly trackRoot = new THREE.Group();
   private readonly liftRoot = new THREE.Group();
+  private readonly sawmillRoot = new THREE.Group();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
   private readonly pieceGroups = new Map<string, THREE.Group>();
@@ -103,6 +107,9 @@ export class TrackScene {
   private panY = 40;
   private lastTrackKey = '';
   private lastLiftKey = '';
+  private lastSawmillKey = '';
+  /** Logs on their way through the sawmills. Null leaves every sawmill at rest. */
+  sawmills: SawmillRuns | null = null;
   /** How far up a lifting bridge is, 0 to 1. */
   liftShare: (piece: PlacedPiece) => number = (piece) => (isRaised(piece) ? 1 : 0);
   /** Pixels at the bottom of the canvas that the train controls cover. */
@@ -117,7 +124,13 @@ export class TrackScene {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2 * CAMERA_Z);
     this.camera.position.set(0, 0, CAMERA_Z);
     this.ghostRoot.position.z = GHOST_LIFT;
-    this.scene.add(this.trackRoot, this.liftRoot, this.trainRoot, this.ghostRoot);
+    this.scene.add(
+      this.trackRoot,
+      this.liftRoot,
+      this.sawmillRoot,
+      this.trainRoot,
+      this.ghostRoot,
+    );
     this.scene.add(new THREE.AmbientLight(0xffffff, 1));
     this.resize();
   }
@@ -222,6 +235,7 @@ export class TrackScene {
   ): void {
     this.syncTrack(layout, selectedIds);
     this.syncLifts(layout, selectedIds);
+    this.syncSawmills(layout);
     this.clear(this.ghostRoot);
     this.clear(this.trainRoot);
     if (ghost) this.drawPiece(this.ghostRoot, ghost, snapOk, true);
@@ -258,6 +272,23 @@ export class TrackScene {
       );
       if (span) this.liftRoot.add(span);
     }
+  }
+
+  /** Sawmills are drawn again on each frame only while a log goes through one. */
+  private syncSawmills(layout: Layout): void {
+    const mills = layout.pieces.filter(isSawmill);
+    const runs = mills.map((piece) => this.sawmills?.runOf(piece.id) ?? null);
+    const key = mills
+      .map(({ id, x, y, z, rotation, flipped }, i) =>
+        [id, x, y, z, rotation, flipped, runs[i]?.timeS].join(':'),
+      )
+      .join('|');
+    if (key === this.lastSawmillKey) return;
+    this.lastSawmillKey = key;
+    this.clear(this.sawmillRoot);
+    mills.forEach((piece, i) =>
+      this.sawmillRoot.add(drawSawmill(piece, runs[i] ?? null, TRAIN_LIFT)),
+    );
   }
 
   private syncTrack(layout: Layout, selectedIds: readonly string[]): void {
@@ -540,7 +571,8 @@ export class TrackScene {
     history?: PathHistory,
     bodyColor = 0x3d6ea8,
   ): void {
-    for (const pose of consistPoses(layout, train, history)) {
+    for (const [index, pose] of consistPoses(layout, train, history).entries()) {
+      const tipped = this.sawmills?.cargoState(train.id, index)?.angle ?? 0;
       const group = new THREE.Group();
       group.name = `train:${train.id}`;
       group.position.set(pose.x, pose.y, pose.z + TRAIN_LIFT);
@@ -558,7 +590,7 @@ export class TrackScene {
       const color = pose.kind === 'engine' ? bodyColor : 0xc45c4a;
       const body = new THREE.Mesh(geometry, trainMaterial(color));
       body.position.z = 1.2;
-      body.scale.y = pose.squash ?? 1;
+      body.scale.y = (pose.squash ?? 1) * Math.cos(tipped);
       group.add(body);
       if ((pose.roll ?? 0) > 0.2) {
         const side = new THREE.Mesh(

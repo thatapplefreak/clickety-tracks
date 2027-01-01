@@ -39,6 +39,7 @@ import {
   rotateSelectedObject,
 } from './objects';
 import { toggleBridgeAt } from './bridge';
+import { runSawmillAt, workPieceAt } from './sawmill';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
 import { deleteSelectedPieces, duplicateSelectedPieces } from './selection';
 
@@ -224,7 +225,7 @@ export function bindToolbar(app: EditorRuntime): void {
       } else if (action === 'delete' && app.selectedId) {
         if (!deleteSelectedPieces(app)) deleteSelectedObject(app);
       } else if (action === 'toggle-switch' && app.selectedId) {
-        if (toggleBridgeAt(app, app.selectedId)) return;
+        if (workPieceAt(app, app.selectedId)) return;
         const piece = app.selectedPiece();
         if (!piece?.geometry.switchable) {
           app.ui.toast.show('Select a switch to toggle it', 'warn');
@@ -234,6 +235,8 @@ export function bindToolbar(app: EditorRuntime): void {
         await app.commit(toggleSwitch(app.workspace, app.selectedId));
       } else if (action === 'toggle-bridge') {
         toggleBridgeAt(app, app.selectedId);
+      } else if (action === 'tip-log') {
+        runSawmillAt(app, app.selectedId);
       } else if (action === 'apply-table') {
         const width = Number(
           app.root.querySelector<HTMLInputElement>('[data-table-width]')?.value,

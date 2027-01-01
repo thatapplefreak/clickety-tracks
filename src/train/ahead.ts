@@ -1,9 +1,10 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { geometryOf } from '../catalog/geometry';
+import { geometryOf, isDeadEnd, routeAt } from '../catalog/geometry';
 import { routeLength } from '../geometry/paths';
 import { findConnection, otherEnd } from '../layout/connections';
 import { chooseRoute, exitConnector, facingBranches, findRoute } from '../layout/graph';
+import { isSawmill } from '../layout/sawmill';
 import type { Layout, PlacedPiece, SwitchState, TrainState } from '../layout/types';
 
 /** One piece on the way ahead of a train. Distances are from its nose. */
@@ -96,24 +97,43 @@ function stepFrom(
 /** How far short of the end of a station the nose stops. */
 const STATION_END_GAP_MM = 12;
 
-function isStation(piece: PlacedPiece): boolean {
-  return geometryOf(piece).category === 'station';
+/**
+ * True for track that trains stop at. A stub that ends inside a building is not a
+ * station of its own: trains stop at its end anyway. A train that stops to have a car
+ * tipped (`tips`) does not stop at the dumper's sawmill a second time.
+ */
+function isStation(piece: PlacedPiece, routeId: string | undefined, tips: boolean) {
+  const geometry = geometryOf(piece);
+  if (geometry.category !== 'station') return false;
+  const route = geometry.routes.find(({ id }) => id === routeId);
+  if (route && (isDeadEnd(piece, route.to) || isDeadEnd(piece, route.from))) return false;
+  return !(tips && isSawmill(piece));
 }
 
 /**
  * Distance to the next station stop, or null. Station pieces joined end to end are one
  * station. `served` skips the station the train is standing in.
  */
-export function stationStop(steps: AheadStep[], served: boolean): number | null {
+export function stationStop(
+  steps: AheadStep[],
+  served: boolean,
+  tips = false,
+): number | null {
+  const at = (index: number): boolean => {
+    const step = steps[index];
+    return Boolean(
+      step && isStation(step.piece, routeAt(step.piece, step.entryConnectorId)?.id, tips),
+    );
+  };
   let index = 0;
-  if (served) while (steps[index] && isStation(steps[index]!.piece)) index += 1;
-  while (steps[index] && !isStation(steps[index]!.piece)) index += 1;
+  if (served) while (at(index)) index += 1;
+  while (steps[index] && !at(index)) index += 1;
   if (!steps[index]) return null;
-  while (steps[index + 1] && isStation(steps[index + 1]!.piece)) index += 1;
+  while (at(index + 1)) index += 1;
   return Math.max(0, steps[index]!.exitMm - STATION_END_GAP_MM);
 }
 
 export function onStation(layout: Layout, train: TrainState): boolean {
   const piece = layout.pieces.find((item) => item.id === train.pieceId);
-  return Boolean(piece && isStation(piece));
+  return Boolean(piece && isStation(piece, train.routeId, false));
 }

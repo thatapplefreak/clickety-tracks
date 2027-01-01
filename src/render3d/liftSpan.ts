@@ -130,7 +130,7 @@ export class LiftSpans {
     this.root.clear();
     this.pairs = [];
     root.traverse((node) => {
-      if (!(node instanceof THREE.Mesh) || !node.userData.moves) return;
+      if (!(node instanceof THREE.Mesh) || node.name !== 'lift-span') return;
       const piece = pieces.find((item) => item.id === node.userData.pieceId);
       if (!piece) return;
       const drawn = new THREE.Mesh(

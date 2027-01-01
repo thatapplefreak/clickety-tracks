@@ -3,10 +3,7 @@
 import * as THREE from 'three';
 import {
   LIFTING_BRIDGE_OPENING_MM,
-  RISER_HEIGHT_MM,
   RISER_OPENING_MM,
-  SAWMILL_LOWER_Y_MM,
-  SAWMILL_UPPER_Y_MM,
   STONE_BRIDGE_OPENING_MM,
   TRACK_HEIGHT_MM,
   TRACK_WIDTH_MM,
@@ -16,7 +13,7 @@ import { geometryOf, hasSeparateTracks, underpassOf } from '../catalog/geometry'
 import { routeLength } from '../geometry/paths';
 import type { PlacedPiece } from '../layout/types';
 import { localHeightAt } from '../geometry/elevatedRoute';
-import { DESTINATION_MODELS, doubleCraneParts, twoLevelSawmillParts } from './buildings';
+import { DESTINATION_MODELS, doubleCraneParts } from './buildings';
 import { spanHeadroomMm } from './liftSpan';
 import { paintMaterial, WOOD } from './materials';
 import {
@@ -25,6 +22,7 @@ import {
   board,
   carve,
   flat,
+  mirrored,
   ModelCache,
   place,
   spot,
@@ -33,6 +31,7 @@ import {
 } from './model';
 import { PAINT } from './paint';
 import { bricks, paneWindow, rect, rubble } from './parts';
+import { sawmillBuildingParts } from './sawmill';
 import { engineShedParts } from './scenery';
 
 /**
@@ -502,17 +501,17 @@ function turntableParts(length: number): Part[] {
 }
 
 /**
- * Building over or between separate tracks. Its tracks are alike at both ends, so a
- * flipped one is the same building turned half round.
+ * Building over or between separate tracks. A flip mirrors the tracks. The crane is alike
+ * at both ends, so it only turns round, but the sawmill has to be mirrored with them.
  */
 function laneBuildingParts(piece: PlacedPiece): Part[] | null {
-  const parts =
-    piece.typeId === 'dest_crane'
-      ? doubleCraneParts()
-      : piece.typeId === 'dest_sawmill'
-        ? twoLevelSawmillParts(RISER_HEIGHT_MM, -SAWMILL_LOWER_Y_MM, -SAWMILL_UPPER_Y_MM)
-        : null;
-  return parts && piece.flipped ? place(parts, { ry: Math.PI }) : parts;
+  if (piece.typeId === 'dest_crane') {
+    return piece.flipped
+      ? place(doubleCraneParts(), { ry: Math.PI })
+      : doubleCraneParts();
+  }
+  if (piece.typeId !== 'dest_sawmill') return null;
+  return piece.flipped ? mirrored(sawmillBuildingParts()) : sawmillBuildingParts();
 }
 
 function buildParts(piece: PlacedPiece): Part[] | null {

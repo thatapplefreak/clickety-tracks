@@ -23,6 +23,8 @@ export interface TrainTableHook {
   trains(): TrainSample[];
   /** Engines and cars in the 3D scene as last drawn. Null until 3D has been opened. */
   vehicles3d(): { trainId: string; kind: 'engine' | 'car' }[] | null;
+  /** Seconds since the log of a sawmill was tipped. Null when it is at rest. */
+  sawmillTime(pieceId: string): number | null;
   /** Page position of a layout point in the view now showing, in CSS pixels. */
   worldToScreen(x: number, y: number, z?: number): { x: number; y: number };
 }
@@ -47,6 +49,7 @@ export function createTestHook(app: EditorRuntime): TrainTableHook {
         };
       }),
     vehicles3d: () => app.scene3d?.drawnVehicles() ?? null,
+    sawmillTime: (pieceId) => app.sawmills.runOf(pieceId)?.timeS ?? null,
     worldToScreen: (x, y, z = 0) => {
       const canvas = app.view3d ? app.ui.canvas3d : app.ui.canvas;
       const rect = canvas.getBoundingClientRect();

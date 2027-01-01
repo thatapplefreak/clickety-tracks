@@ -7,6 +7,7 @@ import { defaultCollection, emptyCollection } from './collection';
 import { rebuildConnections, validateConnections } from './connections';
 import { newId } from './ids';
 import { detachOrphans } from './objects';
+import { upgradeSawmills } from './upgrade';
 import type { Collection, Layout, PlacedPiece, WorkspaceDocument } from './types';
 
 export const MAX_IMPORT_BYTES = 1_500_000;
@@ -385,7 +386,10 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
         throw new Error(`Unknown piece type ${piece.typeId}`);
       }
     }
-    const errors = validateConnections(layout as Layout);
+  }
+  const layouts = (parsed.layouts as Layout[]).map(upgradeSawmills);
+  for (const layout of layouts) {
+    const errors = validateConnections(layout);
     if (errors.length > 0) {
       throw new Error(errors[0]);
     }
@@ -394,7 +398,7 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
     throw new Error('activeLayoutId does not match a layout');
   }
   const workspace = parsed as WorkspaceDocument;
-  return { ...workspace, layouts: workspace.layouts.map(detachOrphans) };
+  return { ...workspace, layouts: layouts.map(detachOrphans) };
 }
 
 function hydrateGeometry(raw: unknown): unknown {
