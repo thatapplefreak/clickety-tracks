@@ -15,14 +15,15 @@ import {
   pieceHeightMm,
   supportingRisers,
 } from '../layout/elevation';
-import { presetOf } from '../layout/objects';
+import { tunnelsOverTrack } from '../layout/cover';
+import { objectsBackToFront, presetOf } from '../layout/objects';
 import {
   connectorKey,
-  LEVEL_GAP_MM,
   nearbyLikeGenderPairs,
   occupiedConnectors,
 } from '../layout/connections';
 import type { Layout, PlacedPiece } from '../layout/types';
+import { OBJECT_LIFT_MM } from './pick';
 import { consistPoses, type PathHistory } from '../train/follower';
 import { fitView } from './fit';
 import { drawLabel } from './label';
@@ -42,7 +43,11 @@ const COVERED = 0x3a2a1c;
 // ramp over the part's own length, and stay under the next level of track.
 /** Pegs, sockets, and markers, above the track they belong to. */
 const MARK_LIFT = 8;
-/** Trains, above the track and its markers. */
+/** Each table object is drawn a little over the one behind it, by this much in all. */
+const OBJECT_SPREAD = 2;
+/** Warnings, above the objects that may stand there. */
+const WARNING_LIFT = OBJECT_LIFT_MM + 4;
+/** Trains, above the track, its markers, and the objects beside it. */
 const TRAIN_LIFT = 24;
 /** The preview of a piece being placed, above everything. */
 const GHOST_LIFT = 5000;
@@ -204,22 +209,8 @@ export class TrackScene {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** The piece nearest a point. Where track crosses over track, the one on top. */
-  hitPiece(layout: Layout, x: number, y: number): PlacedPiece | null {
-    const hits = layout.pieces
-      .map((piece) => ({ piece, ...nearestTrack(piece, x, y) }))
-      .filter((hit) => hit.dist < TRACK_WIDTH_MM * 0.7)
-      .sort((a, b) => a.dist - b.dist);
-    const nearest = hits[0];
-    if (!nearest) return null;
-    const over = hits
-      .filter((hit) => hit.dist < TRACK_WIDTH_MM / 2 && hit.z - nearest.z >= LEVEL_GAP_MM)
-      .sort((a, b) => b.z - a.z)[0];
-    return (over ?? nearest).piece;
-  }
-
   private syncTrack(layout: Layout, selectedId: string | null): void {
-    let poseHash = layout.revision + layout.objects.length;
+    let poseHash = layout.revision;
     for (const piece of layout.pieces) {
       poseHash =
         (poseHash * 33 +
@@ -230,8 +221,14 @@ export class TrackScene {
           (piece.flipped ? 1 : 0)) %
         1_000_000_007;
     }
+    const objects = layout.objects
+      .map(
+        (item) =>
+          `${item.id}:${item.name}:${item.x}:${item.y}:${item.z}:${item.rotation}`,
+      )
+      .join('|');
     const theme = document.documentElement.dataset.theme === 'dusk' ? 'dusk' : 'warm';
-    const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedId ?? ''}:${poseHash}:${layout.connections.length}`;
+    const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedId ?? ''}:${poseHash}:${layout.connections.length}:${objects}`;
     if (key === this.lastTrackKey) return;
     this.lastTrackKey = key;
     this.clear(this.trackRoot);
@@ -240,14 +237,14 @@ export class TrackScene {
     this.renderer.setClearColor(surface.floor, 1);
     this.drawTable(layout, surface);
     this.drawGrid(layout, surface.grid);
-    this.drawObjects(layout);
+    this.drawObjects(layout, selectedId);
     const occupied = occupiedConnectors(layout.connections);
-    const raised = layout.pieces.some(isElevated);
+    const covering = layout.objects.length > 0 || layout.pieces.some(isElevated);
     for (const piece of layout.pieces) {
       const group = new THREE.Group();
       group.name = `track:${piece.id}`;
       this.drawPiece(group, piece, piece.id === selectedId, false);
-      if (raised) group.add(coveredTrack(piece));
+      if (covering) group.add(coveredTrack(piece));
       this.drawConnectors(group, piece, occupied);
       this.trackRoot.add(group);
       this.pieceGroups.set(piece.id, group);
@@ -255,7 +252,9 @@ export class TrackScene {
     this.drawJoinedJoints(layout);
     this.drawSupports(layout);
     this.drawLevelHelper(layout);
+    const covers = tunnelsOverTrack(layout);
     for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
+      if (covers.has(pair.a.pieceId) || covers.has(pair.b.pieceId)) continue;
       this.trackRoot.add(clashMarker(pair.a.position.x, pair.a.position.y, pair.a.z));
       this.trackRoot.add(clashMarker(pair.b.position.x, pair.b.position.y, pair.b.z));
     }
@@ -306,20 +305,34 @@ export class TrackScene {
     );
   }
 
-  private drawObjects(layout: Layout): void {
-    for (const object of layout.objects) {
+  private drawObjects(layout: Layout, selectedId: string | null): void {
+    objectsBackToFront(layout).forEach((object, index, all) => {
       const preset = presetOf(object);
       const group = new THREE.Group();
+      group.name = `object:${object.id}`;
+      const z = object.z + OBJECT_LIFT_MM;
       const body = new THREE.Mesh(
         new THREE.PlaneGeometry(preset.widthMm, preset.depthMm),
         new THREE.MeshBasicMaterial({ color: preset.color }),
       );
-      body.position.set(object.x, object.y, 0.6);
+      body.position.set(object.x, object.y, z + (index / all.length) * OBJECT_SPREAD);
       body.rotation.z = object.rotation;
       group.add(body);
-      group.add(heightLabelAt(object.x, object.y + preset.depthMm / 2 + 8, object.name));
+      if (object.id === selectedId) {
+        const outline = new THREE.Mesh(
+          new THREE.PlaneGeometry(preset.widthMm + 8, preset.depthMm + 8),
+          new THREE.MeshBasicMaterial({ color: SELECT }),
+        );
+        // Under its own object but over the one behind, so a tree on a hill shows it.
+        outline.position.copy(body.position);
+        outline.position.z -= OBJECT_SPREAD / 2 / all.length;
+        outline.rotation.z = object.rotation;
+        group.add(outline);
+      }
+      const labelY = object.y + preset.depthMm / 2 + 8;
+      group.add(heightLabelAt(object.x, labelY, object.name, z));
       this.trackRoot.add(group);
-    }
+    });
   }
 
   private drawGrid(layout: Layout, color: number): void {
@@ -534,22 +547,6 @@ export class TrackScene {
   }
 }
 
-/** Distance from a point to a piece's centreline, and the height of the track there. */
-function nearestTrack(
-  piece: PlacedPiece,
-  x: number,
-  y: number,
-): { dist: number; z: number } {
-  let best = { dist: Infinity, z: 0 };
-  for (const route of geometryOf(piece).routes) {
-    for (const point of sampleElevatedRoute(piece, route.segments, 8, route)) {
-      const dist = Math.hypot(point.x - x, point.y - y);
-      if (dist < best.dist) best = { dist, z: point.z };
-    }
-  }
-  return best;
-}
-
 /** Material settings that draw only where something higher hides the part. */
 function whereCovered(opacity: number) {
   return {
@@ -565,7 +562,7 @@ function trainMaterial(color: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, transparent: true });
 }
 
-/** Faint outline of a piece, seen where higher track crosses over it. */
+/** Faint outline of a piece, seen where higher track or an object is over it. */
 function coveredTrack(piece: PlacedPiece): THREE.LineSegments {
   const positions = geometryOf(piece).routes.flatMap((route) => {
     const points = sampleElevatedRoute(piece, route.segments, 5, route);
@@ -709,7 +706,7 @@ function clashMarker(x: number, y: number, z: number): THREE.Mesh {
     new THREE.RingGeometry(8, 11, 16),
     new THREE.MeshBasicMaterial({ color: CLASH, side: THREE.DoubleSide }),
   );
-  mesh.position.set(x, y, z + MARK_LIFT + 1);
+  mesh.position.set(x, y, z + WARNING_LIFT);
   return mesh;
 }
 

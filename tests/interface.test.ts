@@ -19,9 +19,7 @@ vi.mock('../src/editor/scene', () => ({
     screenToWorld(x: number, y: number) {
       return { x, y };
     }
-    hitPiece(layout: { pieces: unknown[] }) {
-      return layout.pieces[0];
-    }
+    panByPixels(): void {}
   },
 }));
 vi.mock('../src/editor/scene3d', () => ({
@@ -246,9 +244,15 @@ describe('editor', () => {
   it('adds an undo when a piece is dragged, not when it is selected', () => {
     const { canvas } = app.ui;
     canvas.setPointerCapture = () => undefined;
-    const pointer = (type: string, x: number) =>
+    const piece = app.layout().pieces[0]!;
+    const pointer = (type: string, dx: number) =>
       canvas.dispatchEvent(
-        new PointerEvent(type, { pointerId: 1, clientX: x, clientY: 0, bubbles: true }),
+        new PointerEvent(type, {
+          pointerId: 1,
+          clientX: piece.x + dx,
+          clientY: piece.y,
+          bubbles: true,
+        }),
       );
     pointer('pointerdown', 0);
     pointer('pointerup', 0);
@@ -263,9 +267,15 @@ describe('editor', () => {
   it('takes pointer jitter on a piece as a tap', () => {
     const { canvas } = app.ui;
     canvas.setPointerCapture = () => undefined;
-    const pointer = (type: string, x: number, y: number) =>
+    const piece = app.layout().pieces[0]!;
+    const pointer = (type: string, dx: number, dy: number) =>
       canvas.dispatchEvent(
-        new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true }),
+        new PointerEvent(type, {
+          pointerId: 1,
+          clientX: piece.x + dx - 100,
+          clientY: piece.y + dy - 100,
+          bubbles: true,
+        }),
       );
     const before = structuredClone(app.layout().pieces);
     pointer('pointerdown', 100, 100);

@@ -4,7 +4,7 @@ import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { carryPiece, dragPiece } from './drag';
 import { ghostSnapsAt, ghostTarget } from './ghost';
-import { placeObjectAt } from './objects';
+import { dragObject, placeObjectAt } from './objects';
 import type { EditorRuntime } from './runtime';
 import type { TrackView3DEditor } from './scene3d';
 
@@ -22,16 +22,18 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       app.drawUi();
     },
     beginDrag: (id, x, y) => {
-      const piece = app.layout().pieces.find((item) => item.id === id);
-      if (!piece) return;
+      const { pieces, objects } = app.layout();
+      const item = [...pieces, ...objects].find((other) => other.id === id);
+      if (!item) return;
       dragged = null;
-      app.dragging = { id, dx: piece.x - x, dy: piece.y - y, z: piece.z };
+      app.dragging = { id, dx: item.x - x, dy: item.y - y, z: item.z };
     },
     dragTo: (id, x, y) => {
       if (!app.dragging || app.dragging.id !== id) return;
       // A click that only selects a piece must not leave an undo that does nothing.
       if (!dragged) app.pushUndo();
       dragged = { x: x + app.dragging.dx, y: y + app.dragging.dy };
+      if (dragObject(app, id, dragged.x, dragged.y)) return;
       app.workspace = replaceActiveLayout(app.workspace, {
         ...app.layout(),
         pieces: carryPiece(app.layout(), id, dragged.x, dragged.y, app.dragging.z),

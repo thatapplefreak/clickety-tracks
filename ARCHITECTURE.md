@@ -59,7 +59,7 @@ A male peg only mates with a female socket. Connections also require connector h
 
 The 2D view draws a peg with a visible neck and outline, and a socket as a dark hole with a rim. A joined peg sits in the socket so the male/female pair still reads at normal zoom.
 
-In the 2D scene, z is height above the table in millimetres, so the depth test draws higher track and trains on top. Trains and track under higher track are drawn a second time, faded, with a depth test that passes only where they are hidden. Where tracks cross, a click picks the top one.
+In the 2D scene, z is height above the table in millimetres, so the depth test draws higher track and trains on top. Table objects are drawn a little above their own height (`OBJECT_LIFT_MM`): over track on the table, under trains and raised track. Trains and track under higher track, and track under an object, are drawn a second time, faded, with a depth test that passes only where they are hidden. Where tracks cross, a click picks the top one.
 
 ## Ramps and elevation
 
@@ -89,7 +89,11 @@ Each frame, `driveTrain` in `src/train/sim.ts` walks the track ahead and picks a
 
 ## Table objects
 
-Station, engine shed, and stop can be placed on the table. Placement is refused outside the table bounds, and the table rectangle is drawn in the 2D view.
+Stations, sheds, stops, trees, and hills can be placed on the table. Placement is refused outside the table bounds, and the table rectangle is drawn in the 2D view.
+
+Pieces and objects share `EditorRuntime.selectedId`. In 2D, `pickAt` in `src/editor/pick.ts` compares the same heights, so an object is picked over track on the table and raised track over an object, as they are drawn. In 3D the nearest mesh under the pointer wins. `src/editor/objects.ts` has the edits, each one undo step. When the selected item goes, nothing is selected, so a held Delete takes one item.
+
+Trains ignore objects. Tunnels are track pieces, not objects: one laid over joined track leaves the joints as they were, so trains still run through (`rebuildConnections` keeps joints that hold). `validateLayout` does not report the tunnel's own ends or its overlap there (`tunnelsOverTrack`).
 
 ## MCP and persistence
 
@@ -103,6 +107,7 @@ Useful tools for an AI loading a collection:
 - `add_set_to_collection` expands a boxed set into owned piece counts
 - `create_layout`, `list_layouts`, `switch_layout`
 - `place_piece`, `attach_piece`, and `attach_chain` (connector ids, no coordinates required)
+- `list_objects`, `move_object`, `rotate_object`, `remove_object` for table objects
 - `toggle_switch`, `set_switch`, `get_usage`
 - `validate_layout` calls core `validateLayout` and returns located issues
 - `suggest_layouts` / `load_suggestion` go through `handleSuggestRequest`
