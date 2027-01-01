@@ -456,7 +456,7 @@ describe('MCP tools', () => {
       const listed = (await call('list_objects')).data;
       expect(listed.objects).toMatchObject([
         { id: station, name: 'Station', x: 0, y: 0, rotationDeg: 0, coversTrack: false },
-        { id: tree, name: 'Tree', widthMm: 46 },
+        { id: tree, name: 'Tree', widthMm: 36 },
       ]);
       expect((await call('list_objects', { layoutId: 'gone' })).isError).toBe(true);
 
