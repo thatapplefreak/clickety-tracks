@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { suggest } from './index';
+import { suggest } from './engine';
 import type { CollectionInput, SuggestConstraints, SuggestResult } from './types';
 
 export interface SuggestWorkerRequest {
