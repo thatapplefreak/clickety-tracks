@@ -1,7 +1,8 @@
 import { listCatalogProducts, getCatalogProduct } from '../catalog/products';
 import { matchCatalogQuery, type MatchResult } from '../catalog/match';
 import { listPieceTypes, tryGetPieceType } from '../catalog/catalog';
-import { upsertProduct } from '../layout/collection';
+import { setQuantity, upsertProduct } from '../layout/collection';
+import { newId } from '../layout/ids';
 import type { Collection, CollectionProduct } from '../layout/types';
 
 export interface ProductRow {
@@ -55,49 +56,60 @@ export function productRows(collection: Collection, search = ''): ProductRow[] {
 
 export function genericOwned(collection: Collection, typeId: string): number {
   return collection.products
-    .filter((product) => product.typeId === typeId && product.variant !== 'catalog')
+    .filter((product) => product.typeId === typeId && product.variant === 'generic')
     .reduce((sum, product) => sum + product.quantity, 0);
 }
 
 export function parseCollectionPaste(text: string): PasteLine[] {
-  const lines: PasteLine[] = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const trimmed = raw.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const leading = trimmed.match(/^(\d{1,2})\s*[x×]?\s+(.+)$/i);
-    const trailing = trimmed.match(/^(.+?)\s+[x×]\s*(\d{1,3})$/i);
-    if (leading) {
-      lines.push({
-        raw: trimmed,
-        quantity: Number(leading[1]),
-        query: leading[2]!.trim(),
-      });
-    } else if (trailing) {
-      lines.push({
-        raw: trimmed,
-        quantity: Number(trailing[2]),
-        query: trailing[1]!.trim(),
-      });
-    } else {
-      lines.push({ raw: trimmed, quantity: 1, query: trimmed });
-    }
-  }
-  return lines;
+  return resolvePaste(text).map((row) => row.line);
 }
 
 export function matchPaste(text: string): {
   matched: PasteMatch[];
   unmatched: PasteMatch[];
 } {
-  const matched: PasteMatch[] = [];
-  const unmatched: PasteMatch[] = [];
-  for (const line of parseCollectionPaste(text)) {
-    const match = matchCatalogQuery(line.query);
-    const row = { line, match };
-    if (match.matched) matched.push(row);
-    else unmatched.push(row);
+  const rows = resolvePaste(text);
+  return {
+    matched: rows.filter((row) => row.match.matched),
+    unmatched: rows.filter((row) => !row.match.matched),
+  };
+}
+
+/** Lines still to fix, in the form the user typed them. */
+export function unmatchedPasteText(unmatched: PasteMatch[]): string {
+  return unmatched.map((row) => row.line.raw).join('\n');
+}
+
+function resolvePaste(text: string): PasteMatch[] {
+  return text
+    .split(/\r?\n/)
+    .map((raw) => raw.trim())
+    .filter((raw) => raw && !raw.startsWith('#'))
+    .map(resolvePasteLine);
+}
+
+function resolvePasteLine(raw: string): PasteMatch {
+  const asRow = (quantity: number, query: string): PasteMatch => ({
+    line: { raw, quantity, query },
+    match: matchCatalogQuery(query),
+  });
+  const times =
+    raw.match(/^(?<count>\d{1,3})\s*[x×]\s+(?<query>.+)$/i) ??
+    raw.match(/^(?<query>.+?)\s+[x×]\s*(?<count>\d{1,3})$/i);
+  if (times?.groups) {
+    return asRow(Number(times.groups.count), times.groups.query!.trim());
   }
-  return { matched, unmatched };
+  const whole = asRow(1, raw);
+  const leading = raw.match(/^(\d{1,3})\s+(.+)$/);
+  if (!leading) return whole;
+  const counted = asRow(Number(leading[1]), leading[2]!.trim());
+  // The number belongs to the name ("8 inch straight") only when keeping it gives
+  // the closer match; "3 BRIO 33341" scores the same either way and means three.
+  if (whole.match.matched && whole.match.score > counted.match.score) return whole;
+  if (!counted.match.matched && whole.match.matched) {
+    return { line: counted.line, match: whole.match };
+  }
+  return counted;
 }
 
 export function catalogProductRow(
@@ -168,7 +180,7 @@ export function applyPasteMatches(
     } else if (item.match.typeId && tryGetPieceType(item.match.typeId)) {
       const typeId = item.match.typeId;
       const generic = next.products.find(
-        (product) => product.typeId === typeId && product.variant !== 'catalog',
+        (product) => product.typeId === typeId && product.variant === 'generic',
       );
       if (generic) {
         next = {
@@ -177,8 +189,28 @@ export function applyPasteMatches(
             product.id === generic.id ? { ...product, quantity } : product,
           ),
         };
+      } else {
+        next = upsertProduct(next, {
+          id: newId('prod'),
+          name: typeId,
+          typeId,
+          quantity,
+          variant: 'generic',
+        });
       }
     }
+  }
+  return next;
+}
+
+/** Add generic pieces. Branded entries of the same type are left alone. */
+export function addGenericPieces(
+  collection: Collection,
+  adds: { typeId: string; quantity: number }[],
+): Collection {
+  let next = collection;
+  for (const add of adds) {
+    next = setQuantity(next, add.typeId, genericOwned(next, add.typeId) + add.quantity);
   }
   return next;
 }
