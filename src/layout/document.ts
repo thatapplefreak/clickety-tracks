@@ -265,7 +265,11 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
     const piece = item as Record<string, unknown>;
     const typeId = String(piece.typeId ?? '');
     if (!tryGetPieceType(typeId)) {
-      throw new Error(`Unknown piece type in layout: ${typeId}`);
+      throw new Error(
+        typeId
+          ? `This older saved file has a piece with an unknown track type "${typeId}".`
+          : 'This older saved file has a piece with no track type.',
+      );
     }
     if (typeof piece.id === 'string') {
       if (seenIds.has(piece.id)) {

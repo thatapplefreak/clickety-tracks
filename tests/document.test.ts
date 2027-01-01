@@ -213,6 +213,14 @@ describe('workspace document', () => {
     expect(() => parseWorkspace(v1)).toThrow(
       /^This older saved file is missing its layout\.$/,
     );
+    const piece = { id: 'p1', x: 0, y: 0, rotation: 0 };
+    const unknown = { ...piece, typeId: 'rocket' };
+    expect(() => parseWorkspace({ ...v1, layout: { pieces: [unknown] } })).toThrow(
+      /^This older saved file has a piece with an unknown track type "rocket"\.$/,
+    );
+    expect(() => parseWorkspace({ ...v1, layout: { pieces: [piece] } })).toThrow(
+      /^This older saved file has a piece with no track type\.$/,
+    );
   });
 
   it('does not treat a corrupt save as a fresh default', async () => {
