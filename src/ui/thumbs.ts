@@ -10,7 +10,7 @@ import {
 } from '../catalog/dimensions';
 import { destinationPlan, type PlanRect } from '../catalog/destinations';
 import { SAWMILL_PLAN, TRAY } from '../layout/sawmill';
-import type { ConnectorDef, PathSeg, PieceType } from '../catalog/types';
+import type { ConnectorDef, RouteDef, PathSeg, PieceType } from '../catalog/types';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -79,6 +79,11 @@ function bounds(piece: PieceType): {
     const { widthMm, depthMm } = piece.footprint;
     consider(-widthMm / 2, -depthMm / 2, 2);
     consider(widthMm / 2, depthMm / 2, 2);
+    const { annex } = piece.footprint;
+    if (annex) {
+      consider(annex.fromX, -annex.fromY, 2);
+      consider(annex.toX, -annex.toY, 2);
+    }
   }
   for (const connector of piece.connectors) {
     const reach = connector.gender === 'male' ? PEG_LENGTH_MM + 4 : SOCKET_DIAMETER_MM;
@@ -149,6 +154,13 @@ function planRect(rect: PlanRect, fill: string): SVGRectElement {
   });
 }
 
+/** Routes in drawing order, so that track over other track is on top. */
+function lowestFirst({ routes, connectors }: PieceType): RouteDef[] {
+  const heightOf = (route: RouteDef) =>
+    connectors.find((item) => item.id === route.from)?.z ?? 0;
+  return [...routes].sort((a, b) => heightOf(a) - heightOf(b));
+}
+
 /** Draw a catalog piece as SVG, including peg and socket ends. */
 export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSVGElement {
   const box = bounds(piece);
@@ -163,7 +175,9 @@ export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSV
     class: 'piece-thumb',
   });
   if (piece.footprint) {
-    const { widthMm, depthMm, color } = piece.footprint;
+    const { widthMm, depthMm, color, annex } = piece.footprint;
+    if (annex)
+      svg.append(planRect(annex, `#${annex.color.toString(16).padStart(6, '0')}`));
     svg.append(
       svgEl('rect', {
         x: String(-widthMm / 2),
@@ -179,7 +193,7 @@ export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSV
     );
   }
   const seen = new Set<string>();
-  for (const route of piece.routes) {
+  for (const route of lowestFirst(piece)) {
     for (const segment of route.segments) {
       const d = pathD(segment);
       if (seen.has(d)) continue;

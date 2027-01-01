@@ -37,7 +37,7 @@ import {
 } from './picking';
 import { objectAt } from '../layout/objects';
 import { isRaised } from '../layout/lifting';
-import { createLiftSpan, disposeLiftSpans, LiftSpans } from './liftSpan';
+import { createLiftSpan, createStopSigns, disposeLiftSpans, LiftSpans } from './liftSpan';
 import {
   createSawmillMoves,
   disposeSawmillMoves,
@@ -657,7 +657,7 @@ function pieceGroup(
   const structure = createStructure(piece, material);
   if (structure) group.add(structure);
   const span = createLiftSpan(piece, material);
-  if (span) group.add(span);
+  if (span) group.add(span, ...createStopSigns(piece, material));
   const moves = createSawmillMoves(piece, material);
   if (moves) group.add(moves);
   applyPieceTransform(group, piece);

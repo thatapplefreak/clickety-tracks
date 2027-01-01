@@ -1,7 +1,13 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import * as THREE from 'three';
-import { GROOVE_SPACING_MM, TRACK_WIDTH_MM } from '../catalog/dimensions';
+import {
+  GROOVE_SPACING_MM,
+  LIFTING_BRIDGE_HUT_MM,
+  LIFTING_BRIDGE_SIGNS,
+  SIGN_ARM_MM,
+  TRACK_WIDTH_MM,
+} from '../catalog/dimensions';
 import { deckBetween, liftSpan } from '../layout/lifting';
 import type { PlacedPiece } from '../layout/types';
 
@@ -11,6 +17,7 @@ const WOOD_STEEP = 0x9a6c3c;
 const GROOVE = 0x5c4030;
 const EDGE = 0x8a6234;
 const LATTICE = 0x2e7d4a;
+const LATTICE_LIGHT = 0x7fc29b;
 const SELECT = 0x2f6fed;
 const STOP = 0xc8281e;
 const STOP_EDGE = 0xffffff;
@@ -18,10 +25,13 @@ const STOP_EDGE = 0xffffff;
 const STEEP = 0.47;
 /** Just above the ribbon of the fixed track, and under its pegs. */
 const LIFT = 0.3;
+/** The signs are over trains on the deck. */
+const SIGN_LIFT = 30;
 
 /**
  * The part of a lifting bridge that moves, seen from above. As it rises it gets shorter
- * toward its hinge, shows what is below the gap, and red bars close the track.
+ * toward its hinge and shows what is below the gap, and the stop signs swing across the
+ * track.
  */
 export function drawLiftSpan(
   piece: PlacedPiece,
@@ -54,16 +64,33 @@ export function drawLiftSpan(
   const outline = [0, -half, shown, -half, shown, half, 0, half, 0, -half];
   group.add(line(outline, selected ? SELECT : EDGE));
 
-  if (share > 0) {
-    for (const x of [-5, length + 5]) {
-      const back = rect(8, TRACK_WIDTH_MM + 10, STOP_EDGE);
-      const bar = rect(5, TRACK_WIDTH_MM + 7, STOP);
-      back.position.set(x, 0, 0.3);
-      bar.position.set(x, 0, 0.4);
-      group.add(back, bar);
-    }
+  for (const { x, y, turnRad } of LIFTING_BRIDGE_SIGNS) {
+    const sign = new THREE.Group();
+    sign.name = 'stop-sign';
+    sign.position.set(x - span.fromMm, y, SIGN_LIFT);
+    sign.rotation.z = share * turnRad;
+    const edging = rect(SIGN_ARM_MM + 2, 7.5, EDGE);
+    const arm = rect(SIGN_ARM_MM, 5.5, STOP_EDGE);
+    edging.position.x = arm.position.x = SIGN_ARM_MM / 2;
+    arm.position.z = 0.1;
+    const disc = spot(6.5, STOP, SIGN_ARM_MM * 0.6, 0.2);
+    sign.add(edging, arm, disc, spot(5, EDGE, 0, 0.1), spot(4, STOP_EDGE, 0, 0.2));
+    group.add(sign);
   }
+  // The ridge of the hut's roof, whose colour is part of the ground under the piece.
+  const { fromX, toX, fromY, toY } = LIFTING_BRIDGE_HUT_MM;
+  const ridge = (fromY + toY) / 2;
+  group.add(line([fromX - span.fromMm, ridge, toX - span.fromMm, ridge], LATTICE_LIGHT));
   return group;
+}
+
+function spot(radius: number, color: number, x: number, z: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(radius, 16),
+    new THREE.MeshBasicMaterial({ color }),
+  );
+  mesh.position.set(x, 0, z);
+  return mesh;
 }
 
 function rect(width: number, height: number, color: THREE.ColorRepresentation) {

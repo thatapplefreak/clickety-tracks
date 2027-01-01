@@ -3,12 +3,19 @@
 import { z } from '../zod';
 import { tryGetPieceType } from '../catalog/catalog';
 import { CATALOG_REVISION, geometryFromTypeId } from '../catalog/geometry';
+import { upgradeLiftingBridges } from './bridgeUpgrade';
 import { defaultCollection, emptyCollection } from './collection';
 import { rebuildConnections, validateConnections } from './connections';
 import { newId } from './ids';
 import { detachOrphans } from './objects';
 import { upgradeSawmills } from './upgrade';
-import type { Collection, Layout, PlacedPiece, WorkspaceDocument } from './types';
+import type {
+  Collection,
+  Layout,
+  PieceGeometry,
+  PlacedPiece,
+  WorkspaceDocument,
+} from './types';
 
 export const MAX_IMPORT_BYTES = 1_500_000;
 export const MAX_PIECES = 400;
@@ -421,7 +428,10 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
     throw new Error('This file names an open layout that it does not contain.');
   }
   const workspace = parsed as WorkspaceDocument;
-  return { ...workspace, layouts: layouts.map(detachOrphans) };
+  return {
+    ...workspace,
+    layouts: layouts.map((layout) => upgradeLiftingBridges(detachOrphans(layout))),
+  };
 }
 
 /** The first schema problem in plain words, such as "layouts[0].pieces[0].x should be a number". */
@@ -468,6 +478,12 @@ function hydrateGeometry(raw: unknown): unknown {
   };
 }
 
+function sameTracks(a: PieceGeometry, b: PieceGeometry): boolean {
+  const ids = ({ connectors, routes }: PieceGeometry) =>
+    [...connectors, ...routes].map(({ id }) => id).join();
+  return a === b || ids(a) === ids(b);
+}
+
 /** Saved or catalog geometry for a type, or undefined so the checks report a bad type. */
 function storedGeometry(
   typeId: unknown,
@@ -491,7 +507,12 @@ export function serializeWorkspace(doc: WorkspaceDocument): string {
     catalog: { revision: doc.catalogRevision, pieces: catalogPieces },
     layouts: doc.layouts.map((layout) => ({
       ...layout,
-      pieces: layout.pieces.map(({ geometry: _geometry, ...piece }) => piece),
+      pieces: layout.pieces.map(({ geometry, ...piece }) =>
+        // Pieces of one type share a snapshot, except one placed with other ends or tracks.
+        !geometry || sameTracks(geometry, catalogPieces[piece.typeId]!)
+          ? piece
+          : { ...piece, geometry },
+      ),
     })),
   };
   return `${JSON.stringify(slim, null, 2)}\n`;

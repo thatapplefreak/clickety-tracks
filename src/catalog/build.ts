@@ -27,7 +27,9 @@ import {
   HILL_RAMP_LENGTH_MM,
   HILL_RAMP_RISE_MM,
   HILL_RISE_MM,
-  LIFTING_BRIDGE_OPENING_MM,
+  LIFTING_BRIDGE_HUT_MM,
+  LIFTING_BRIDGE_LOWER_X_MM,
+  LIFTING_BRIDGE_WIDTH_MM,
   RAMP_END_LENGTH_MM,
   RAMP_END_RISE_MM,
   RAMP_LENGTH_MM,
@@ -728,24 +730,50 @@ function makeHillRamp(
   };
 }
 
-/** Bridge with a deck that stands on its own brick piers, a level above the table. */
+/**
+ * Bridge in one piece: a deck on brick piers, a level above the table, and a track of its
+ * own that crosses under it. The deck comes first, as trains and tools take the first route
+ * for the main one. Both ends of the lower track are sockets, as on the real piece.
+ */
 function makeLiftingBridge(): PieceType {
+  const x = LIFTING_BRIDGE_LOWER_X_MM;
+  const half = LIFTING_BRIDGE_WIDTH_MM / 2;
   return {
     id: 'bridge_lifting',
     name: 'Lifting bridge',
     shortName: 'Lift bridge',
     aka: `${BRIDGE_MEDIUM_MM} mm, ${RISER_HEIGHT_MM} mm high`,
     category: 'bridge',
-    connectors: straightConnectors(
-      BRIDGE_MEDIUM_MM,
-      'female',
-      'male',
-      RISER_HEIGHT_MM,
-      RISER_HEIGHT_MM,
-    ),
-    routes: [straightRoute(BRIDGE_MEDIUM_MM)],
+    connectors: [
+      ...straightConnectors(
+        BRIDGE_MEDIUM_MM,
+        'female',
+        'male',
+        RISER_HEIGHT_MM,
+        RISER_HEIGHT_MM,
+      ),
+      connectorEnd('a_lower', x, -half, -Math.PI / 2, 'female'),
+      connectorEnd('b_lower', x, half, Math.PI / 2, 'female'),
+    ],
+    routes: [
+      straightRoute(BRIDGE_MEDIUM_MM),
+      {
+        id: 'lower',
+        from: 'a_lower',
+        to: 'b_lower',
+        via: 'through',
+        segments: [{ kind: 'line', x1: x, y1: -half, x2: x, y2: half }],
+      },
+    ],
     switchable: false,
-    underpass: LIFTING_BRIDGE_OPENING_MM,
+    // Its own track fills the opening.
+    underpass: null,
+    footprint: {
+      widthMm: BRIDGE_MEDIUM_MM,
+      depthMm: LIFTING_BRIDGE_WIDTH_MM,
+      color: 0xe3bd84,
+      annex: { ...LIFTING_BRIDGE_HUT_MM, color: 0x17704c },
+    },
   };
 }
 

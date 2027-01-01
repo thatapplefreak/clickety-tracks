@@ -21,6 +21,12 @@ export function liftSpan(piece: PlacedPiece): Underpass | null {
   return underpassOf(piece) ?? LIFTING_BRIDGE_OPENING_MM;
 }
 
+/** True when this end belongs to the deck, and not to the lower track of the bridge. */
+export function isDeckEnd(piece: PlacedPiece, connectorId: string): boolean {
+  const { from, to } = geometryOf(piece).routes[0]!;
+  return connectorId === from || connectorId === to;
+}
+
 /** True when the piece is a lifting bridge that is set to be up. */
 export function isRaised(piece: PlacedPiece): boolean {
   return piece.raised === true && liftSpan(piece) !== null;

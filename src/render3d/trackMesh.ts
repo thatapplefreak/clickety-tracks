@@ -15,7 +15,7 @@ import {
   TRACK_HEIGHT_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
-import type { ConnectorDef, PieceCategory } from '../catalog/types';
+import type { ConnectorDef, PieceCategory, RouteDef } from '../catalog/types';
 import { routeLength } from '../geometry/paths';
 import { connectorLift } from '../geometry/pose';
 import { pieceHeightMm } from '../layout/elevation';
@@ -222,18 +222,31 @@ function localSamples(piece: PlacedPiece): ElevatedSample[][] {
   const local = localPiece(piece);
   const { routes } = geometryOf(local);
   const sawmill = isSawmill(local);
-  const gap = sawmill ? TRAY : liftSpan(local);
-  // The deck over the gap moves, so `liftSpan.ts` or `sawmillMoves.ts` draws it.
+  const span = liftSpan(local);
+  if (span && !sawmill) {
+    // The deck over the opening moves, so `liftSpan.ts` draws it.
+    const half = pieceLengthMm(local) / 2;
+    return [
+      deckBetween(local, -half, span.fromMm),
+      deckBetween(local, span.toMm, half),
+      ...sampled(local, routes.slice(1)),
+    ];
+  }
+  const gap = sawmill ? TRAY : null;
+  // The deck over the tray moves, so `sawmillMoves.ts` draws it.
   const half = pieceLengthMm(local) / 2;
   const split = gap
     ? [deckBetween(local, -half, gap.fromMm), deckBetween(local, gap.toMm, half)]
     : [];
-  if (gap && !sawmill) return split;
   // The sawmill's first route is the one with the tray.
-  const whole = (sawmill ? routes.slice(1) : routes)
+  const whole = sawmill ? routes.slice(1) : routes;
+  return [...split, ...sampled(local, whole)];
+}
+
+function sampled(local: PlacedPiece, routes: RouteDef[]): ElevatedSample[][] {
+  return routes
     .map((route) => sampleLocalRoute(local, route.segments, 7, route))
     .filter((samples) => samples.length >= 2);
-  return [...split, ...whole];
 }
 
 function buildLocalGeometry(piece: PlacedPiece): THREE.BufferGeometry {
@@ -272,7 +285,7 @@ export function trackBodyMaterial(): THREE.MeshStandardMaterial {
 /** Soft shade on the table along a piece that lies flat on it, or null. */
 export function createContact(piece: PlacedPiece): THREE.Mesh | null {
   if (Math.abs(piece.z) > 1 || piece.pitch !== 0) return null;
-  // A hill or end ramp is solid down to the table, so it is shaded like flat track.
+  // A hill, end ramp, or lifting bridge is solid down to the table, and shaded like flat track.
   const solid = geometryOf(piece).peakMm !== undefined || underpassOf(piece) === null;
   const lanes = hasSeparateTracks(geometryOf(piece));
   if (!solid && (lanes ? pieceHeightMm(piece) : deckHeightMm(piece)) > 1) return null;
@@ -280,7 +293,7 @@ export function createContact(piece: PlacedPiece): THREE.Mesh | null {
     joined(
       // A raised track of a building leaves no shade of its own.
       localSamples(piece)
-        .filter((samples) => !lanes || samples.every((sample) => sample.z <= 1))
+        .filter((samples) => solid || !lanes || samples.every((sample) => sample.z <= 1))
         .map((samples) =>
           contactRibbon(samples.map((sample) => ({ ...sample, z: 0, pitch: 0 }))),
         ),

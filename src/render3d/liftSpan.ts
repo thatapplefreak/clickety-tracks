@@ -5,9 +5,14 @@ import {
   mergeGeometries,
   toCreasedNormals,
 } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { TRACK_HEIGHT_MM, TRACK_WIDTH_MM } from '../catalog/dimensions';
+import {
+  LIFTING_BRIDGE_SIGNS,
+  TRACK_HEIGHT_MM,
+  TRACK_WIDTH_MM,
+} from '../catalog/dimensions';
 import { deckBetween, isRaised, liftSpan } from '../layout/lifting';
 import type { PlacedPiece } from '../layout/types';
+import { stopSignParts } from './liftingBridge';
 import { block, carve, dowel, ModelCache, type Part } from './model';
 import { PAINT } from './paint';
 import { sweepTrack } from './sweep';
@@ -24,6 +29,12 @@ const HIGH_MM = 34;
 const BAYS = 4;
 
 const models = new ModelCache();
+
+/** How a moving part turns while the bridge goes all the way up. */
+interface Turn {
+  axis: 'y' | 'z';
+  turnRad: number;
+}
 
 /** Green lattice sides, with the hinge at the origin and the span along X. */
 function latticeParts(lengthMm: number): Part[] {
@@ -92,8 +103,34 @@ export function createLiftSpan(
   mesh.name = 'lift-span';
   mesh.userData.pieceId = piece.id;
   // It turns by itself, so it is not drawn with the batches.
-  mesh.userData.moves = true;
+  mesh.userData.moves = { axis: 'z', turnRad: LIFT_ANGLE_RAD } satisfies Turn;
   return mesh;
+}
+
+/**
+ * The stop signs on a lifting bridge, in the piece's own frame. Their arms swing across the
+ * track as the bridge goes up.
+ */
+export function createStopSigns(
+  piece: PlacedPiece,
+  material: THREE.Material,
+): THREE.Mesh[] {
+  const span = liftSpan(piece);
+  if (!span) return [];
+  const [edge] = deckBetween({ ...piece, z: 0 }, span.fromMm, span.toMm);
+  return LIFTING_BRIDGE_SIGNS.map(({ x, y, turnRad }) => {
+    const mesh = new THREE.Mesh(
+      models.get('stop-sign', () => carve(stopSignParts(), false)),
+      material,
+    );
+    mesh.position.set(x, edge.z + TRACK_HEIGHT_MM, -y);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = 'stop-sign';
+    mesh.userData.pieceId = piece.id;
+    mesh.userData.moves = { axis: 'y', turnRad } satisfies Turn;
+    return mesh;
+  });
 }
 
 /** Highest point of the span above the piece's own `z`, or 0 for other pieces. */
@@ -117,10 +154,11 @@ interface SpanPair {
   /** In the hidden tree that pointers pick from. */
   picked: THREE.Mesh;
   drawn: THREE.Mesh;
+  turn: Turn;
   share: number | null;
 }
 
-/** Draws the spans of a view and turns them, without building the rest of it again. */
+/** Draws the spans and stop signs of a view and turns them, without building the rest of it again. */
 export class LiftSpans {
   readonly root = new THREE.Group();
   private pairs: SpanPair[] = [];
@@ -130,7 +168,12 @@ export class LiftSpans {
     this.root.clear();
     this.pairs = [];
     root.traverse((node) => {
-      if (!(node instanceof THREE.Mesh) || node.name !== 'lift-span') return;
+      if (
+        !(node instanceof THREE.Mesh) ||
+        typeof node.userData.moves !== 'object' ||
+        !node.userData.moves
+      )
+        return;
       const piece = pieces.find((item) => item.id === node.userData.pieceId);
       if (!piece) return;
       const drawn = new THREE.Mesh(
@@ -141,18 +184,19 @@ export class LiftSpans {
       drawn.receiveShadow = node.receiveShadow;
       drawn.matrixAutoUpdate = false;
       this.root.add(drawn);
-      this.pairs.push({ piece, picked: node, drawn, share: null });
+      const turn = node.userData.moves as Turn;
+      this.pairs.push({ piece, picked: node, drawn, turn, share: null });
     });
   }
 
-  /** Turn each span to its share of the way up. True when any of them moved. */
+  /** Turn each part to its share of the way. True when any of them moved. */
   turn(shareOf: (piece: PlacedPiece) => number): boolean {
     let moved = false;
     for (const pair of this.pairs) {
       const share = shareOf(pair.piece);
       if (share === pair.share) continue;
       pair.share = share;
-      pair.picked.rotation.z = share * LIFT_ANGLE_RAD;
+      pair.picked.rotation[pair.turn.axis] = share * pair.turn.turnRad;
       pair.picked.updateWorldMatrix(true, false);
       pair.drawn.matrix.copy(pair.picked.matrixWorld);
       pair.drawn.matrixWorldNeedsUpdate = true;

@@ -88,6 +88,8 @@ export interface PieceFootprint {
   depthMm: number;
   /** Flat colour for views that draw only the footprint. */
   color: number;
+  /** A part that stands beside that ground. It stays on its side when the piece is flipped. */
+  annex?: { fromX: number; toX: number; fromY: number; toY: number; color: number };
 }
 
 export interface PieceType {

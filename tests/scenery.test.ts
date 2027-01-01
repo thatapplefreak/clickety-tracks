@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { TRACK_HEIGHT_MM } from '../src/catalog/dimensions';
+import { LIFTING_BRIDGE_LOWER_X_MM, TRACK_HEIGHT_MM } from '../src/catalog/dimensions';
 import { emptyLayout } from '../src/layout/document';
 import { OBJECT_PRESETS, placeObject, presetOf } from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
@@ -125,9 +125,9 @@ describe('solid hills and raised bridges', () => {
   };
 
   it.each(['bridge_stone', 'bridge_lifting'])('lets a train pass under %s', (typeId) => {
-    // The span of the lifting bridge is a little off the middle.
-    const middle = typeId === 'bridge_lifting' ? 21 : 0;
-    for (const x of [-20, -8, 0, 8, 20]) {
+    // The lower track of the lifting bridge is a little off the middle.
+    const middle = typeId === 'bridge_lifting' ? LIFTING_BRIDGE_LOWER_X_MM : 0;
+    for (const x of [-19, -8, 0, 8, 19]) {
       for (const y of [6, 20, 40]) expect(openAcross(typeId, middle + x, y)).toBe(true);
     }
     expect(openAcross(typeId, 90, 20)).toBe(false);

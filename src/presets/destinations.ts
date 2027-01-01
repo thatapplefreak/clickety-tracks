@@ -604,32 +604,42 @@ const PLANS: Plan[] = [
       'The line climbs to the lifting bridge, drops to the quay, and passes back underneath.',
     piecesToAdd: [],
     track: (line) =>
-      line.lay(
-        [
+      line
+        .lay([
           ['up', 'start'],
-          'lifting bridge',
-          'down',
-          '2in',
-          'small left',
-          'small left',
-          'left',
-          'left',
-          '6in',
-          'small left',
-          'small left',
-          '4in',
-          '8in',
-          '4in',
-          'small right',
-          'small right',
-          '5.75in',
-          'right',
-          'right',
-          'small right',
-          'small right',
-        ],
-        { to: 'start.a' },
-      ),
+          ['lifting bridge', 'bridge'],
+        ])
+        .lay(
+          [
+            'down',
+            '2in',
+            'small left',
+            'small left',
+            'left',
+            'left',
+            '5.75in',
+            'small left',
+            'small left',
+            '4in',
+            '3in',
+          ],
+          { from: 'bridge.b', to: 'bridge.b_lower' },
+        )
+        .lay(
+          [
+            'two pegs',
+            '3in',
+            '2in',
+            'small right',
+            'small right',
+            '5.75in',
+            'right',
+            'right',
+            'small right',
+            'small right',
+          ],
+          { from: 'bridge.a_lower', to: 'start.a' },
+        ),
     things: [
       ['crane', 180, 312],
       ['barrel_loader', -190, -242],
