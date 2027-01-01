@@ -1409,3 +1409,30 @@ kbd {
   transition: none !important;
   animation: none !important;
 }
+
+/* Printing --------------------------------------------------------------- */
+
+/* Only the table prints. Its canvas keeps the shape it has on screen. */
+@media print {
+  :root,
+  body,
+  .stage {
+    background: #fff;
+  }
+
+  .skip,
+  .welcome,
+  .topbar,
+  .panel,
+  .modal,
+  .stage > :not(canvas, .view3d-slot),
+  .issue-overlay,
+  .view3d-loading {
+    display: none !important;
+  }
+
+  .stage canvas {
+    object-fit: contain;
+    outline: none;
+  }
+}
