@@ -170,10 +170,7 @@ describe('preset and suggestion layouts use only current objects and geometry', 
   });
 
   describe('destination ready layouts', () => {
-    // Destination layouts are expected to use integrated track pieces (dest_*) and
-    // current table objects only. Until destination plans are converted off retired
-    // OBJECT_PRESETS (water_tower, signal_house, crane, grain_mill, sawmill), the
-    // retired-object assertion below will intentionally fail on unconverted plans.
+    // Destination layouts use integrated dest_ pieces and current table objects only.
     it.each(DESTINATION_READY_LAYOUTS)(
       '$id validates cleanly with current objects and geometry',
       (entry) => {
