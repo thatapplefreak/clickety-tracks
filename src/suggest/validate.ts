@@ -12,6 +12,7 @@ import {
   rebuildConnections,
   validateConnections,
 } from '../layout/connections';
+import { isSupported } from '../layout/elevation';
 import { unusedConnectors } from '../layout/graph';
 import type { Layout, PlacedPiece } from '../layout/types';
 import { exceedsInventory, usedCounts } from './inventory';
@@ -87,6 +88,14 @@ export function validateSuggestedLayout(layout: Layout, owned: Inventory): Layou
     issues.push({
       code: 'open',
       message: `${open.length} connector(s) are still open`,
+    });
+  }
+
+  for (const piece of layout.pieces) {
+    if (isSupported(layout, piece)) continue;
+    issues.push({
+      code: 'unsupported',
+      message: `${piece.typeId} is elevated with no riser support`,
     });
   }
 
