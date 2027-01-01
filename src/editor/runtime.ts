@@ -246,7 +246,7 @@ export class EditorRuntime {
       if (this.view3d) {
         this.scene3d.resize();
         this.scene3d.fitLayout(this.layout());
-      } else this.scene.resize();
+      } else this.scene.refitOnResize(this.layout());
     });
   }
 
