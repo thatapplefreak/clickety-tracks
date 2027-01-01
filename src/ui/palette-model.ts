@@ -1,0 +1,59 @@
+import { listPieceTypes } from '../catalog/catalog';
+import type { PieceCategory, PieceType } from '../catalog/types';
+import { quantityOf, usedCounts } from '../layout/collection';
+import type { Collection, Layout } from '../layout/types';
+
+export const PALETTE_CATEGORIES: { id: PieceCategory | 'all'; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'straight', label: 'Straights' },
+  { id: 'curve', label: 'Curves' },
+  { id: 'switch', label: 'Switches' },
+  { id: 'crossing', label: 'Crossings' },
+  { id: 'ramp', label: 'Ramps' },
+  { id: 'adapter', label: 'Adapters' },
+  { id: 'buffer', label: 'Buffers' },
+];
+
+export interface PaletteQuery {
+  search: string;
+  category: PieceCategory | 'all';
+  ownedOnly: boolean;
+}
+
+export interface PaletteRow {
+  piece: PieceType;
+  used: number;
+  owned: number;
+  over: boolean;
+}
+
+export function paletteRows(
+  layout: Layout,
+  collection: Collection,
+  query: PaletteQuery,
+): PaletteRow[] {
+  const used = usedCounts(layout);
+  const needle = query.search.trim().toLowerCase();
+  return listPieceTypes()
+    .filter((piece) => query.category === 'all' || piece.category === query.category)
+    .filter((piece) => {
+      if (!needle) return true;
+      const hay =
+        `${piece.name} ${piece.shortName} ${piece.aka ?? ''} ${piece.id}`.toLowerCase();
+      return hay.includes(needle);
+    })
+    .map((piece) => {
+      const owned = quantityOf(collection, piece.id);
+      const count = used[piece.id] ?? 0;
+      return { piece, used: count, owned, over: count > owned };
+    })
+    .filter((row) => !query.ownedOnly || row.owned > 0);
+}
+
+export function overuseWarnings(layout: Layout, collection: Collection): PaletteRow[] {
+  return paletteRows(layout, collection, {
+    search: '',
+    category: 'all',
+    ownedOnly: false,
+  }).filter((row) => row.over);
+}
