@@ -23,6 +23,8 @@ describe('F while placing', () => {
       pieces: [makePlacedPiece('straight_long', { id: 'high', x: -216, y: 0, z: 64 })],
     };
     const app = {
+      root: { querySelector: () => null },
+      selectedPiece: () => null,
       ui: { canvas: { addEventListener: () => undefined } },
       selectedId: null,
       ghost: null as PlacedPiece | null,

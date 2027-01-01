@@ -7,7 +7,7 @@ export const ALL_WAITING =
 export function wreckAlert(events: SimEvent[]): string | null {
   const crash = events.find((event) => event.type === 'crash');
   if (crash && crash.type === 'crash') {
-    return 'Two trains crashed. Click a toppled train, or use Re-rail All.';
+    return 'Two trains crashed. Click a toppled train, or use Re-rail all.';
   }
   const derail = events.find((event) => event.type === 'derail');
   if (derail) {

@@ -3,20 +3,93 @@ import { replaceActiveLayout } from '../layout/document';
 import { rebuildConnections } from '../layout/connections';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
-import { isTypingTarget } from './dom';
-import { isRedoShortcut, isUndoShortcut } from '../ui/shortcuts';
-import { pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
+import { isPressable, isTypingTarget } from './dom';
+import { shortcutFor, type ShortcutId } from '../ui/shortcuts';
+import { isDrag, pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
 import { snapRotation } from '../ui/train-speed';
 import { dragPiece } from './drag';
 import { ghostTarget } from './ghost';
 import { placeObjectAt } from './objects';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
 
+const PREVENT_DEFAULT = new Set<ShortcutId>(['play', 'undo', 'redo']);
+
+function runShortcut(
+  app: EditorRuntime,
+  shortcut: ShortcutId,
+  target: EventTarget | null,
+): void {
+  const piece = app.selectedPiece();
+  switch (shortcut) {
+    case 'play':
+      app.playing = !app.playing;
+      app.drawUi();
+      break;
+    case 'view2d':
+      app.setView(false);
+      break;
+    case 'view3d':
+      app.setView(true);
+      break;
+    case 'switch':
+      if (!piece?.geometry.switchable) break;
+      app.pushUndo();
+      void app.commit(toggleSwitch(app.workspace, piece.id));
+      break;
+    case 'rotate':
+      if (app.ghost) {
+        app.ghost = { ...app.ghost, rotation: app.ghost.rotation + ROTATE_STEP };
+      } else if (piece) {
+        app.pushUndo();
+        void app.commit(
+          updatePiece(app.workspace, piece.id, {
+            rotation: piece.rotation + ROTATE_STEP,
+          }),
+        );
+      }
+      break;
+    case 'flip':
+      if (app.ghost) {
+        app.ghost = { ...app.ghost, flipped: !app.ghost.flipped };
+        // Snap again so a ramp preview takes the height its new end needs. Aim at the
+        // same joint height, which for a ramp can differ from the ghost's own `z`.
+        app.placeGhost(ghostTarget(app.ghost.x, app.ghost.y, app.ghostAimZ));
+      } else if (piece) void app.flipSelected();
+      break;
+    case 'delete':
+      if (!piece) break;
+      app.pushUndo();
+      void app.commit(deletePiece(app.workspace, piece.id));
+      break;
+    case 'cancel': {
+      const placing = app.placingTypeId !== null || app.placingObjectId !== null;
+      const inCard = target instanceof Node && app.ui.welcome.contains(target);
+      if (!app.prefs.dismissedOnboarding && (inCard || !placing)) {
+        app.dismissWelcome();
+        break;
+      }
+      app.placingTypeId = null;
+      app.placingObjectId = null;
+      app.ghost = null;
+      app.drawUi();
+      break;
+    }
+    case 'redo':
+      void app.applyRedo();
+      break;
+    case 'undo':
+      void app.applyUndo();
+      break;
+  }
+}
+
 export function bindInput(app: EditorRuntime): void {
   const canvasPoint = (event: PointerEvent): { x: number; y: number } => ({
     x: event.clientX,
     y: event.clientY,
   });
+  /** Where the press that may become a drag began. */
+  let pressedAt = { x: 0, y: 0 };
 
   app.ui.canvas.addEventListener('pointerdown', (event) => {
     app.ui.canvas.setPointerCapture(event.pointerId);
@@ -60,7 +133,7 @@ export function bindInput(app: EditorRuntime): void {
         void app.commit(toggleSwitch(app.workspace, hit.id));
         return;
       }
-      app.pushUndo();
+      pressedAt = canvasPoint(event);
       app.dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y, z: hit.z };
       app.drawUi();
     } else {
@@ -114,6 +187,12 @@ export function bindInput(app: EditorRuntime): void {
       return;
     }
     if (!app.dragging) return;
+    if (!app.dragging.moved) {
+      if (!isDrag(pressedAt, canvasPoint(event))) return;
+      // A click that only selects a piece must not leave an undo that does nothing.
+      app.pushUndo();
+      app.dragging.moved = true;
+    }
     app.workspace = replaceActiveLayout(app.workspace, {
       ...app.layout(),
       pieces: dragPiece(
@@ -140,7 +219,7 @@ export function bindInput(app: EditorRuntime): void {
       }
       app.pinchRotated = false;
     }
-    if (app.dragging) {
+    if (app.dragging?.moved) {
       void app.commit(
         replaceActiveLayout(app.workspace, {
           ...app.layout(),
@@ -165,65 +244,22 @@ export function bindInput(app: EditorRuntime): void {
   );
 
   window.addEventListener('keydown', (event) => {
-    if (event.key === '?' || (event.shiftKey && event.key === '/')) {
-      if (!isTypingTarget(event.target)) {
-        event.preventDefault();
-        app.root.querySelector<HTMLDialogElement>('[data-help]')?.showModal();
-      }
+    if (isTypingTarget(event.target)) return;
+    const shortcut = shortcutFor(event);
+    if (!shortcut) return;
+    const help = app.root.querySelector<HTMLDialogElement>('[data-help]');
+    if (shortcut === 'help') {
+      event.preventDefault();
+      if (help?.open) help.close();
+      else if (!app.root.querySelector('dialog[open]')) help?.showModal();
       return;
     }
-    if (isTypingTarget(event.target)) return;
-    if (event.key === ' ' || event.code === 'Space') {
-      event.preventDefault();
-      app.playing = !app.playing;
-      app.drawUi();
-    } else if (event.key === '1') {
-      app.setView(false);
-    } else if (event.key === '2') {
-      app.setView(true);
-    } else if ((event.key === 't' || event.key === 'T') && app.selectedId) {
-      const piece = app.selectedPiece();
-      if (piece?.geometry.switchable) {
-        app.pushUndo();
-        void app.commit(toggleSwitch(app.workspace, app.selectedId));
-      }
-    } else if ((event.key === 'r' || event.key === 'R') && app.selectedId) {
-      const piece = app.layout().pieces.find((item) => item.id === app.selectedId);
-      if (app.ghost)
-        app.ghost = { ...app.ghost, rotation: app.ghost.rotation + ROTATE_STEP };
-      else if (piece) {
-        app.pushUndo();
-        void app.commit(
-          updatePiece(app.workspace, app.selectedId, {
-            rotation: piece.rotation + ROTATE_STEP,
-          }),
-        );
-      }
-    } else if (
-      (event.key === 'f' || event.key === 'F') &&
-      (app.selectedId || app.ghost)
-    ) {
-      if (app.ghost) {
-        app.ghost = { ...app.ghost, flipped: !app.ghost.flipped };
-        // Snap again so a ramp preview takes the height its new end needs. Aim at the
-        // same joint height, which for a ramp can differ from the ghost's own `z`.
-        app.placeGhost(ghostTarget(app.ghost.x, app.ghost.y, app.ghostAimZ));
-      } else void app.flipSelected();
-    } else if ((event.key === 'Delete' || event.key === 'Backspace') && app.selectedId) {
-      app.pushUndo();
-      void app.commit(deletePiece(app.workspace, app.selectedId));
-    } else if (event.key === 'Escape') {
-      app.placingTypeId = null;
-      app.placingObjectId = null;
-      app.ghost = null;
-      app.drawUi();
-    } else if (isRedoShortcut(event)) {
-      event.preventDefault();
-      void app.applyRedo();
-    } else if (isUndoShortcut(event)) {
-      event.preventDefault();
-      void app.applyUndo();
-    }
+    // A dialog covers the table, so its keys must not edit what is behind it.
+    if (app.root.querySelector('dialog[open]')) return;
+    // Space presses a focused button or link.
+    if (shortcut === 'play' && isPressable(event.target)) return;
+    if (PREVENT_DEFAULT.has(shortcut)) event.preventDefault();
+    runShortcut(app, shortcut, event.target);
   });
 
   // The stage also changes size when a panel opens or the toolbar wraps.

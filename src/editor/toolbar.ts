@@ -29,7 +29,8 @@ import { addTrain, removeTrain, setTrainDirection, setTrainSpeed } from '../trai
 import type { GoalWeights } from '../suggest';
 import { catalogProductRow, setCatalogQuantity } from '../ui/collection-model';
 import { clampTrainSpeed } from '../ui/train-speed';
-import { setStatus } from '../ui/shell';
+import { togglePanel } from '../ui/prefs';
+import { isNarrow, setStatus } from '../ui/shell';
 import { showTrainSpeed } from '../ui/train-options';
 import type { PieceCategory } from '../catalog/types';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
@@ -146,7 +147,10 @@ export function bindToolbar(app: EditorRuntime): void {
         app.ui.toast.show('All trains re-railed');
       } else if (action === 'add-train') {
         app.pushUndo();
-        const added = addTrain(app.layout(), app.trains, { speedMmS: app.speedMmS });
+        const added = addTrain(app.layout(), app.trains, {
+          speedMmS: app.speedMmS,
+          name: nextTrainName(app.layout().trains.map((item) => item.name)),
+        });
         app.trains = added.trains;
         app.histories = app.trains.map((item) => {
           const historyItem = new PathHistory();
@@ -179,9 +183,10 @@ export function bindToolbar(app: EditorRuntime): void {
         );
         app.drawUi();
       } else if (action === 'dismiss-onboarding') {
-        app.prefs = { ...app.prefs, dismissedOnboarding: true };
-        app.persistPrefs();
-        app.drawUi();
+        app.dismissWelcome();
+      } else if (action === 'show-welcome') {
+        app.root.querySelector<HTMLDialogElement>('[data-settings]')?.close();
+        app.showWelcome();
       } else if (action === 'rotate' && app.selectedId) {
         app.pushUndo();
         const piece = app.layout().pieces.find((item) => item.id === app.selectedId)!;
@@ -221,13 +226,13 @@ export function bindToolbar(app: EditorRuntime): void {
         app.pushUndo();
         await app.commit(setTableSize(app.workspace, width, depth), true);
       } else if (action === 'toggle-left') {
-        app.prefs = { ...app.prefs, leftOpen: !app.prefs.leftOpen };
+        app.prefs = togglePanel(app.prefs, 'left', isNarrow());
         app.persistPrefs();
         app.drawUi();
         app.scene.resize();
         app.scene3d.resize();
       } else if (action === 'toggle-right') {
-        app.prefs = { ...app.prefs, rightOpen: !app.prefs.rightOpen };
+        app.prefs = togglePanel(app.prefs, 'right', isNarrow());
         app.persistPrefs();
         app.drawUi();
         app.scene.resize();
@@ -237,6 +242,16 @@ export function bindToolbar(app: EditorRuntime): void {
         app.drawUi();
       } else if (action === 'close-collection') {
         app.ui.collectionDialog.close();
+      } else if (action === 'open-sets') {
+        app.ui.collectionDialog.close();
+        app.panels.openSets();
+      } else if (action === 'close-sets') {
+        app.ui.setsDialog.close();
+      } else if (action === 'add-set') {
+        app.panels.addSet(target.closest<HTMLElement>('[data-set]')?.dataset.set);
+      } else if (action === 'sets-to-suggest') {
+        app.ui.setsDialog.close();
+        app.panels.openSuggest();
       } else if (action === 'open-suggest') {
         app.panels.openSuggest();
       } else if (action === 'close-suggest') {
@@ -377,10 +392,23 @@ export function bindToolbar(app: EditorRuntime): void {
     }
   });
 
+  // Crossing into a narrow window leaves room for one panel only.
+  let narrow = isNarrow();
+  window.addEventListener('resize', () => {
+    if (narrow === isNarrow()) return;
+    narrow = !narrow;
+    app.drawUi();
+  });
+
   app.root.addEventListener('input', (event) => {
     const input = event.target as HTMLInputElement;
     if (input.dataset.productSearch !== undefined) {
       app.productSearch = input.value;
+      app.drawUi();
+      return;
+    }
+    if (input.dataset.setSearch !== undefined) {
+      app.setSearch = input.value;
       app.drawUi();
       return;
     }
@@ -393,4 +421,11 @@ export function bindToolbar(app: EditorRuntime): void {
     app.trains = setTrainSpeed(app.trains, input.dataset.trainSpeed, speed);
     showTrainSpeed(app.root, input.dataset.trainSpeed, speed);
   });
+}
+
+/** "Train 3", or the next number when that name is taken. */
+export function nextTrainName(names: string[]): string {
+  let number = names.length + 1;
+  while (names.includes(`Train ${number}`)) number += 1;
+  return `Train ${number}`;
 }

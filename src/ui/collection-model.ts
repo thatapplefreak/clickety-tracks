@@ -1,5 +1,14 @@
-import { listCatalogProducts, getCatalogProduct } from '../catalog/products';
-import { expandCatalogSet, type MatchResult } from '../catalog/api';
+import {
+  getCatalogProduct,
+  getCatalogSet,
+  listCatalogProducts,
+} from '../catalog/products';
+import {
+  expandCatalogSet,
+  listCatalogSets,
+  type CatalogSet,
+  type MatchResult,
+} from '../catalog/api';
 import { resolvePasteLine, splitPaste } from '../catalog/paste';
 import { listPieceTypes, tryGetPieceType } from '../catalog/catalog';
 import { setQuantity, upsertProduct } from '../layout/collection';
@@ -14,6 +23,9 @@ export interface ProductRow {
   wikiUrl?: string;
   quantity: number;
 }
+
+/** Example lines for the paste box. Each one must match a single piece or set. */
+export const PASTE_EXAMPLE = '12 long straight\n4 large curve\n2 x 33341';
 
 export interface PasteLine {
   raw: string;
@@ -54,6 +66,55 @@ export function productRows(collection: Collection, search = ''): ProductRow[] {
       if (product.wikiUrl) row.wikiUrl = product.wikiUrl;
       return row;
     });
+}
+
+export interface SetRow {
+  setId: string;
+  maker: string;
+  name: string;
+  itemNumber: string;
+  pieceCount: number;
+  /** Such as "12 Large curve, 2 Long straight". */
+  contents: string;
+  wikiUrl?: string;
+  /** What the source leaves open. Only on sets flagged unconfirmed. */
+  unconfirmedNote?: string;
+}
+
+/** Boxed sets where every word of the search matches. All sets when it is empty. */
+export function setRows(search = ''): SetRow[] {
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return listCatalogSets()
+    .filter((set) => {
+      const hay = [set.maker, set.name, set.itemNumber, ...(set.aliases ?? [])]
+        .join(' ')
+        .toLowerCase();
+      return words.every((word) => hay.includes(word));
+    })
+    .map(setRow);
+}
+
+function setRow(set: CatalogSet): SetRow {
+  const pieces = expandCatalogSet(set.id);
+  const row: SetRow = {
+    setId: set.id,
+    maker: set.maker,
+    name: set.name,
+    itemNumber: set.itemNumber,
+    pieceCount: pieces.reduce((sum, piece) => sum + piece.quantity, 0),
+    contents: pieces.map((piece) => `${piece.quantity} ${piece.name}`).join(', '),
+  };
+  if (set.wikiUrl) row.wikiUrl = set.wikiUrl;
+  const note = unconfirmedNote(set.id);
+  if (note) row.unconfirmedNote = note;
+  return row;
+}
+
+/** Why a set is flagged unconfirmed, or undefined when it is not. */
+export function unconfirmedNote(setId: string): string | undefined {
+  const set = getCatalogSet(setId);
+  if (!set?.unconfirmed) return undefined;
+  return set.notes ?? 'The contents of this set are not confirmed.';
 }
 
 export function genericOwned(collection: Collection, typeId: string): number {
@@ -153,8 +214,21 @@ export function applyPasteMatches(
   matches: PasteMatch[],
   mode: 'set' | 'add' = 'set',
 ): Collection {
+  return storePieces(collection, matches.flatMap(pastedPieces), mode);
+}
+
+/** Add every piece of a boxed set to what is already owned. */
+export function addCatalogSet(collection: Collection, setId: string): Collection {
+  return storePieces(collection, expandCatalogSet(setId), 'add');
+}
+
+function storePieces(
+  collection: Collection,
+  pieces: { typeId: string; productId?: string; quantity: number }[],
+  mode: 'set' | 'add',
+): Collection {
   let next = collection;
-  for (const piece of matches.flatMap(pastedPieces)) {
+  for (const piece of pieces) {
     const { productId, typeId } = piece;
     if (productId) {
       const owned = next.products.find((product) => product.id === productId)?.quantity;

@@ -24,8 +24,8 @@ function select(
 }
 
 function row(text: string, control: HTMLElement): HTMLLabelElement {
-  const label = el('label');
-  label.append(el('span', {}, `${text} `), control);
+  const label = el('label', { class: 'stack' });
+  label.append(el('span', {}, text), control);
   return label;
 }
 
@@ -34,13 +34,13 @@ export function safeRunningToggle(layout: Layout): HTMLElement {
   const box = el('input', { type: 'checkbox', 'data-safe-running': '' });
   box.checked = layout.safeRunning ?? false;
   const label = el('label', {
+    class: 'check',
     title: 'Trains wait for track another train is using, instead of crashing',
   });
-  label.append(box, el('span', {}, ' Safe running'));
+  label.append(box, el('span', {}, 'Safe running'));
   return label;
 }
 
-/** Speed, route, and uncoupling controls for one train card. */
 /** Show a speed set by slider, without drawing the train list again mid-drag. */
 export function showTrainSpeed(
   root: HTMLElement,
@@ -58,6 +58,26 @@ export function showTrainSpeed(
   pace.value = value;
 }
 
+/** Leaves the last car of a train behind. */
+export function uncoupleButton(
+  def: TrainDef,
+  live: TrainState | undefined,
+): HTMLButtonElement {
+  const button = el(
+    'button',
+    {
+      type: 'button',
+      'data-action': 'uncouple-train',
+      'data-train': def.id,
+      'aria-label': `Uncouple last car of ${def.name}`,
+    },
+    'Uncouple last car',
+  );
+  button.disabled = (live?.cars ?? def.cars).length < 2;
+  return button;
+}
+
+/** Speed and route controls for one train card. */
 export function trainOptionControls(
   def: TrainDef,
   live: TrainState | undefined,
@@ -66,14 +86,8 @@ export function trainOptionControls(
   const cars = live?.cars ?? def.cars;
   const named = speedName(speedMmS);
   const speeds = named ? SPEED_LABELS : { ...SPEED_LABELS, custom: 'Custom' };
-  const uncouple = el(
-    'button',
-    { type: 'button', 'data-action': 'uncouple-train', 'data-train': def.id },
-    'Uncouple last car',
-  );
-  uncouple.disabled = cars.length < 2;
   // Cars with no engine do not drive, so there is nothing else to set.
-  if (!hasEngine({ cars })) return [uncouple];
+  if (!hasEngine({ cars })) return [];
   return [
     row(
       'Speed',
@@ -91,6 +105,5 @@ export function trainOptionControls(
         def.routing ?? 'set',
       ),
     ),
-    uncouple,
   ];
 }
