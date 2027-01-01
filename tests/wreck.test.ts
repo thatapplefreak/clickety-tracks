@@ -92,6 +92,80 @@ describe('derail and crash', () => {
     expect(train.direction).toBe(1);
   });
 
+  it('derails after the piece ahead is removed and the train reaches the new open end', () => {
+    const layout = buildOvalLayout();
+    let train = createTrainOnLayout(layout)!;
+    const history = new PathHistory();
+    history.seed(layout, train);
+    const piece = layout.pieces.find((item) => item.id === train.pieceId)!;
+    const leaveId = train.direction > 0 ? 'b' : 'a';
+    const connection = layout.connections.find(
+      (item) =>
+        (item.aPieceId === piece.id && item.aConnectorId === leaveId) ||
+        (item.bPieceId === piece.id && item.bConnectorId === leaveId),
+    )!;
+    const aheadId =
+      connection.aPieceId === piece.id ? connection.bPieceId : connection.aPieceId;
+    const cut: Layout = {
+      ...layout,
+      pieces: layout.pieces.filter((item) => item.id !== aheadId),
+      connections: [],
+    };
+    cut.connections = rebuildConnections(cut.pieces);
+    for (let i = 0; i < 40; i += 1) {
+      train = stepTrains(cut, [train], [history], 12, 0.05)[0]!;
+      if (train.motion === 'derailing' || train.motion === 'toppled') break;
+    }
+    expect(train.direction).toBe(1);
+    expect(train.motion === 'derailing' || train.motion === 'toppled').toBe(true);
+  });
+
+  it('crashes head-on when two engines meet facing each other', () => {
+    const layout = buildOvalLayout();
+    const [a, b] = createTrainsOnLayout(layout);
+    const oncoming = {
+      ...b!,
+      pieceId: a!.pieceId,
+      routeId: a!.routeId,
+      distanceMm: a!.distanceMm + 30,
+      direction: (a!.direction > 0 ? -1 : 1) as 1 | -1,
+    };
+    expect(detectCrash(layout, [a!, oncoming])).toBeTruthy();
+    const stepped = stepTrains(
+      layout,
+      [a!, oncoming],
+      [new PathHistory(), new PathHistory()],
+      8,
+      0.05,
+    );
+    expect(
+      stepped.every((train) => train.motion === 'crashing' || train.motion === 'toppled'),
+    ).toBe(true);
+  });
+
+  it('crashes when a trailing train rear-ends the engine ahead', () => {
+    const layout = buildOvalLayout();
+    const [a, b] = createTrainsOnLayout(layout);
+    const leader = {
+      ...b!,
+      pieceId: a!.pieceId,
+      routeId: a!.routeId,
+      distanceMm: a!.distanceMm + 30,
+      direction: a!.direction,
+    };
+    expect(detectCrash(layout, [a!, leader])).toBeTruthy();
+    const stepped = stepTrains(
+      layout,
+      [a!, leader],
+      [new PathHistory(), new PathHistory()],
+      8,
+      0.05,
+    );
+    expect(
+      stepped.every((train) => train.motion === 'crashing' || train.motion === 'toppled'),
+    ).toBe(true);
+  });
+
   it('detects a crash when two engines meet', () => {
     const layout = buildOvalLayout();
     const [a, b] = createTrainsOnLayout(layout);
