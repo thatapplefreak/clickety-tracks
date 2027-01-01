@@ -17,8 +17,16 @@ export function downloadWorkspace(doc: WorkspaceDocument): void {
 
 export async function readWorkspaceFile(file: File): Promise<WorkspaceDocument> {
   if (file.size > MAX_IMPORT_BYTES) {
-    throw new Error(`File is larger than ${MAX_IMPORT_BYTES} bytes`);
+    throw new Error(`This file is larger than ${MAX_IMPORT_BYTES / 1_000_000} MB.`);
   }
   const text = await file.text();
-  return parseWorkspace(JSON.parse(text) as unknown, text.length);
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    throw new Error('This file is not a Clickety Tracks workspace: it is not valid JSON.', {
+      cause: error,
+    });
+  }
+  return parseWorkspace(data, text.length);
 }
