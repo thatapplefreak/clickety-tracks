@@ -15,6 +15,7 @@ Clickety Tracks is a local-first TypeScript app. The browser editor, the geometr
 ```
 src/
   catalog/       Piece types, connectors, documented dimensions, product mappings
+    factories/   Piece-type builders by family, assembled by build.ts
   geometry/      Vectors, poses, path sampling
   layout/        Pieces, snapping, connections, graph, samples, objects
   presets/       Ready-made layouts, and the track runs they are built from
@@ -23,16 +24,35 @@ src/
   persist/       Async store interface, localStorage, IndexedDB
   editor/        2D scene, 3D mount, app wiring
   render3d/      Three.js 3D view: track meshes, trains, camera, 3D editing
+  suggest/       Layout suggestions; engine.ts is the search, worker-api.ts the Worker face
   agent/         Tools for AI agents in the browser, WebMCP, the AI dialog
   ui/            Toolbar, palette, inspector, dialogs, theme, layout chrome
   main.ts        Browser entry
 mcp/
-  server.ts      createServer(store) tool factory
+  server.ts      createServer(store) and registerTools
+  tools/         One module per tool group; helpers.ts has what they share
   stdio.ts       Stdio entry point
+  http.ts        Streamable HTTP handler for the Worker scaffold
+  worker.ts      Cloudflare Worker entry (local wrangler only)
   store.ts       Atomic file-backed workspace
+  data-dir.ts    The data directory, shared by store.ts and vite.config.ts
   playback.ts    Run/stop flag shared with the local editor
   file-playback.ts  The flag in a file, apart as the browser cannot load it
+tests/
+  helpers.ts     Shared fixtures such as layoutOf and workspaceOf
+  fakes/         Stand-ins for the 2D and 3D editor scenes
 ```
+
+Some modules are split so that no two import each other:
+
+- `src/catalog/build.ts` assembles `buildPieceTypes` from `factories/` (`straight-curve`, `switches`, `crossings`, `elevation`, `facilities`, and `shared` helpers). `tests/catalog-build-golden.test.ts` pins its output.
+- `src/suggest/engine.ts` has `suggest` and `suggestLayouts`. `src/suggest/index.ts` re-exports it, and `worker-api.ts` imports it directly.
+- `src/editor/rotate.ts` has `ROTATE_STEP` and `src/editor/toolbar-actions.ts` the toolbar's actions, so `toolbar.ts`, `runtime.ts`, and `input.ts` share them without a cycle.
+- `src/editor/plan-shapes.ts` has the flat Three.js shapes that `scene.ts`, `lift-span.ts`, and `sawmill-plan.ts` share. `plan-marks.ts` has the marks `scene.ts` draws with them: ends, joints, building grounds, ramp shading, and height labels.
+- `src/ui/shell.ts` keeps the shell state and events; `shell-dom.ts` builds its static DOM and `shell-render.ts` redraws its panels.
+- `src/render3d/view.ts` is the 3D view; `lighting.ts` adds its lights and `resources.ts` frees the caches shared by every view.
+- `src/layout/object-presets.ts` lists the table objects; `objects.ts` places, moves, and attaches them.
+- `src/presets/destination-plans.ts` has the destination layouts as data; `destinations.ts` builds them.
 
 ## Data model
 
@@ -74,7 +94,7 @@ A ramp is a smooth S-curve, level at both ends, and the arched stone bridge is a
 
 **3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Its code is a separate chunk that `EditorRuntime` imports the first time 3D is opened, so `scene3d` is null until then (see `PERFORMANCE.md`). Orbit, pan, and zoom use OrbitControls, held above the table. The default view fits the layout to the canvas shape and fits it again on resize until the user moves it, and whenever the table size changes (`camera.ts`). Shadows are drawn again only when track, scenery, the ghost, or a train changes.
 
-Toy models are code, not files. `model.ts` merges painted wooden parts into one geometry with vertex colours; `scenery.ts` has the table objects, `buildings.ts` those shaped after real accessories, `parts.ts` the painted details they share, `structures.ts` what belongs to a track piece (tunnels, bridge sides, riser blocks, platforms, sheds, and the crane that stands over its own tracks), `sawmill.ts` and `sawmillMoves.ts` the sawmill and its moving parts, and `trainMesh.ts` the vehicles. Everything solid shares one material with a generated grain texture, and models are cached by shape. `batch.ts` draws equal meshes as instances, while the hidden per-piece meshes only answer to picking. Table objects are listed in `src/layout/objects.ts`; each entry needs a model of the same id in `scenery.ts` or `buildings.ts`. Models carry no lettering, logos, or faces.
+Toy models are code, not files. `model.ts` merges painted wooden parts into one geometry with vertex colours; `scenery.ts` has the table objects, `buildings.ts` those shaped after real accessories, `parts.ts` the painted details they share, `structures.ts` what belongs to a track piece (tunnels, bridge sides, riser blocks, platforms, sheds, and the crane that stands over its own tracks), `sawmill.ts` and `sawmillMoves.ts` the sawmill and its moving parts, and `trainMesh.ts` the vehicles. Everything solid shares one material with a generated grain texture, and models are cached by shape. `batch.ts` draws equal meshes as instances, while the hidden per-piece meshes only answer to picking. Table objects are listed in `src/layout/object-presets.ts`; each entry needs a model of the same id in `scenery.ts` or `buildings.ts`. Models carry no lettering, logos, or faces.
 
 Pieces can be selected, moved, snap-placed, rotated, and deleted in 3D through the shared command layer. Topple animation follows `TrainState.motion` and `WreckPose`, and uses derail/crash impact speed when the host passes simulation events. A toppled vehicle comes to rest on the table beside table-level track, or on top of the piece when the track is elevated (`src/render3d/topplePose.ts`).
 
@@ -106,7 +126,7 @@ Trains ignore objects. Tunnels are track pieces, not objects: one laid over join
 
 ## MCP and persistence
 
-`createServer(store)` registers the tools and does not start a transport. Local stdio uses `mcp/stdio.ts`. Tests call the same tools through an in-memory client.
+`createServer(store)` in `mcp/server.ts` calls `registerTools`, which registers each group from `mcp/tools/` in a fixed order, and does not start a transport. Local stdio uses `mcp/stdio.ts`. Tests call the same tools through an in-memory client.
 
 Useful tools for an AI loading a collection:
 
@@ -120,7 +140,7 @@ Useful tools for an AI loading a collection:
 - `toggle_switch`, `set_switch`, `get_usage`
 - `validate_layout` calls core `validateLayout` and returns located issues
 - `suggest_layouts` / `load_suggestion` go through `handleSuggestRequest`
-- `list_ready_layouts` / `load_ready_layout` use `READY_LAYOUTS` in `src/presets/ready.ts`: the official set layouts from `src/suggest/official-layouts.ts`, then the plans in `src/presets/destinations.ts`
+- `list_ready_layouts` / `load_ready_layout` use `READY_LAYOUTS` in `src/presets/ready.ts`: the official set layouts from `src/suggest/official-layouts.ts`, then the plans in `src/presets/destination-plans.ts`, built by `src/presets/destinations.ts`
 - `run_trains` (also sets speed, routing, and safe running) / `stop_trains` / `uncouple_train`
 
 The browser and MCP share workspace JSON. During `npm run dev`, Vite watches `data/workspace.json` and `data/playback.json`, polls mtimes as a fallback, and pushes updates to the open editor. **Reload MCP file** still works as a manual fallback.
@@ -129,7 +149,7 @@ The browser and MCP share workspace JSON. During `npm run dev`, Vite watches `da
 
 `src/agent/tools.ts` calls `registerTools` from `mcp/server.ts` with a `LiveStore`, which reads and commits `EditorRuntime.workspace`. So the browser tools have the names and schemas of the MCP tools. Each change is checked with `parseWorkspace` first, as in the file store, and gets one undo step: of a layout, the collection, or, when layouts are added or replaced, the whole workspace.
 
-The tools are in their own chunk. It loads when WebMCP is present, or at the first use of `window.clicketyTracks`. `mcp/server.ts` imports the MCP SDK, which the build leaves out of the browser. Keep imports of Node modules out of `mcp/server.ts` and `mcp/playback.ts`.
+The tools are in their own chunk. It loads when WebMCP is present, or at the first use of `window.clicketyTracks`. `mcp/server.ts` imports the MCP SDK, which the build leaves out of the browser. Keep imports of Node modules out of `mcp/server.ts`, `mcp/tools/`, and `mcp/playback.ts`.
 
 ### Remote Cloudflare Worker MCP
 
