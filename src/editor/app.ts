@@ -21,6 +21,7 @@ import {
 } from '../layout/samples';
 import { rebuildConnections } from '../layout/connections';
 import { applySnap, findSnap, overlapWarning } from '../layout/snap';
+import { dragPiece } from './drag';
 import { makePlacedPiece } from '../layout/piece';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
@@ -369,24 +370,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
       return;
     }
     if (!dragging) return;
-    const pieces = layout().pieces.map((piece) =>
-      piece.id === dragging!.id
-        ? { ...piece, x: world.x + dragging!.dx, y: world.y + dragging!.dy }
-        : piece,
-    );
-    const moving = pieces.find((piece) => piece.id === dragging!.id)!;
-    const others = pieces.filter((piece) => piece.id !== moving.id);
-    const openConnections = layout().connections.filter(
-      (connection) =>
-        connection.aPieceId !== moving.id && connection.bPieceId !== moving.id,
-    );
-    const snap = findSnap(moving, others, openConnections);
-    const nextPieces = snap
-      ? pieces.map((piece) => (piece.id === moving.id ? applySnap(moving, snap) : piece))
-      : pieces;
     workspace = replaceActiveLayout(workspace, {
       ...layout(),
-      pieces: nextPieces,
+      pieces: dragPiece(
+        layout(),
+        dragging.id,
+        world.x + dragging.dx,
+        world.y + dragging.dy,
+      ),
     });
   });
 
