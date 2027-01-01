@@ -9,13 +9,15 @@ export interface OfficialStep {
   flipped?: boolean;
   enter?: string;
   exit?: string;
+  /** Lets another run start or end at this piece, written `name.end`. */
+  name?: string;
 }
 
-/** Track laid end to end from a connector of the first piece. */
+/** Track laid end to end from a connector of the first piece, or of a named one. */
 export interface OfficialRun {
   from: string;
   steps: OfficialStep[];
-  /** Connector of the first piece that the last piece joins. Left out for a dead end. */
+  /** Connector that the last piece joins, as in `from`. Left out for a dead end. */
   closes?: string;
   /** Sideways play taken up at the first piece, to keep two runs clear of each other. */
   shiftMm?: number;
@@ -37,7 +39,11 @@ export interface OfficialLayout extends ClassicSet {
   unconfirmed?: boolean;
   notes?: string;
   first: OfficialStep;
+  /** Turn of the first piece in degrees, so the layout lies the way it is pictured. */
+  turnDeg?: number;
   runs: OfficialRun[];
+  /** A named bridge, and the end of the track below to draw to its middle. */
+  under?: { bridge: string; track: string };
 }
 
 const CHECKED = '2027-01-01';
@@ -60,13 +66,17 @@ const largeEight = (level: string[]): OfficialStep[] => [
 ];
 
 /**
- * Spell out a run of short curves. `L` and `R` are curves as seen when travelling,
- * `4`, `6` and `8` are straights of that many inches.
+ * Spell out a run of track. `L` and `R` are short curves as seen when travelling, `l`
+ * and `r` are large ones, and a digit is a straight of that many inches.
  */
 function shortRun(code: string): OfficialStep[] {
   const pieces: Record<string, OfficialStep> = {
     L: left('curve_small'),
     R: right('curve_small'),
+    l: left('curve_large'),
+    r: right('curve_large'),
+    '2': left('straight_2in'),
+    '3': left('straight_half'),
     '4': left('straight_4in'),
     '6': left('straight_6in'),
     '8': left('straight_8in'),
@@ -77,6 +87,20 @@ function shortRun(code: string): OfficialStep[] {
     return step;
   });
 }
+
+/** Go through a switch from its single end, or from a branch. */
+const split = (typeId: string, exit: string, name: string): OfficialStep => ({
+  typeId,
+  enter: 'stem',
+  exit,
+  name,
+});
+const join = (typeId: string, enter: string, name: string): OfficialStep => ({
+  typeId,
+  enter,
+  exit: 'stem',
+  name,
+});
 
 type Entry = Omit<OfficialLayout, 'required' | 'source'> & { url: string };
 
@@ -125,7 +149,7 @@ const upAndAround = (
  * Layouts pictured on set boxes, instruction sheets, and maker product photos.
  *
  * Each uses only track from its set. A set whose picture needs a piece the catalog
- * does not have, such as a switch with sockets on its two branches, is left out.
+ * does not have, or does not show how the track joins, is left out.
  */
 export const OFFICIAL_LAYOUTS: OfficialLayout[] = [
   official({
@@ -300,4 +324,166 @@ export const OFFICIAL_LAYOUTS: OfficialLayout[] = [
     'Loop that bends around on itself below the bridge.',
     'RRRRRRLLL6RRRR4R',
   ),
+  official({
+    id: 'official-mail-delivery',
+    name: "Harold's Mail Delivery Set layout",
+    description:
+      'Three joined loops around two Y switches that face each other, with a stone bridge.',
+    brandLabels: ["Thomas Harold's Mail Delivery Set"],
+    setIds: ['thomas.lc99559'],
+    url: `${WIKI}Harold's_Mail_Delivery_Set`,
+    notes:
+      'The mail station stands beside the 4 inch straight, as in later copies of the set.',
+    first: left('switch_y'),
+    turnDeg: 135,
+    runs: [
+      {
+        from: 'left',
+        steps: [
+          left('straight_2in'),
+          { ...left('bridge_stone'), name: 'bridge' },
+          ...shortRun('2RRRR23R'),
+          join('switch_y_sockets', 'left', 'join'),
+          { ...left('straight_6in'), name: 'low' },
+          ...shortRun('3LL24LLL'),
+        ],
+        closes: 'stem',
+      },
+      { from: 'right', steps: shortRun('2LL3L'), closes: 'join.right' },
+    ],
+    under: { bridge: 'bridge', track: 'low.b' },
+  }),
+  official({
+    id: 'official-edward-great',
+    name: 'Edward the Great Set layout',
+    description:
+      'Loop with a second way round under a stone bridge, and a siding to a buffer stop.',
+    brandLabels: ['Thomas Edward the Great Set'],
+    setIds: ['thomas.lc99563'],
+    url: `${WIKI}Edward_the_Great_Set`,
+    unconfirmed: true,
+    notes:
+      'Follows the track plan, which shows two switches with sockets on the branches. The contents list names only one.',
+    first: left('switch_right_short_sockets'),
+    turnDeg: 90,
+    runs: [
+      {
+        from: 'stem',
+        steps: [
+          ...shortRun('2L4L44'),
+          join('switch_left_short_sockets', 'main', 'siding'),
+          ...shortRun('LL'),
+          split('switch_left_short', 'main', 'split'),
+          ...shortRun('LL'),
+          { ...left('bridge_stone'), name: 'bridge' },
+          ...shortRun('L'),
+        ],
+        closes: 'diverge',
+      },
+      {
+        from: 'split.diverge',
+        steps: [
+          ...shortRun('L3R'),
+          { ...right('curve_small'), name: 'low' },
+          ...shortRun('LL4LL'),
+        ],
+        closes: 'main',
+      },
+      {
+        from: 'siding.diverge',
+        steps: [
+          { typeId: 'curve_small', enter: 'b', exit: 'a' },
+          { typeId: 'straight_8in', enter: 'b', exit: 'a' },
+          left('buffer_40_male'),
+        ],
+      },
+    ],
+    under: { bridge: 'bridge', track: 'low.b' },
+  }),
+  official({
+    id: 'official-stories-of-sodor',
+    name: 'Stories of Sodor Set layout',
+    description: 'Loop with a shorter way round inside it.',
+    brandLabels: ['Thomas Stories of Sodor Set'],
+    setIds: ['thomas.lc09733'],
+    url: `${WIKI}Stories_of_Sodor_Set`,
+    first: left('switch_left_short_sockets'),
+    turnDeg: -90,
+    runs: [
+      {
+        from: 'stem',
+        steps: [
+          ...shortRun('RR4'),
+          split('switch_right_short', 'main', 'split'),
+          ...shortRun('4RR4RR444RR'),
+        ],
+        closes: 'main',
+      },
+      { from: 'split.diverge', steps: shortRun('RRR4R'), closes: 'diverge' },
+    ],
+  }),
+  official({
+    id: 'official-60th-anniversary',
+    name: '60th Anniversary Set layout',
+    description:
+      'Loop that climbs over the Knapford bridge, with a lower loop that passes under it.',
+    brandLabels: ['Thomas 60th Anniversary Set', 'Thomas and Henry Steam Around Sodor'],
+    setIds: ['thomas.lc99520'],
+    url: `${WIKI}60th_Anniversary_Set`,
+    notes:
+      'The Knapford bridge is mapped to the arch bridge deck, and the track in the Stop and Go Station to a 4 inch straight.',
+    first: left('switch_left_short'),
+    turnDeg: -45,
+    runs: [
+      {
+        from: 'diverge',
+        steps: [
+          UP,
+          left('bridge_tied_arch'),
+          DOWN,
+          ...shortRun('8LLL3L48444L'),
+          join('switch_right_short_sockets', 'main', 'join'),
+          ...shortRun('LL'),
+        ],
+        closes: 'stem',
+      },
+      { from: 'main', steps: shortRun('23LLLl4l'), closes: 'join.diverge' },
+    ],
+  }),
+  official({
+    id: 'official-jeremy-airfield',
+    name: 'Jeremy and the Airfield Set layout',
+    description:
+      'Large loop with a raised bridge, and a second way round that passes under it.',
+    brandLabels: ['Thomas Jeremy and the Airfield Set'],
+    setIds: ['thomas.lc99569'],
+    url: `${WIKI}Jeremy_and_the_Airfield_Set`,
+    unconfirmed: true,
+    notes:
+      'Follows the track plan. The contents list has one more 4 inch and one fewer 6 inch straight, and a 2 inch one that the plan does not use. The bridge length is an estimate.',
+    first: left('switch_right_short'),
+    turnDeg: 90,
+    runs: [
+      {
+        from: 'main',
+        steps: [
+          ...shortRun('R4R6RrLL64R'),
+          join('switch_left_short_sockets', 'diverge', 'join'),
+          ...shortRun('6RR46684RR46'),
+        ],
+        closes: 'stem',
+      },
+      {
+        from: 'diverge',
+        steps: [
+          ...shortRun('R'),
+          UP,
+          left('bridge_double_suspension'),
+          DOWN,
+          ...shortRun('RR'),
+        ],
+        closes: 'join.main',
+      },
+    ],
+  }),
 ];

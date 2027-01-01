@@ -51,6 +51,16 @@ const STEPS = {
   'merge from left': { typeId: 'switch_right', enter: 'main', exit: 'stem' },
   'small merge from left': { typeId: 'switch_right_short', enter: 'main', exit: 'stem' },
   'T merge from left': { typeId: 'switch_t_right', enter: 'main', exit: 'stem' },
+  // With sockets on its branches, a switch joins two tracks without an adapter.
+  'join from left': { typeId: 'switch_right_sockets', enter: 'main', exit: 'stem' },
+  'small join from left': {
+    typeId: 'switch_right_short_sockets',
+    enter: 'main',
+    exit: 'stem',
+  },
+  'Y up': { typeId: 'switch_y', enter: 'right', exit: 'stem' },
+  'turntable up': { typeId: 'turntable_4way', enter: 's', exit: 'n' },
+  'Y join': { typeId: 'switch_y_sockets', enter: 'right', exit: 'stem' },
 } satisfies Record<string, StepDef>;
 
 export type StepName = keyof typeof STEPS;

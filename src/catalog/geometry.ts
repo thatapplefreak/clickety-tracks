@@ -45,3 +45,8 @@ export function underpassOf(piece: PlacedPiece): Underpass | null | undefined {
   const { underpass } = geometryOf(piece);
   return underpass === undefined ? tryGetPieceType(piece.typeId)?.underpass : underpass;
 }
+
+/** True for a Y switch, whose states are left and right instead of main and diverge. */
+export function isYSwitch(typeId: string): boolean {
+  return typeId === 'switch_y' || typeId === 'switch_y_sockets';
+}

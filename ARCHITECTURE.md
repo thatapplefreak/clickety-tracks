@@ -46,7 +46,7 @@ Workspace version 2 migrates version 1 documents on import. IDs are full UUIDs.
 
 - Piece types cover the common metric family plus inch and maker-specific lengths that differ by more than joint play: 2", 4", 5 3/4", 6", 8", 8.5", and IKEA 50 / 100 / 146 / 205 / 240 mm.
 - Curves include left and right 45° pieces, an IKEA 185 mm inner large curve, and a 22.5° half curve.
-- Switches include full-size and short curved switches plus the Y switch. Crossings include 108 mm, 116 mm, and 144 mm 45° criss-cross.
+- Switches include full-size and short curved switches plus the Y switch. Each also comes with its ends swapped (`…_sockets`): a peg on the single end and sockets on the branches, for two switches that face each other. Crossings include 108 mm, 116 mm, and 144 mm 45° criss-cross.
 - Bridges are deck spans of 144, 216, 324, and 360 mm. The arched stone bridge (360 mm) starts and ends at table height. A hill (216 mm) is an arch with a socket at both ends, 18 mm up, and needs a short end ramp (72 mm) at each: `ramp_hill_end` has pegs at both ends, and `ramp_hill_end_female` takes the peg of flat track. Their sizes are estimated from photos. Risers and the lifting bridge hold their deck at 64 mm. The 4-way turntable uses the published 162 mm deck.
 - Station track is a 144 mm straight. Engine-shed track is a 144 mm dead end that stops a train like a buffer.
 

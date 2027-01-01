@@ -18,7 +18,7 @@ import {
 import { isClosedLoop } from '../layout/graph';
 import { newId } from '../layout/ids';
 import { makePlacedPiece } from '../layout/piece';
-import { geometryOf } from '../catalog/geometry';
+import { geometryOf, isYSwitch } from '../catalog/geometry';
 import { worldConnector } from '../geometry/pose';
 import { applySnap, findSnap, poseToMate, sinksBelowTable } from '../layout/snap';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
@@ -212,10 +212,9 @@ export function setSwitch(
   const layout = activeLayout(doc);
   const piece = layout.pieces.find((item) => item.id === pieceId);
   if (!piece?.geometry.switchable) throw new CommandError('Piece is not a switch');
-  const allowed =
-    piece.typeId === 'switch_y'
-      ? state === 'left' || state === 'right'
-      : state === 'main' || state === 'diverge';
+  const allowed = isYSwitch(piece.typeId)
+    ? state === 'left' || state === 'right'
+    : state === 'main' || state === 'diverge';
   if (!allowed) {
     throw new CommandError(`Switch ${pieceId} cannot use state ${state}`);
   }
@@ -226,14 +225,13 @@ export function toggleSwitch(doc: WorkspaceDocument, pieceId: string): Workspace
   const layout = activeLayout(doc);
   const piece = layout.pieces.find((item) => item.id === pieceId);
   if (!piece?.geometry.switchable) throw new CommandError('Piece is not a switch');
-  const next =
-    piece.typeId === 'switch_y'
-      ? piece.switchState === 'right'
-        ? 'left'
-        : 'right'
-      : piece.switchState === 'diverge'
-        ? 'main'
-        : 'diverge';
+  const next = isYSwitch(piece.typeId)
+    ? piece.switchState === 'right'
+      ? 'left'
+      : 'right'
+    : piece.switchState === 'diverge'
+      ? 'main'
+      : 'diverge';
   return updatePiece(doc, pieceId, { switchState: next });
 }
 

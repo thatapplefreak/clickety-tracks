@@ -43,10 +43,10 @@ function runLaps(layout: Layout, laps: number): Table {
 }
 
 describe('destination layouts', () => {
-  it('has 12 layouts with their own ids and names, and no private details', () => {
-    expect(DESTINATION_LAYOUTS).toHaveLength(12);
-    expect(new Set(DESTINATION_LAYOUTS.map((item) => item.id)).size).toBe(12);
-    expect(new Set(DESTINATION_LAYOUTS.map((item) => item.name)).size).toBe(12);
+  it('has 15 layouts with their own ids and names, and no private details', () => {
+    expect(DESTINATION_LAYOUTS).toHaveLength(15);
+    expect(new Set(DESTINATION_LAYOUTS.map((item) => item.id)).size).toBe(15);
+    expect(new Set(DESTINATION_LAYOUTS.map((item) => item.name)).size).toBe(15);
     for (const { name, description } of DESTINATION_LAYOUTS) {
       expect(name).toMatch(/^Classic Sodor /);
       expect(`${name} ${description}`).not.toMatch(/collection|catalog|value|\$/i);
@@ -130,6 +130,8 @@ describe('destination layouts', () => {
       'station-passing-loop',
       'farm-line',
       'whole-island',
+      'knapford-station',
+      'quarry-line',
     ]) {
       const layout = byId(id).build();
       const table = new Table(layout, createTrainsOnLayout(layout));
@@ -138,8 +140,9 @@ describe('destination layouts', () => {
       const missed = layout.pieces.filter(
         (piece) => !visited.has(piece.id) && geometryOf(piece).category !== 'tunnel',
       );
-      // Only the sawmill branch, which ends at a buffer, is left alone.
-      expect(missed.length, id).toBe(id === 'whole-island' ? 6 : 0);
+      // Only the sawmill and quarry branches, which end at a buffer, are left alone.
+      const branch: Record<string, number> = { 'whole-island': 6, 'quarry-line': 4 };
+      expect(missed.length, id).toBe(branch[id] ?? 0);
     }
   });
 
