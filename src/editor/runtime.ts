@@ -73,6 +73,7 @@ export class EditorRuntime {
   savesEnabled: boolean;
   private readonly validate = createLayoutValidator();
   private lastFrame = performance.now();
+  private lastMotions = '';
 
   private constructor(
     root: HTMLElement,
@@ -368,6 +369,12 @@ export class EditorRuntime {
       this.drawUi();
     }
     this.lastWreckAlert = alert ?? '';
+    // Only the labels change, so a speed slider being dragged is not replaced.
+    const motions = this.trains.map((item) => item.motion ?? 'running').join();
+    if (motions !== this.lastMotions) {
+      this.lastMotions = motions;
+      this.ui.updateMotion(this.trains);
+    }
     const drawn = this.trains.map((item, index) => {
       const entry: {
         train: TrainState;

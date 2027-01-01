@@ -79,6 +79,7 @@ test('derails the train when the piece under it is removed', async ({ page, tabl
 
   await table.play();
   await expect.poll(async () => (await table.train()).motion).toBe('toppled');
+  await expect(table.motionLabels.first()).toHaveText('toppled');
 });
 
 test('restores an exported layout on import', async ({ table }) => {
