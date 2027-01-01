@@ -2,7 +2,22 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { consistPoses, type PathHistory } from '../train/follower';
 import type { Layout, PlacedPiece, TrainState } from '../layout/types';
-import { CAR_RED, ENGINE_BLUE, ghostMaterial, selectMaterial } from './materials';
+import { batchMeshes, clearBatches } from './batch';
+import {
+  clampTarget,
+  fitCamera,
+  layoutPoints,
+  MAX_POLAR_RAD,
+  MIN_DISTANCE_MM,
+} from './camera';
+import {
+  CAR_RED,
+  disposeSharedMaterials,
+  ENGINE_BLUE,
+  ghostMaterial,
+  paintMaterial,
+  selectMaterial,
+} from './materials';
 import {
   hitPiece,
   hitPlane,
@@ -16,14 +31,15 @@ import {
   type PieceHit,
   type PlacementPoint,
 } from './picking';
-import { createSceneObject, createTable } from './table';
+import { createSceneObject, disposeSceneryModels } from './scenery';
+import { createStructure, disposeStructures } from './structures';
+import { createFloor, createTable, disposeTable } from './table';
 import {
   applyPieceTransform,
+  createContact,
   createSupports,
   createTrackMesh,
-  disposeSupports,
   disposeTrackResources,
-  trackBodyMaterial,
 } from './trackMesh';
 import {
   applyImpactToRoll,
@@ -34,7 +50,7 @@ import {
 import {
   applyConsistPose,
   applyToppledPose,
-  disposeVehicleGeometry,
+  disposeVehicleModels,
   syncVehicleMeshes,
 } from './trainMesh';
 import { vehiclePitches } from './vehiclePitch';
@@ -71,6 +87,8 @@ export interface TrackView3DState {
   events?: ViewSimEvent[];
 }
 
+const BACKGROUND = 0xeee4d0;
+
 /**
  * Interactive Three.js view of the millimetre layout.
  * Hosts call `render` each frame and may pass an editor to enable 3D tools.
@@ -80,18 +98,22 @@ export class TrackView3D {
   readonly camera: THREE.PerspectiveCamera;
   readonly scene = new THREE.Scene();
   readonly controls: OrbitControls;
+  /** One mesh per piece part, for picking only. `batchRoot` draws the same meshes. */
   private readonly trackRoot = new THREE.Group();
+  private readonly batchRoot = new THREE.Group();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
   private readonly tableRoot = new THREE.Group();
+  private table: { mesh: THREE.Mesh; floor: THREE.Group; key: string } | null = null;
+  private readonly sun = new THREE.DirectionalLight(0xfff3e0, 2.3);
   private lastKey = '';
   private lastGhostKey = '';
   private dragging: { id: string; heightMm: number } | null = null;
   private layout: Layout | null = null;
-  private readonly bodyMaterial = trackBodyMaterial();
-  private readonly selectedMaterial = selectMaterial();
-  private fitted = false;
-  private fittedLayoutId = '';
+  /** The last fit, while the user has not moved away from it. */
+  private fit: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
+  private fittedLayoutId: string | null = null;
+  private size = { width: 0, height: 0 };
   private impacts = new Map<string, ImpactMemory>();
   private readonly ghostMaterials = {
     snapped: ghostMaterial(true),
@@ -105,69 +127,96 @@ export class TrackView3D {
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor(0xd7c4a4, 1);
+    this.renderer.setClearColor(BACKGROUND, 1);
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.camera = new THREE.PerspectiveCamera(46, 1, 2, 12000);
+    this.camera = new THREE.PerspectiveCamera(36, 1, 10, 20000);
     this.camera.position.set(520, 420, 640);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.target.set(0, 16, 0);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.maxPolarAngle = Math.PI * 0.48;
-    this.controls.minDistance = 80;
-    this.controls.maxDistance = 4200;
+    this.controls.maxPolarAngle = MAX_POLAR_RAD;
+    this.controls.minDistance = MIN_DISTANCE_MM;
+    // Panning slides along the table, so it cannot lift or sink the view.
+    this.controls.screenSpacePanning = false;
     this.controls.mouseButtons = {
       LEFT: THREE.MOUSE.ROTATE,
       MIDDLE: THREE.MOUSE.DOLLY,
       RIGHT: THREE.MOUSE.PAN,
     };
-    this.scene.fog = new THREE.Fog(0xd7c4a4, 1800, 5200);
-    this.scene.add(this.tableRoot, this.trackRoot, this.ghostRoot, this.trainRoot);
+    this.scene.fog = new THREE.Fog(BACKGROUND, 3000, 9000);
+    // Hidden meshes still answer to the raycaster.
+    this.trackRoot.visible = false;
+    this.trackRoot.matrixWorldAutoUpdate = false;
+    this.scene.add(
+      this.tableRoot,
+      this.trackRoot,
+      this.batchRoot,
+      this.ghostRoot,
+      this.trainRoot,
+    );
     this.addLights();
     this.bindEditor();
     this.resize();
   }
 
+  /**
+   * Match the canvas size. The layout is fitted to the new shape unless the user has
+   * moved the view, as in the 2D view. A hidden canvas has no size and waits.
+   */
   resize(): void {
-    const width = this.canvas.clientWidth || 800;
-    const height = this.canvas.clientHeight || 600;
+    const width = this.canvas.clientWidth || this.size.width || 800;
+    const height = this.canvas.clientHeight || this.size.height || 600;
+    if (width === this.size.width && height === this.size.height) return;
+    const untouched = this.fit !== null && !this.viewMoved();
+    this.size = { width, height };
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / Math.max(1, height);
+    this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    if (untouched && this.layout) this.fitLayout(this.layout);
   }
 
   fitLayout(layout: Layout): void {
-    let minX = -layout.table.widthMm / 2;
-    let maxX = layout.table.widthMm / 2;
-    let minY = -layout.table.depthMm / 2;
-    let maxY = layout.table.depthMm / 2;
-    if (layout.pieces.length > 0) {
-      minX = Infinity;
-      maxX = -Infinity;
-      minY = Infinity;
-      maxY = -Infinity;
-      for (const piece of layout.pieces) {
-        minX = Math.min(minX, piece.x);
-        maxX = Math.max(maxX, piece.x);
-        minY = Math.min(minY, piece.y);
-        maxY = Math.max(maxY, piece.y);
-      }
-    }
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    const span = Math.max(maxX - minX, maxY - minY, 280) + 220;
-    this.camera.position.set(cx + span * 0.55, span * 0.48, -cy + span * 0.62);
-    this.controls.target.set(cx, 20, -cy);
+    const fit = fitCamera(layoutPoints(layout), this.camera.fov, this.camera.aspect);
+    const { widthMm, depthMm } = layout.table;
+    const far = Math.max(fit.position.distanceTo(fit.target), widthMm, depthMm);
+    this.controls.maxDistance = far * 2.5;
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = far * 2;
+    fog.far = far * 7;
+    this.camera.position.copy(fit.position);
+    this.controls.target.copy(clampTarget(fit.target, layout.table));
     this.controls.update();
-    this.fitted = true;
+    this.fit = {
+      position: this.camera.position.clone(),
+      target: this.controls.target.clone(),
+    };
     this.fittedLayoutId = layout.id;
+  }
+
+  private viewMoved(): boolean {
+    if (!this.fit) return false;
+    return (
+      this.fit.position.distanceTo(this.camera.position) > 0.5 ||
+      this.fit.target.distanceTo(this.controls.target) > 0.5
+    );
+  }
+
+  /** Move the camera with the orbit, but keep what it looks at on the table. */
+  private updateOrbit(layout: Layout): void {
+    this.controls.update();
+    const held = clampTarget(this.controls.target, layout.table);
+    this.camera.position.add(held.clone().sub(this.controls.target));
+    this.controls.target.copy(held);
   }
 
   render(layout: Layout, trains: DrawnTrain[], state: TrackView3DState = {}): void {
     this.layout = layout;
-    if (!this.fitted || this.fittedLayoutId !== layout.id) this.fitLayout(layout);
-    this.controls.update();
+    if (this.fittedLayoutId !== layout.id) this.fitLayout(layout);
+    this.updateOrbit(layout);
     const selectedId = state.selectedId ?? this.editor?.selectedId() ?? null;
     const ghost = state.ghost ?? this.editor?.ghost() ?? null;
     const snapOk = state.snapOk ?? this.editor?.snapOk() ?? false;
@@ -188,21 +237,18 @@ export class TrackView3D {
   dispose(): void {
     this.listeners.abort();
     this.controls.dispose();
-    disposeMeshes(this.tableRoot);
-    disposeSupports(this.trackRoot);
+    if (this.table) disposeTable(this.table.mesh, this.table.floor);
+    clearBatches(this.batchRoot);
     syncVehicleMeshes(this.trainRoot, []);
-    for (const root of [this.tableRoot, this.trackRoot, this.ghostRoot]) clearGroup(root);
-    for (const material of [
-      this.bodyMaterial,
-      this.selectedMaterial,
-      this.ghostMaterials.snapped,
-      this.ghostMaterials.loose,
-    ]) {
-      material.dispose();
-    }
+    for (const root of [this.tableRoot, this.trackRoot, this.ghostRoot]) root.clear();
+    this.ghostMaterials.snapped.dispose();
+    this.ghostMaterials.loose.dispose();
     // Shared by all views. Three.js uploads them again if another view still draws.
     disposeTrackResources();
-    disposeVehicleGeometry();
+    disposeStructures();
+    disposeSceneryModels();
+    disposeVehicleModels();
+    disposeSharedMaterials();
     for (const light of this.scene.children) {
       if (light instanceof THREE.Light) light.dispose();
     }
@@ -210,44 +256,64 @@ export class TrackView3D {
   }
 
   private addLights(): void {
-    this.scene.add(new THREE.HemisphereLight(0xfff1dc, 0x8a7050, 0.72));
-    const sun = new THREE.DirectionalLight(0xfff4e0, 1.15);
-    sun.position.set(380, 720, 260);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.near = 40;
-    sun.shadow.camera.far = 2400;
-    sun.shadow.camera.left = -900;
-    sun.shadow.camera.right = 900;
-    sun.shadow.camera.top = 900;
-    sun.shadow.camera.bottom = -900;
-    sun.shadow.bias = -0.0008;
-    this.scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xdde7f2, 0.28);
-    fill.position.set(-260, 240, -180);
-    this.scene.add(fill);
+    this.scene.add(new THREE.HemisphereLight(0xfffaf0, 0xc9b49a, 1.9));
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = 2.5;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.8;
+    const fill = new THREE.DirectionalLight(0xdce8f5, 0.5);
+    fill.position.set(-300, 240, 120);
+    this.scene.add(this.sun, fill);
+  }
+
+  /** Aim the sun so that its shadow map covers the table and nothing more. */
+  private aimSun(layout: Layout): void {
+    const reach = Math.hypot(layout.table.widthMm, layout.table.depthMm) / 2 + 60;
+    this.sun.position
+      .set(-0.5, 1, 0.42)
+      .normalize()
+      .multiplyScalar(reach * 2);
+    const { camera } = this.sun.shadow;
+    camera.left = camera.bottom = -reach;
+    camera.right = camera.top = reach;
+    camera.near = reach * 0.5;
+    camera.far = reach * 3.5;
+    camera.updateProjectionMatrix();
+  }
+
+  private syncTable(layout: Layout): void {
+    const key = `${layout.table.widthMm}:${layout.table.depthMm}`;
+    if (this.table?.key === key) return;
+    if (this.table) disposeTable(this.table.mesh, this.table.floor);
+    this.tableRoot.clear();
+    this.table = {
+      mesh: createTable(layout.table),
+      floor: createFloor(layout.table),
+      key,
+    };
+    this.tableRoot.add(this.table.mesh, this.table.floor);
+    this.aimSun(layout);
   }
 
   private rebuild(layout: Layout, selectedId: string | null): void {
-    disposeMeshes(this.tableRoot);
-    clearGroup(this.tableRoot);
-    disposeSupports(this.trackRoot);
-    clearGroup(this.trackRoot);
-    this.tableRoot.add(createTable(layout));
-    for (const object of layout.objects) {
-      this.tableRoot.add(createSceneObject(object));
-    }
+    this.syncTable(layout);
+    this.trackRoot.clear();
+    const decor = new THREE.Group();
+    for (const object of layout.objects) decor.add(createSceneObject(object));
     for (const piece of layout.pieces) {
-      const selected = piece.id === selectedId;
-      const mesh = createTrackMesh(
-        piece,
-        selected ? this.selectedMaterial : this.bodyMaterial,
-      );
-      applyPieceTransform(mesh, piece);
-      this.trackRoot.add(mesh);
-      const supports = createSupports(piece, layout.pieces);
+      const material = piece.id === selectedId ? selectMaterial : paintMaterial;
+      this.trackRoot.add(pieceGroup(piece, layout.pieces, material));
+      const supports = createSupports(piece, layout.pieces, material);
       if (supports) this.trackRoot.add(supports);
+      const contact = createContact(piece);
+      if (!contact) continue;
+      const shade = new THREE.Group().add(contact);
+      applyPieceTransform(shade, piece);
+      decor.add(shade);
     }
+    clearBatches(this.batchRoot);
+    this.batchRoot.add(...batchMeshes(decor), ...batchMeshes(this.trackRoot));
   }
 
   private syncGhost(ghost: PlacedPiece | null, snapOk: boolean): void {
@@ -256,14 +322,11 @@ export class TrackView3D {
       : '';
     if (key === this.lastGhostKey) return;
     this.lastGhostKey = key;
-    clearGroup(this.ghostRoot);
+    this.ghostRoot.clear();
     if (!ghost) return;
-    const mesh = createTrackMesh(
-      ghost,
-      snapOk ? this.ghostMaterials.snapped : this.ghostMaterials.loose,
-    );
-    applyPieceTransform(mesh, ghost);
-    this.ghostRoot.add(mesh);
+    const { snapped, loose } = this.ghostMaterials;
+    const pieces = this.layout?.pieces ?? [];
+    this.ghostRoot.add(pieceGroup(ghost, pieces, snapOk ? snapped : loose));
   }
 
   private syncTrains(layout: Layout, trains: DrawnTrain[]): void {
@@ -422,26 +485,25 @@ function layoutKey(layout: Layout, selectedId: string | null): string {
     )
     .join('|');
   const objects = layout.objects
-    .map((object) => `${object.id}:${object.x}:${object.y}:${object.rotation}`)
+    .map(
+      (object) =>
+        `${object.id}:${object.kind}:${object.name}:${object.x}:${object.y}:${object.z}:${object.rotation}`,
+    )
     .join('|');
   return `${layout.id}:${layout.revision}:${layout.table.widthMm}:${layout.table.depthMm}:${selectedId ?? ''}:${pieces}:${objects}`;
 }
 
-/** Free meshes that share nothing, such as the table and its buildings. */
-function disposeMeshes(root: THREE.Object3D): void {
-  root.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return;
-    const mesh = node as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-    mesh.geometry.dispose();
-    mesh.material.dispose();
-  });
-}
-
-function clearGroup(group: THREE.Group): void {
-  while (group.children.length > 0) {
-    const child = group.children[0]!;
-    group.remove(child);
-  }
+/** Track and structure of a piece at its place in the layout. */
+function pieceGroup(
+  piece: PlacedPiece,
+  pieces: PlacedPiece[],
+  material: THREE.Material,
+): THREE.Group {
+  const group = createTrackMesh(piece, material);
+  const structure = createStructure(piece, pieces, material);
+  if (structure) group.add(structure);
+  applyPieceTransform(group, piece);
+  return group;
 }
 
 export function mountTrackView3D(

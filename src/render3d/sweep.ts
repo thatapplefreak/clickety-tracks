@@ -1,7 +1,15 @@
 import * as THREE from 'three';
+import {
+  GROOVE_SPACING_MM,
+  GROOVE_WIDTH_MM,
+  TRACK_HEIGHT_MM,
+  TRACK_WIDTH_MM,
+} from '../catalog/dimensions';
 import { layoutToThree } from './coords';
 import type { ElevatedSample } from './elevation';
+import { GROOVE, WOOD } from './materials';
 import { trackProfile, type ProfilePoint } from './profile';
+import { GRAIN_LENGTH_MM, GRAIN_WIDTH_MM } from './woodTexture';
 
 interface Frame {
   origin: THREE.Vector3;
@@ -40,9 +48,10 @@ export function sweepTrack(samples: ElevatedSample[]): THREE.BufferGeometry {
   const frames = samples.map(frameAt);
   const positions: number[] = [];
   const colors: number[] = [];
+  const uvs: number[] = [];
   const indices: number[] = [];
-  const wood = new THREE.Color(0xc9955a);
-  const groove = new THREE.Color(0x6a4630);
+  const wood = new THREE.Color(WOOD);
+  const groove = new THREE.Color(GROOVE);
 
   for (let i = 0; i < frames.length; i += 1) {
     const frame = frames[i]!;
@@ -51,6 +60,7 @@ export function sweepTrack(samples: ElevatedSample[]): THREE.BufferGeometry {
       positions.push(v.x, v.y, v.z);
       const color = point.groove ? groove : wood;
       colors.push(color.r, color.g, color.b);
+      uvs.push(samples[i]!.distanceMm / GRAIN_LENGTH_MM, grainAcross(point));
     }
   }
 
@@ -65,31 +75,39 @@ export function sweepTrack(samples: ElevatedSample[]): THREE.BufferGeometry {
     }
   }
 
-  cap(positions, colors, indices, frames[0]!, profile, true);
-  cap(positions, colors, indices, frames[frames.length - 1]!, profile, false);
+  cap(positions, colors, uvs, indices, frames[0]!, profile, true);
+  cap(positions, colors, uvs, indices, frames[frames.length - 1]!, profile, false);
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
 }
 
+/** Grain coordinate across the track. The sides carry on from the top. */
+function grainAcross(point: ProfilePoint): number {
+  return (point.s + Math.sign(point.s) * (TRACK_HEIGHT_MM - point.h)) / GRAIN_WIDTH_MM;
+}
+
 function cap(
   positions: number[],
   colors: number[],
+  uvs: number[],
   indices: number[],
   frame: Frame,
   profile: ProfilePoint[],
   start: boolean,
 ): void {
   const base = positions.length / 3;
-  const wood = new THREE.Color(0xc9955a);
+  const wood = new THREE.Color(WOOD);
   for (const point of profile) {
     const v = vertex(frame, point);
     positions.push(v.x, v.y, v.z);
     colors.push(wood.r, wood.g, wood.b);
+    uvs.push(point.h / GRAIN_LENGTH_MM, point.s / GRAIN_WIDTH_MM);
   }
   // The grooves make the section concave, so a fan from its middle would fold over.
   const outline = profile.map((point) => new THREE.Vector2(point.s, point.h));
@@ -103,4 +121,84 @@ function cap(
     if (area > 0 === start) indices.push(base + i, base + j, base + k);
     else indices.push(base + i, base + k, base + j);
   }
+}
+
+/** How far above the wood an inlaid groove lies, millimetres. */
+const INLAY_LIFT_MM = 0.3;
+
+/**
+ * Two flat strips where the grooves of a route run. Where routes overlap, the wood of
+ * one fills the grooves of the other, and these strips keep both visible.
+ */
+export function grooveInlay(samples: ElevatedSample[]): THREE.BufferGeometry {
+  const half = GROOVE_WIDTH_MM / 2;
+  const h = TRACK_HEIGHT_MM + INLAY_LIFT_MM;
+  const color = new THREE.Color(GROOVE);
+  const rgb = [color.r, color.g, color.b];
+  return ribbons(
+    samples,
+    [-1, 1].map((side) => {
+      const s = (side * GROOVE_SPACING_MM) / 2;
+      return [
+        { s: s - half, h, color: rgb },
+        { s: s + half, h, color: rgb },
+      ];
+    }),
+  );
+}
+
+/** Reach of the contact shade past the wood, and its strength at the wood. */
+const CONTACT_MM = 15;
+const CONTACT_ALPHA = 0.42;
+
+/** Shade on the table under a route, fading out on both sides. */
+export function contactRibbon(samples: ElevatedSample[]): THREE.BufferGeometry {
+  const edge = TRACK_WIDTH_MM / 2;
+  const at = (s: number, alpha: number) => ({ s, h: 0.4, color: [1, 1, 1, alpha] });
+  return ribbons(samples, [
+    [at(-edge - CONTACT_MM, 0), at(-edge + 2, CONTACT_ALPHA)],
+    [at(edge - 2, CONTACT_ALPHA), at(edge + CONTACT_MM, 0)],
+  ]);
+}
+
+interface RibbonEdge {
+  s: number;
+  h: number;
+  color: number[];
+}
+
+/** Flat strips between pairs of edges, facing up, without an index. */
+function ribbons(
+  samples: ElevatedSample[],
+  strips: RibbonEdge[][],
+): THREE.BufferGeometry {
+  const frames = samples.map(frameAt);
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const uvs: number[] = [];
+  const size = strips[0]![0]!.color.length;
+  for (const [left, right] of strips as [RibbonEdge, RibbonEdge][]) {
+    for (let i = 0; i < frames.length - 1; i += 1) {
+      const corners: [number, RibbonEdge][] = [
+        [i, left],
+        [i, right],
+        [i + 1, left],
+        [i + 1, left],
+        [i, right],
+        [i + 1, right],
+      ];
+      for (const [at, edge] of corners) {
+        const v = vertex(frames[at]!, { ...edge, groove: true });
+        positions.push(v.x, v.y, v.z);
+        colors.push(...edge.color);
+        uvs.push(samples[at]!.distanceMm / GRAIN_LENGTH_MM, edge.s / GRAIN_WIDTH_MM);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, size));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.computeVertexNormals();
+  return geometry;
 }

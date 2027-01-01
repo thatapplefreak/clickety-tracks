@@ -23,7 +23,7 @@ import {
 import {
   createSupports,
   createTrackMesh,
-  disposeSupports,
+  disposeTrackResources,
   sharedTrackGeometry,
   trackBodyMaterial,
 } from '../src/render3d/trackMesh';
@@ -247,21 +247,16 @@ describe('track mesh resources', () => {
     materials().forEach((material, index) => expect(material).toBe(first[index]));
   });
 
-  it('disposes support geometry but not shared track geometry', () => {
+  it('shares pier geometry between rebuilds until all of it is freed', () => {
     const piece = makePlacedPiece('bridge_arch', { x: 0, y: 0, z: 64 });
-    const track = createTrackMesh(piece, trackBodyMaterial());
-    const supports = createSupports(piece)!;
-    const root = new THREE.Group().add(track, supports);
+    const piers = () => createSupports(piece)!.children as THREE.Mesh[];
+    const [first, second] = piers();
+    expect(second!.geometry).toBe(first!.geometry);
+    expect(piers()[0]!.geometry).toBe(first!.geometry);
     const disposed = vi.fn();
-    for (const post of supports.children as THREE.Mesh[]) {
-      post.geometry.addEventListener('dispose', disposed);
-    }
-    const shared = vi.fn();
-    (track.children[0] as THREE.Mesh).geometry.addEventListener('dispose', shared);
-    disposeSupports(root);
-    expect(supports.children).toHaveLength(3);
-    expect(disposed).toHaveBeenCalledTimes(3);
-    expect(shared).not.toHaveBeenCalled();
+    first!.geometry.addEventListener('dispose', disposed);
+    disposeTrackResources();
+    expect(disposed).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -302,13 +297,13 @@ describe('ramps and two-level samples', () => {
     const bridge = layout.pieces.find((piece) => piece.typeId === 'bridge_arch')!;
     const posts = createSupports(bridge, layout.pieces)!.children;
     expect(posts).toHaveLength(2);
-    for (const post of posts) expect(Math.abs(post.position.z)).toBeGreaterThan(27);
+    for (const post of posts) expect(Math.abs(post.position.z)).toBeGreaterThan(40);
   });
 
   it('sizes the posts of a raised ramp to the deck above each one', () => {
     const ramp = makePlacedPiece('ramp_ascending', { x: 0, y: 0, z: 64, flipped: true });
     const posts = createSupports(ramp)!.children;
-    const tops = posts.map((post) => post.position.y * 2);
+    const tops = posts.map((post) => new THREE.Box3().setFromObject(post).max.y);
     expect(tops[0]).toBeGreaterThan(tops[1]!);
     expect(tops[1]).toBeGreaterThan(64);
     expect(tops[0]).toBeLessThan(64 + RAMP_RISE_MM);
