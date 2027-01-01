@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { consistPoses, type PathHistory } from '../train/follower';
 import type { Layout, PlacedPiece, TrainState } from '../layout/types';
-import { pieceToMesh } from './coords';
 import { CAR_RED, ENGINE_BLUE, ghostMaterial, selectMaterial } from './materials';
 import {
   hitPiece,
@@ -17,6 +16,7 @@ import {
 } from './picking';
 import { createSceneObject, createTable } from './table';
 import {
+  applyPieceTransform,
   createSupports,
   createTrackMesh,
   disposeSupports,
@@ -337,14 +337,6 @@ export class TrackView3D {
       table && this.layout ? nearestPiece(this.layout, table.x, table.y) : null;
     return near && table ? { id: near.id, x: table.x, y: table.y, z: 0 } : null;
   }
-}
-
-function applyPieceTransform(group: THREE.Group, piece: PlacedPiece): void {
-  const pose = pieceToMesh(piece);
-  group.position.set(pose.position.x, pose.position.y, pose.position.z);
-  group.rotation.order = 'YXZ';
-  group.rotation.y = pose.yaw;
-  group.rotation.z = pose.pitch;
 }
 
 function isWrecked(train: TrainState): boolean {

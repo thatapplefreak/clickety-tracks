@@ -12,7 +12,7 @@ import {
 import type { ConnectorDef } from '../catalog/types';
 import { makePlacedPiece } from '../layout/piece';
 import type { PlacedPiece } from '../layout/types';
-import { layoutToThree } from './coords';
+import { layoutToThree, pieceToMesh } from './coords';
 import { localRiseAt, sampleElevatedRoute, sampleLocalRoute } from './elevation';
 import { PEG, SOCKET, woodMaterial } from './materials';
 import { sweepTrack } from './sweep';
@@ -212,6 +212,15 @@ export function createTrackMesh(
     child.userData.pieceId = piece.id;
   }
   return group;
+}
+
+/** Put a piece's local mesh at its place in the layout. Flip is in the mesh itself. */
+export function applyPieceTransform(group: THREE.Group, piece: PlacedPiece): void {
+  const pose = pieceToMesh(piece);
+  group.position.set(pose.position.x, pose.position.y, pose.position.z);
+  group.rotation.order = 'YXZ';
+  group.rotation.y = pose.yaw;
+  group.rotation.z = pose.pitch;
 }
 
 /**
