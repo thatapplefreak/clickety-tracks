@@ -39,6 +39,11 @@ export interface ObjectPreset {
   color: number;
   /** How the object holds on to track. Missing means it only stands on the table. */
   attachMode?: 'trackside-magnet';
+  /**
+   * Now a track piece (`dest_…` in the catalog), so the palette leaves it out. Saved and
+   * ready-made layouts still hold it as an object.
+   */
+  retired?: boolean;
 }
 
 /** An object this near the middle of a track snaps to its side. */
@@ -102,6 +107,7 @@ export const OBJECT_PRESETS: readonly ObjectPreset[] = [
     widthMm: 72,
     depthMm: 64,
     color: 0xc8302c,
+    retired: true,
   },
   {
     id: 'water_tower_yellow',
@@ -119,6 +125,7 @@ export const OBJECT_PRESETS: readonly ObjectPreset[] = [
     widthMm: 60,
     depthMm: 48,
     color: 0x3c4247,
+    retired: true,
   },
   {
     id: 'crane',
@@ -135,6 +142,7 @@ export const OBJECT_PRESETS: readonly ObjectPreset[] = [
     widthMm: 74,
     depthMm: 116,
     color: 0x17704c,
+    retired: true,
   },
   {
     id: 'sawmill',

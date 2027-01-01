@@ -859,6 +859,43 @@ function makeSocketSwitches(): PieceType[] {
   ];
 }
 
+/**
+ * Buildings made in one piece with their track. What stands beside the track is in
+ * `destinations.ts`.
+ */
+function makeDestinations(): PieceType[] {
+  return [
+    makeStraight(
+      'dest_water_tower',
+      'Red water tower',
+      'Red tower',
+      '4 in integrated track',
+      STRAIGHT_4IN_MM,
+      'station',
+    ),
+    makeStraight(
+      'dest_signal_house',
+      'Stop & Go station',
+      'Stop & Go',
+      '4 in integrated track',
+      STRAIGHT_4IN_MM,
+      'station',
+    ),
+    {
+      ...makeStraight(
+        'dest_grain_mill',
+        'Grain loader',
+        'Grain mill',
+        '144 mm F–F track',
+        STRAIGHT_MEDIUM_MM,
+        'station',
+      ),
+      // The real one has a socket at both ends and comes with a male adapter.
+      connectors: straightConnectors(STRAIGHT_MEDIUM_MM, 'female', 'female'),
+    },
+  ];
+}
+
 export function buildPieceTypes(): PieceType[] {
   return [
     makeStraight(
@@ -1190,6 +1227,7 @@ export function buildPieceTypes(): PieceType[] {
       STATION_TRACK_MM,
       'station',
     ),
+    ...makeDestinations(),
     makeEngineShedTrack(),
   ];
 }

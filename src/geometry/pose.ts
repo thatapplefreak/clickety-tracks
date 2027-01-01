@@ -19,6 +19,12 @@ export function localPoint(piece: PlacedPiece, point: Vec2): Vec2 {
   return add(rotate(mirrored, piece.rotation), vec(piece.x, piece.y));
 }
 
+/** A point of the layout in the piece's own frame. */
+export function toLocalPoint(piece: PlacedPiece, point: Vec2): Vec2 {
+  const turned = rotate(vec(point.x - piece.x, point.y - piece.y), -piece.rotation);
+  return piece.flipped ? vec(turned.x, -turned.y) : turned;
+}
+
 export function worldZ(piece: PlacedPiece, localZ: number, localX = 0): number {
   return piece.z + localZ + localX * Math.sin(piece.pitch);
 }

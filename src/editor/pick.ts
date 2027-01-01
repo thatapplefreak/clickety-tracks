@@ -1,8 +1,10 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
+import { destinationPlan, onPlan } from '../catalog/destinations';
 import { geometryOf } from '../catalog/geometry';
 import { sampleElevatedRoute } from '../geometry/elevatedRoute';
+import { toLocalPoint } from '../geometry/pose';
 import { LEVEL_GAP_MM } from '../layout/connections';
 import { objectAt } from '../layout/objects';
 import type { Layout, PlacedPiece, SceneObject } from '../layout/types';
@@ -31,11 +33,25 @@ function nearestTrack(
   return best;
 }
 
+/** Whether a point is on the wood beside the track of a building with its own track. */
+function onBase(piece: PlacedPiece, x: number, y: number): boolean {
+  const plan = destinationPlan(piece.typeId);
+  if (!plan) return false;
+  const at = toLocalPoint(piece, { x, y });
+  return onPlan(plan, at.x, at.y);
+}
+
 /** The piece nearest a point. Where track crosses over track, the one on top. */
 export function pieceAt(pieces: PlacedPiece[], x: number, y: number): PlacedPiece | null {
   const hits = pieces
     .map((piece) => ({ piece, ...nearestTrack(piece, x, y) }))
-    .filter((hit) => hit.dist < PIECE_REACH_MM)
+    // Other track near the point comes before the wood beside a building's track.
+    .map((hit) =>
+      hit.dist >= PIECE_REACH_MM && onBase(hit.piece, x, y)
+        ? { ...hit, dist: PIECE_REACH_MM }
+        : hit,
+    )
+    .filter((hit) => hit.dist <= PIECE_REACH_MM)
     .sort((a, b) => a.dist - b.dist);
   const nearest = hits[0];
   if (!nearest) return null;

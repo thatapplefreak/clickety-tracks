@@ -8,12 +8,14 @@ import {
   TRACK_HEIGHT_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
+import { destinationPlan, type DestinationPlan } from '../catalog/destinations';
 import { geometryOf, underpassOf } from '../catalog/geometry';
 import { routeLength } from '../geometry/paths';
 import type { PlacedPiece } from '../layout/types';
 import { localHeightAt } from '../geometry/elevatedRoute';
+import { DESTINATION_MODELS } from './buildings';
 import { spanHeadroomMm } from './liftSpan';
-import { paintMaterial } from './materials';
+import { paintMaterial, WOOD } from './materials';
 import {
   ball,
   block,
@@ -446,6 +448,24 @@ function platformParts(length: number, side: number): Part[] {
   return parts;
 }
 
+/** Building on wood that carries on from the track, on local +Y unless flipped. */
+function destinationParts(
+  plan: DestinationPlan,
+  building: Part[],
+  flipped: boolean,
+): Part[] {
+  const bases = plan.bases.map(({ fromX, toX, fromY, toY }) => ({
+    ...block(
+      [toX - fromX, TRACK_HEIGHT_MM, toY - fromY],
+      WOOD,
+      { x: (fromX + toX) / 2, y: TRACK_HEIGHT_MM / 2, z: -(fromY + toY) / 2 },
+      0.5,
+    ),
+    unshaded: true,
+  }));
+  return place([...bases, ...building], flipped ? { ry: Math.PI } : {});
+}
+
 /** Solid wooden block with a sloping top, from `x` to the end of the line. */
 function bufferParts(x: number, long = 25): Part[] {
   const side = shapeOf([
@@ -506,8 +526,13 @@ function buildParts(piece: PlacedPiece): Part[] | null {
       const deck = geometry.connectors[0]?.z ?? 0;
       return deck > 20 ? riserParts(length, deck) : null;
     }
-    case 'station':
-      return platformParts(length, piece.flipped ? 1 : -1);
+    case 'station': {
+      const plan = destinationPlan(geometry.typeId);
+      const building = DESTINATION_MODELS[geometry.typeId];
+      return plan && building
+        ? destinationParts(plan, building(), piece.flipped)
+        : platformParts(length, piece.flipped ? 1 : -1);
+    }
     case 'turntable':
       return turntableParts(length);
     case 'buffer': {

@@ -59,11 +59,35 @@ function taperedTower(
   return parts;
 }
 
+/** Parts made larger about the top of a 12 mm base they stand on. */
+function enlarged(parts: Part[], scale: number): Part[] {
+  for (const { geometry } of parts) {
+    geometry.translate(0, -12, 0).scale(scale, scale, scale).translate(0, 12, 0);
+  }
+  return parts;
+}
+
 /**
- * Tank on a braced tower, with its spout folded up. The yellow one is taller, and has two
- * magnets in the front edge of its base that hold it to the side of a track.
+ * Water tower on a base of its own. The yellow one is taller, and has two magnets in the
+ * front edge of its base that hold it to the side of a track.
  */
 function waterTowerParts(style: 'red' | 'yellow'): Part[] {
+  const tower = waterTankParts(style);
+  if (style === 'red') return [block([72, 12, 64], PAINT.beech, { y: 6 }), ...tower];
+  const magnets = [-20, 20].flatMap((x) => [
+    turned(3.9, 0.4, PAINT.steel, { rx: QUARTER, x, y: 6, z: 34 }, 20),
+    turned(3.2, 0.8, PAINT.silver, { rx: QUARTER, x, y: 6, z: 34 }, 20),
+  ]);
+  return [
+    block([80, 12, 68], PAINT.beech, { y: 6 }),
+    ...magnets,
+    // Set back, so the spout stays clear of trains on the track in front.
+    ...place(tower, { z: -4 }),
+  ];
+}
+
+/** Tank on a braced tower, with its spout folded up. Stands on a 12 mm base. */
+function waterTankParts(style: 'red' | 'yellow'): Part[] {
   const red = style === 'red';
   const roof = red ? PAINT.signRed : PAINT.yellow;
   const trim = red ? PAINT.black : PAINT.steel;
@@ -73,7 +97,7 @@ function waterTowerParts(style: 'red' | 'yellow'): Part[] {
   const stretch = red ? 1 : 1.175;
   /** Height above the table of a point this far above the legs. */
   const up = (mm: number): number => legs.y + legs.height + mm * stretch;
-  const tower = [
+  return [
     ...taperedTower({ ...legs, color: red ? 0xd8c593 : 0x7a3b24 }, (slant) => [
       ...(red ? [] : boardLines(30, slant, PAINT.cream, 0, 7)),
       bar([-19.5, 2], [-12.4, slant - 1], 4.6, post, { z: 0.25 }),
@@ -94,17 +118,6 @@ function waterTowerParts(style: 'red' | 'yellow'): Part[] {
     turned([5.6, 6.4], 26 * stretch, trim, { y: up(16), z: 28, rx: 0.05 }, 14),
     turned(8.4, 15, trim, { rx: QUARTER, y: up(32), z: 29 }, 18),
     turned(6, 1, PAINT.dark, { rx: QUARTER, y: up(32), z: 36.4 }, 18),
-  ];
-  if (red) return [block([72, 12, 64], PAINT.beech, { y: 6 }), ...tower];
-  const magnets = [-20, 20].flatMap((x) => [
-    turned(3.9, 0.4, PAINT.steel, { rx: QUARTER, x, y: 6, z: 34 }, 20),
-    turned(3.2, 0.8, PAINT.silver, { rx: QUARTER, x, y: 6, z: 34 }, 20),
-  ]);
-  return [
-    block([80, 12, 68], PAINT.beech, { y: 6 }),
-    ...magnets,
-    // Set back, so the spout stays clear of trains on the track in front.
-    ...place(tower, { z: -4 }),
   ];
 }
 
@@ -130,6 +143,142 @@ function signalHouseParts(): Part[] {
     ...arm(58, 20, PAINT.roofGreen),
     ...arm(34, 20, PAINT.signRed),
     ...place(gableRoof(38, 40, 9, PAINT.black, 77), { ry: QUARTER, x: -6 }),
+  ];
+}
+
+/**
+ * Buildings of the track pieces in `catalog/destinations.ts`, without the wood they stand
+ * on. The track runs along X at z 0 and the building is on its -Z side.
+ */
+function trackWaterTowerParts(): Part[] {
+  // The folded spout faces the track and ends at its edge.
+  return place(enlarged(waterTankParts('red'), 1.13), { z: -62 });
+}
+
+/** White hut whose two round arms are folded back along the track, clear of trains. */
+function trackSignalHouseParts(): Part[] {
+  const wall = (): Part[] =>
+    place(
+      [
+        ...boardLines(28, 76, PAINT.sidingLine),
+        ...paneWindow(13, 16, PAINT.roofGreen, -3, 56, 0.25),
+        ...vine(38, 4, 3, 0.25),
+      ],
+      { y: 12 },
+    );
+  const arm = (side: number, y: number, color: number): Part[] => [
+    turned(2.8, 36, color, { y, z: -27 }, 12),
+    block([16, 15, 3], color, { x: side * 9, y, z: -24.5 }),
+    turned(12, 3.4, color, { rx: QUARTER, x: side * 21, y, z: -24.5 }, 24),
+    spot(9.8, PAINT.white, { x: side * 21, y, z: -22.6 }, 24),
+    spot(8.8, color, { x: side * 21, y, z: -22.4 }, 24),
+  ];
+  return [
+    block([36, 75, 28], PAINT.siding, { y: 49.5, z: -46 }),
+    ...onBothSides(18, -46, wall),
+    // Two posts with the hinge of the arms between them.
+    ...[-11, 11].map((x) => block([14, 75, 7], PAINT.beech, { x, y: 49.5, z: -29.5 })),
+    ...arm(-1, 68, PAINT.roofGreen),
+    ...arm(1, 32, PAINT.signRed),
+    // The gable faces the track.
+    ...place(gableRoof(40, 46, 14, PAINT.black, 86), { ry: QUARTER, z: -45 }),
+  ];
+}
+
+/** Opening through the grain mill. An engine is 32 by 38 mm, on track 12 mm high. */
+const MILL_HALF_MM = 22.5;
+const MILL_OPEN_MM = 70;
+
+/** Mill that stands over its track, with its tower on the -Z side. */
+function trackGrainMillParts(): Part[] {
+  const length = 118;
+  const end = length / 2 - 3;
+  const outer = 46;
+  const steep = 0.84;
+  const slope = Math.atan(steep);
+  /** Underside of the long roof. */
+  const roofAt = (z: number) => MILL_OPEN_MM + 4 + (MILL_HALF_MM - z) * steep;
+  // Outlines are in the ZY plane. A quarter turn about Y puts -Z along the shape's X.
+  const outline = (points: [z: number, y: number][], deep: number, x: number): Part =>
+    board(
+      new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(-z, y))),
+      deep,
+      PAINT.siding,
+      { ry: QUARTER, x },
+      0.6,
+    );
+  const gable: [number, number][] = [
+    [-MILL_HALF_MM, MILL_OPEN_MM],
+    [MILL_HALF_MM, MILL_OPEN_MM],
+    [MILL_HALF_MM, roofAt(MILL_HALF_MM)],
+    [-MILL_HALF_MM, roofAt(-MILL_HALF_MM)],
+  ];
+  const towerWall = (): Part[] =>
+    place(
+      [
+        ...boardLines(22, 148, PAINT.sidingLine),
+        ...paneWindow(13, 20, PAINT.roofGreen, 2, 122, 0.25),
+        ...paneWindow(13, 20, PAINT.roofGreen, -2, 80, 0.25),
+        ...vine(48, 4, 6, 0.25),
+      ],
+      { y: 12 },
+    );
+  const gableLines = (side: number): Part[] => {
+    const lines: Part[] = [];
+    for (let y = MILL_OPEN_MM + 8; y < roofAt(-MILL_HALF_MM) - 2; y += 6) {
+      const low = MILL_HALF_MM - Math.max(0, (y - roofAt(MILL_HALF_MM)) / steep);
+      const wide = low + MILL_HALF_MM;
+      // Local X of a wall on the +X side points to -Z.
+      lines.push(rect(wide, 0.9, PAINT.sidingLine, side * (MILL_HALF_MM - wide / 2), y));
+    }
+    return place(lines, {
+      ry: side * QUARTER,
+      x: side * (length / 2 + PAINT_LIFT_MM),
+    });
+  };
+  const front = (): Part[] => [
+    ...boardLines(length - 2, 40, PAINT.sidingLine),
+    rect(length - 2, 14, PAINT.stoneLine, 0, 7.5, 0.1),
+    ...rubble({ from: [-length / 2 + 1, 1], to: [length / 2 - 1, 14] }, 7, 0.25),
+    ...[-42, -14, 14, 42].flatMap((x) =>
+      paneWindow(24, 18, PAINT.roofGreen, x, 25, 0.25),
+    ),
+  ];
+  return [
+    block([length, 149, outer - MILL_HALF_MM], PAINT.siding, {
+      y: 86.5,
+      z: -(outer + MILL_HALF_MM) / 2,
+    }),
+    ...onBothSides(length / 2, -(outer + MILL_HALF_MM) / 2, towerWall),
+    ...place(boardLines(length - 2, 148, PAINT.sidingLine), {
+      ry: Math.PI,
+      y: 12,
+      z: -outer - PAINT_LIFT_MM,
+    }),
+    block([length + 8, 8, 34], PAINT.roofGreen, { y: 164.5, z: -33, rx: 0.07 }),
+    // Low wall on the other side of the track.
+    outline(
+      [
+        [MILL_HALF_MM, 12],
+        [outer, 12],
+        [outer, roofAt(outer) + 1],
+        [MILL_HALF_MM, roofAt(MILL_HALF_MM) + 1],
+      ],
+      length,
+      0,
+    ),
+    ...place(front(), { y: 12, z: outer + PAINT_LIFT_MM }),
+    ...[-end, end].map((x) => outline(gable, 6, x)),
+    ...[-1, 1].flatMap(gableLines),
+    // Long roof, from inside the tower to just past the low wall.
+    block([length + 6, 7, 75 / Math.cos(slope)], PAINT.roofGreen, {
+      rx: slope,
+      y: roofAt(9.5) + 3.5 * Math.cos(slope),
+      z: 9.5 + 3.5 * Math.sin(slope),
+    }),
+    // Hopper, clear below and red on top.
+    block([38, 28, 20], 0xcfd8d6, { y: 104, z: -7 }),
+    block([52, 38, 30], PAINT.signRed, { y: 134, z: -6 }, 4.5),
   ];
 }
 
@@ -605,3 +754,10 @@ export const BUILDING_MODELS = {
   sign_crossing: crossingSignParts,
   sign_light: lightSignParts,
 } satisfies Partial<Record<ObjectModel, () => Part[]>>;
+
+/** Buildings by type of the track piece they are part of. */
+export const DESTINATION_MODELS: Readonly<Record<string, () => Part[]>> = {
+  dest_water_tower: trackWaterTowerParts,
+  dest_signal_house: trackSignalHouseParts,
+  dest_grain_mill: trackGrainMillParts,
+};
