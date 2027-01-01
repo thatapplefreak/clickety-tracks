@@ -3,11 +3,14 @@ import type { Collection, Layout, WorkspaceDocument } from '../layout/types';
 
 /**
  * UI-side undo/redo. Layout and collection undos stay scoped the same way as
- * `UndoStack`; redo stores the workspace snapshot taken just before an undo.
+ * `UndoStack`; redo stores the workspace snapshot taken just before an undo, with the scope it covers.
  */
 export class EditorHistory {
   private readonly undoStack = new UndoStack();
-  private readonly redoDocs: WorkspaceDocument[] = [];
+  private readonly redoDocs: {
+    doc: WorkspaceDocument;
+    scope: 'layout' | 'collection';
+  }[] = [];
 
   get canUndo(): boolean {
     return this.undoDepth > 0;
@@ -35,7 +38,10 @@ export class EditorHistory {
     const next = this.undoStack.undo(doc);
     if (!next) return null;
     this.undoDepth = Math.max(0, this.undoDepth - 1);
-    this.redoDocs.push(structuredClone(doc));
+    this.redoDocs.push({
+      doc: structuredClone(doc),
+      scope: next.collection === doc.collection ? 'layout' : 'collection',
+    });
     if (this.redoDocs.length > 40) this.redoDocs.shift();
     return next;
   }
@@ -44,7 +50,7 @@ export class EditorHistory {
     const previous = this.redoDocs.pop();
     if (!previous) return null;
     // Re-seed the undo stack with the current document so undo after redo works.
-    if (previous.collection !== doc.collection) {
+    if (previous.scope === 'collection') {
       this.undoStack.pushCollection(doc.collection);
     } else {
       const current = doc.layouts.find((item) => item.id === doc.activeLayoutId);
@@ -52,7 +58,7 @@ export class EditorHistory {
     }
     this.undoDepth += 1;
     return {
-      ...previous,
+      ...previous.doc,
       revision: doc.revision + 1,
     };
   }

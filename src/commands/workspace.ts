@@ -1,7 +1,11 @@
 import { tryGetPieceType } from '../catalog/catalog';
 import { setProductQuantity, setQuantity, upsertProduct } from '../layout/collection';
 import { closeLoop } from '../layout/closeLoop';
-import { rebuildConnections, validateConnections } from '../layout/connections';
+import {
+  findConnection,
+  rebuildConnections,
+  validateConnections,
+} from '../layout/connections';
 import {
   activeLayout,
   createWorkspace,
@@ -105,15 +109,64 @@ export function updatePiece(
   patch: Partial<PlacedPiece>,
 ): WorkspaceDocument {
   const layout = activeLayout(doc);
+  const current = layout.pieces.find((piece) => piece.id === pieceId);
+  const flipsRamp =
+    current !== undefined &&
+    geometryOf(current).category === 'ramp' &&
+    patch.flipped !== undefined &&
+    patch.flipped !== current.flipped;
+  const updated = flipsRamp
+    ? flippedRamp(layout, current, patch)
+    : current && { ...current, ...patch };
   return replaceActiveLayout(
     doc,
     touch(
       layout,
-      layout.pieces.map((piece) =>
-        piece.id === pieceId ? { ...piece, ...patch } : piece,
-      ),
+      layout.pieces.map((piece) => (piece.id === pieceId && updated ? updated : piece)),
     ),
   );
+}
+
+/**
+ * Flipping swaps a ramp's end heights. Shift the ramp so a joined end stays at its
+ * old height ('a' first, then 'b'), and refuse a flip that would break a joint.
+ */
+function flippedRamp(
+  layout: Layout,
+  current: PlacedPiece,
+  patch: Partial<PlacedPiece>,
+): PlacedPiece {
+  const next = { ...current, ...patch };
+  const joints = layout.connections.filter(
+    (connection) =>
+      connection.aPieceId === current.id || connection.bPieceId === current.id,
+  );
+  const anchorId = ['a', 'b'].find((id) => findConnection(joints, current.id, id));
+  const anchor = geometryOf(current).connectors.find((item) => item.id === anchorId);
+  if (anchor && patch.z === undefined) {
+    next.z += worldConnector(current, anchor).z - worldConnector(next, anchor).z;
+  }
+  const errors = validateConnections({
+    ...layout,
+    pieces: layout.pieces.map((piece) => (piece.id === current.id ? next : piece)),
+    connections: joints,
+  });
+  if (errors.length > 0) {
+    throw new CommandError(
+      joints.length > 1
+        ? 'Cannot flip a ramp that is joined at both ends; disconnect one end first'
+        : 'Flipping this ramp would break its joint',
+    );
+  }
+  return next;
+}
+
+export function flipRamp(doc: WorkspaceDocument, pieceId: string): WorkspaceDocument {
+  const piece = activeLayout(doc).pieces.find((item) => item.id === pieceId);
+  if (!piece) throw new CommandError('Piece not found');
+  if (geometryOf(piece).category !== 'ramp')
+    throw new CommandError('Piece is not a ramp');
+  return updatePiece(doc, pieceId, { flipped: !piece.flipped });
 }
 
 export function setSwitch(

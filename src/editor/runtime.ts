@@ -1,4 +1,10 @@
-import { createEmptyWorkspace, placePiece, replaceLayout } from '../commands/workspace';
+import {
+  createEmptyWorkspace,
+  flipRamp,
+  placePiece,
+  replaceLayout,
+  updatePiece,
+} from '../commands/workspace';
 import { activeLayout, createWorkspace } from '../layout/document';
 import { buildOvalLayout } from '../layout/samples';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
@@ -169,6 +175,26 @@ export class EditorRuntime {
 
   selectedPiece(): PlacedPiece | null {
     return this.layout().pieces.find((piece) => piece.id === this.selectedId) ?? null;
+  }
+
+  /** Flip the selected piece. A refused ramp flip leaves the undo history alone. */
+  async flipSelected(): Promise<void> {
+    const piece = this.selectedPiece();
+    if (!piece) return;
+    let next: WorkspaceDocument;
+    try {
+      next =
+        piece.geometry.category === 'ramp'
+          ? flipRamp(this.workspace, piece.id)
+          : updatePiece(this.workspace, piece.id, { flipped: !piece.flipped });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not flip piece';
+      setStatus(this.ui.status, message, 'error');
+      this.ui.toast.show(message, 'error');
+      return;
+    }
+    this.pushUndo();
+    await this.commit(next);
   }
 
   drawUi(): void {

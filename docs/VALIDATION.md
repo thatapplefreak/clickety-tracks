@@ -66,6 +66,6 @@ There is no separate descending catalog type. A descending ramp is `ramp_ascendi
 
 Unflipped `ramp_ascending`: connector `a` is at 0 mm, connector `b` is at 64 mm.
 
-Flipped: local connector `z` becomes `rise - z`, so `a` is at 64 mm and `b` is at 0 mm. Mate the high end of the flipped ramp to the elevated exit. Flip is allowed on ramps so a placed piece can become a descent.
+Flipped: local connector `z` becomes `rise - z`, so `a` is at 64 mm and `b` is at 0 mm. Mate the high end of the flipped ramp to the elevated exit. Flip is allowed on ramps so a placed piece can become a descent. `updatePiece` keeps the joined end at its old height (`a` first, then `b`) and throws `CommandError` if a joint would break, so a ramp joined at both ends cannot be flipped.
 
 Joints match connector world `z` within 2 mm. A ramp high end cannot join table-height track.
