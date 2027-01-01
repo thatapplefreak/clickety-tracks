@@ -25,7 +25,7 @@ describe('readWorkspaceFile', () => {
     },
   );
 
-  it('gives the size limit in MB', async () => {
+  it('gives the file size limit in MB', async () => {
     const big = file(' '.repeat(MAX_IMPORT_BYTES + 1));
     await expect(readWorkspaceFile(big)).rejects.toThrow(
       'This file is larger than 1.5 MB.',
@@ -61,7 +61,7 @@ describe('parseWorkspace messages', () => {
     },
   );
 
-  it('gives the size limit in MB', () => {
+  it('gives the parse size limit in MB', () => {
     expect(() => parseWorkspace({}, MAX_IMPORT_BYTES + 1)).toThrow(
       /^This file is larger than 1\.5 MB\.$/,
     );
