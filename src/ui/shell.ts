@@ -114,8 +114,8 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('rename-layout', 'Rename'),
     button('dup-layout', 'Duplicate'),
     button('add-layout', 'New'),
-    button('new', 'Clear'),
-    button('delete-layout', 'Delete'),
+    button('new', 'Clear', { 'aria-label': 'Clear table' }),
+    button('delete-layout', 'Delete', { 'aria-label': 'Delete layout' }),
   );
   const editTools = el('div', { class: 'tool-group' });
   editTools.append(
@@ -211,7 +211,6 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('bridge', 'Ramp to bridge'),
     button('overunder', 'Over and under'),
     button('tunnel', 'Tunnel under bridge'),
-    button('new', 'Blank table'),
   );
   const hint = el('div', { class: 'hint', 'data-hint': '' });
   hint.textContent =
@@ -608,7 +607,7 @@ function renderInspector(host: HTMLElement, state: ShellState): void {
     button('rotate', 'Rotate 45°'),
     button('reverse', 'Reverse ends'),
     button('flip', state.selected.geometry.category === 'ramp' ? 'Flip ramp' : 'Flip'),
-    button('delete', 'Delete'),
+    button('delete', 'Delete piece'),
   );
   if (state.selected.geometry.switchable) {
     host.append(

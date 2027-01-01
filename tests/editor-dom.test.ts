@@ -132,6 +132,15 @@ describe('suggestions', () => {
   });
 });
 
+describe('button names', () => {
+  it('names each clear and delete button for what it removes', () => {
+    const names = [...app.root.querySelectorAll('button')]
+      .map((item) => item.getAttribute('aria-label') ?? item.textContent)
+      .filter((name) => /clear|blank|delete/i.test(name));
+    expect(names.sort()).toEqual(['Clear table', 'Delete layout', 'Delete piece']);
+  });
+});
+
 describe('train panel', () => {
   it('labels the motion of each train', () => {
     const labels = [...app.root.querySelectorAll('[data-testid="train-motion"]')];
