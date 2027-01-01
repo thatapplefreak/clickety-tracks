@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { geometryOf } from '../src/catalog/geometry';
-import { flipRamp, updatePiece } from '../src/commands/workspace';
+import { CommandError, flipRamp, updatePiece } from '../src/commands/workspace';
+import { flipPiece } from '../src/editor/flip';
 import { worldConnectors } from '../src/geometry/pose';
 import { findConnection, rebuildConnections } from '../src/layout/connections';
 import { activeLayout, createWorkspace, emptyLayout } from '../src/layout/document';
@@ -71,6 +72,17 @@ describe('flipping a placed ramp', () => {
     expect(pieceOf(doc, 'ramp').flipped).toBe(false);
   });
 
+  it('refuses a flip that would put the b end below the table', () => {
+    const doc = workspaceOf([
+      makePlacedPiece('straight_long', { id: 'low', x: -216, y: 0 }),
+      ramp(),
+    ]);
+    expect(joined(doc, 'ramp', 'a')).toBe(true);
+    expect(() => flipRamp(doc, 'ramp')).toThrow(CommandError);
+    expect(() => flipRamp(doc, 'ramp')).toThrow(/below the table/);
+    expect(pieceOf(doc, 'ramp')).toMatchObject({ flipped: false, z: 0 });
+  });
+
   it('leaves z alone for a free ramp and for a patch that does not change the flip', () => {
     const doc = workspaceOf([ramp()]);
     const next = flipRamp(doc, 'ramp');
@@ -101,5 +113,42 @@ describe('flipping a placed ramp', () => {
     expect(joined(redone, 'ramp', 'b')).toBe(true);
     const again = history.undo(redone)!;
     expect(pieceOf(again, 'ramp')).toMatchObject({ flipped: false, z: 0 });
+  });
+});
+
+describe('flipping with undo history', () => {
+  const refusable = () =>
+    workspaceOf([
+      makePlacedPiece('straight_long', { id: 'low', x: -216, y: 0 }),
+      ramp(),
+      makePlacedPiece('straight_long', { id: 'free', x: 0, y: 300 }),
+    ]);
+
+  it('records one undo step for an accepted flip', () => {
+    const doc = refusable();
+    const history = new EditorHistory();
+    const flipped = flipPiece(doc, history, 'free');
+    expect(pieceOf(flipped, 'free').flipped).toBe(true);
+    expect(history.canUndo).toBe(true);
+    expect(pieceOf(history.undo(flipped)!, 'free').flipped).toBe(false);
+    expect(history.canUndo).toBe(false);
+  });
+
+  it('leaves an empty history empty when a flip is refused', () => {
+    const history = new EditorHistory();
+    expect(() => flipPiece(refusable(), history, 'ramp')).toThrow(CommandError);
+    expect(history.canUndo).toBe(false);
+    expect(history.canRedo).toBe(false);
+  });
+
+  it('keeps pending undo and redo steps when a flip is refused', () => {
+    const history = new EditorHistory();
+    const once = flipPiece(refusable(), history, 'free');
+    const twice = flipPiece(once, history, 'free');
+    const undone = history.undo(twice)!;
+    expect([history.canUndo, history.canRedo]).toEqual([true, true]);
+    expect(() => flipPiece(undone, history, 'ramp')).toThrow(CommandError);
+    expect([history.canUndo, history.canRedo]).toEqual([true, true]);
+    expect(pieceOf(history.redo(undone)!, 'free').flipped).toBe(false);
   });
 });

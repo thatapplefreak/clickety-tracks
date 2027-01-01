@@ -215,8 +215,11 @@ export function bindInput(app: EditorRuntime): void {
       (event.key === 'f' || event.key === 'F') &&
       (app.selectedId || app.ghost)
     ) {
-      if (app.ghost) app.ghost = { ...app.ghost, flipped: !app.ghost.flipped };
-      else void app.flipSelected();
+      if (app.ghost) {
+        app.ghost = { ...app.ghost, flipped: !app.ghost.flipped };
+        // Snap again so a ramp preview takes the height its new end needs.
+        app.placeGhost({ x: app.ghost.x, y: app.ghost.y });
+      } else void app.flipSelected();
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && app.selectedId) {
       app.pushUndo();
       void app.commit(deletePiece(app.workspace, app.selectedId));
