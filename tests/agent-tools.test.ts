@@ -189,7 +189,7 @@ describe('pasted layouts', () => {
     ['{"pieces": [{"typeId": "rocket"}]}', 'Piece 1 has an unknown track type "rocket".'],
     [
       '{"pieces": [{"typeId": "curve_large", "y": 0}]}',
-      'Piece 1’s x position must be a number.',
+      'Piece 1’s x position is missing.',
     ],
     [
       '{"pieces": [{"typeId":"curve_large","x":0,"y":0},{"typeId":"curve_large","x":0,"y":1e999}]}',
