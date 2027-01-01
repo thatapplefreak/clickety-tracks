@@ -110,12 +110,31 @@ describe('3D drag of an elevated piece', () => {
   });
 
   it('leaves an unsupported piece where it is on a click without a move', () => {
-    const { piece, editor } = fakeApp([
+    const { app, piece, editor } = fakeApp([
       makePlacedPiece('straight_short', { id: 'top', x: 0, y: 0, z: 64 }),
     ]);
     editor.beginDrag('top', 1, 1);
     editor.endDrag();
     expect(piece('top').z).toBe(64);
+    expect(app).toMatchObject({ dragging: null, undos: 0, commits: 0 });
+  });
+
+  it('adds one undo for a whole drag, from before it moved', () => {
+    const { app, editor } = scene();
+    const before = app.layout();
+    let saved: unknown;
+    const push = app.pushUndo;
+    app.pushUndo = () => {
+      saved = app.layout();
+      push();
+    };
+    editor.beginDrag('top', 110, 2);
+    expect(app.undos).toBe(0);
+    editor.dragTo('top', 300, 200);
+    editor.dragTo('top', 310, 210);
+    editor.endDrag();
+    expect(app.undos).toBe(1);
+    expect(saved).toBe(before);
   });
 });
 

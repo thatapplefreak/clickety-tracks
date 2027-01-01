@@ -77,6 +77,14 @@ Engines are generic blocks with a plain grey front. No faces, logos, or brand ma
 
 A new layout starts with two consists. Each train follows the track graph and records a path history so cars keep their own heading. An open end derails the train: it runs off, tips onto its side, and the cars jackknife. Only a buffer stop or engine-shed track halts a train cleanly at a dead end. Two trains crash and topple when they meet, including when their bodies overlap on a level 4-way crossing. A grade-separated pass does not crash. Toppled trains stay put until Re-rail or a click puts them back on the nearest track.
 
+Each frame, `driveTrain` in `src/train/sim.ts` walks the track ahead and picks a speed the train can still stop from.
+
+- **Stations.** A train stops near the end of station track for 3 seconds. Station pieces joined end to end are one stop.
+- **Speed.** Slow is 45 mm/s, normal 90, fast 150. Trains ease up and down, and brake for stations, waits, and buffers.
+- **Switches.** `TrainDef.routing` is `set` (follow the switch), `alternate`, or `random`. The last two throw the switch as the train reaches it, and skip a branch that only leads to a buffer or an open end.
+- **Safe running.** `Layout.safeRunning` is off by default. When on, a train waits for any piece another train stands on or is cleared for, and waits before a switch or crossing if a train is coming the other way on the track beyond. A self-routing train takes the free branch of a siding. Two trains already facing each other on one track both stop and stay there. Wrecks and loose cars also hold their track.
+- **Coupling.** A train at 60 mm/s or less that runs into the back of a standing train couples to it; a faster one crashes. Cars with no engine can be met from either end. `uncoupleTrain` splits off the last vehicle, which rolls to a stop.
+
 ## Table objects
 
 Station, engine shed, and stop can be placed on the table. Placement is refused outside the table bounds, and the table rectangle is drawn in the 2D view.
@@ -96,7 +104,7 @@ Useful tools for an AI loading a collection:
 - `toggle_switch`, `set_switch`, `get_usage`
 - `validate_layout` calls core `validateLayout` and returns located issues
 - `suggest_layouts` / `load_suggestion` go through `handleSuggestRequest`
-- `run_trains` / `stop_trains`
+- `run_trains` (also sets speed, routing, and safe running) / `stop_trains` / `uncouple_train`
 
 The browser and MCP share workspace JSON. During `npm run dev`, Vite watches `data/workspace.json` and `data/playback.json`, polls mtimes as a fallback, and pushes updates to the open editor. **Reload MCP file** still works as a manual fallback.
 
@@ -118,7 +126,7 @@ Close loop now checks gender, heading, and height, spreads the gap along the con
 
 ## Known limits
 
-- Collision avoidance stops the trailing train; it does not reroute
+- Safe running does not plan ahead, so trains that follow set switches can block each other
 - Measured collection dimensions are stored, not yet meshed
 - Close loop nudges pieces rather than solving a full flex system
 - The 4-way turntable models two alignments, not a seven-way deck

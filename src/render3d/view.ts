@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { consistPoses, type PathHistory } from '../train/follower';
 import type { Layout, PlacedPiece, TrainState } from '../layout/types';
+import { isDrag } from '../ui/gestures';
 import { batchMeshes, clearBatches } from './batch';
 import {
   clampTarget,
@@ -110,7 +111,12 @@ export class TrackView3D {
   private lastGhostKey = '';
   private lastTrainKey = '';
   private limitsKey = '';
-  private dragging: { id: string; heightMm: number } | null = null;
+  /** `start` is where the press began. It is dropped once the pointer has moved enough. */
+  private dragging: {
+    id: string;
+    heightMm: number;
+    start?: { x: number; y: number };
+  } | null = null;
   private layout: Layout | null = null;
   /** The last fit, while the user has not moved away from it. */
   private fit: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
@@ -456,7 +462,11 @@ export class TrackView3D {
         if (grab) {
           editor.select(grab.id);
           editor.beginDrag(grab.id, grab.x, grab.y);
-          this.dragging = { id: grab.id, heightMm: grab.z };
+          this.dragging = {
+            id: grab.id,
+            heightMm: grab.z,
+            start: { x: event.clientX, y: event.clientY },
+          };
           this.controls.enabled = false;
           this.canvas.setPointerCapture(event.pointerId);
         } else {
@@ -475,6 +485,11 @@ export class TrackView3D {
           return;
         }
         if (!this.dragging) return;
+        const { start } = this.dragging;
+        if (start) {
+          if (!isDrag(start, { x: event.clientX, y: event.clientY })) return;
+          delete this.dragging.start;
+        }
         const point = hitPlane(this.camera, ndc, this.dragging.heightMm);
         if (point) editor.dragTo(this.dragging.id, point.x, point.y);
       },

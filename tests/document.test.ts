@@ -23,6 +23,16 @@ describe('workspace document', () => {
     expect(quantityOf(parsed.collection, 'curve_large')).toBe(24);
   });
 
+  it('keeps train options and safe running', () => {
+    const layout = buildOvalLayout();
+    layout.safeRunning = true;
+    layout.trains[0]!.routing = 'alternate';
+    const saved = serializeWorkspace(createWorkspace(layout));
+    const parsed = activeLayout(parseWorkspace(JSON.parse(saved) as unknown));
+    expect(parsed.safeRunning).toBe(true);
+    expect(parsed.trains[0]?.routing).toBe('alternate');
+  });
+
   it('migrates a v1 workspace', () => {
     const v1 = {
       format: 'train-table-builder',
