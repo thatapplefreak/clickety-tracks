@@ -141,6 +141,25 @@ describe('prefs and shortcuts', () => {
     expect(setItem).toHaveBeenCalledOnce();
   });
 
+  it('uses default preferences when reading localStorage throws', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const blocked = vi.fn(() => {
+      throw new DOMException('Access is denied', 'SecurityError');
+    });
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: blocked,
+    });
+    try {
+      expect(loadPrefs()).toEqual(DEFAULT_PREFS);
+      expect(() => savePrefs({ ...DEFAULT_PREFS, theme: 'dusk' })).not.toThrow();
+      expect(blocked).toHaveBeenCalledTimes(2);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'localStorage', original);
+      else Reflect.deleteProperty(globalThis, 'localStorage');
+    }
+  });
+
   it('clamps per-train speed and snaps twist rotation', () => {
     expect(clampTrainSpeed(4)).toBe(20);
     expect(clampTrainSpeed(400)).toBe(240);
