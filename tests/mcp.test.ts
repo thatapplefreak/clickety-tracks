@@ -582,6 +582,46 @@ describe('MCP tools', () => {
     });
   });
 
+  it('lists the ready-made layouts and loads one that passes its checks', async () => {
+    await withClient(async (client) => {
+      const call = async (name: string, args: Record<string, unknown> = {}) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+      const listed = await call('list_ready_layouts');
+      const rows = listed.data.layouts as {
+        id: string;
+        group: string;
+        piecesToAdd?: unknown[];
+        official?: { url: string };
+      }[];
+      expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
+      for (const { group, official, piecesToAdd } of rows) {
+        expect(Boolean(official)).toBe(group === 'official-set');
+        expect(Boolean(piecesToAdd)).toBe(group === 'destination');
+      }
+      const oval = rows.find((row) => row.id === 'official-oval-starter')!;
+      expect(oval.official!.url).toBe(
+        'https://thomaswoodenrailway.fandom.com/wiki/Oval_Starter_Set',
+      );
+      expect(rows.map((row) => row.id)).toContain('logging-line');
+      expect(rows.find((row) => row.id === 'engine-shed-yard')!.piecesToAdd).toEqual([
+        { typeId: 'engine_shed_track', quantity: 2 },
+      ]);
+
+      const loaded = await call('load_ready_layout', { id: 'logging-line' });
+      expect(loaded.isError).toBe(false);
+      const layout = loaded.data.layout as { name: string; objects: { name: string }[] };
+      expect(layout.name).toBe('Classic Sodor logging line');
+      expect(layout.objects.map((object) => object.name)).toContain('Sawmill');
+
+      const official = await call('load_ready_layout', { id: 'official-oval-starter' });
+      expect(official.isError).toBe(false);
+      expect((official.data.layout as { pieces: unknown[] }).pieces).toHaveLength(10);
+
+      const unknown = await call('load_ready_layout', { id: 'nowhere' });
+      expect(unknown.isError).toBe(true);
+    });
+  });
+
   it('loads a boxed set layout that ranked below the others', async () => {
     await withClient(async (client) => {
       await client.callTool({

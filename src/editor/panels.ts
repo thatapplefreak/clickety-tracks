@@ -3,7 +3,6 @@ import type { TableSize } from '../layout/types';
 import type {
   GoalWeights,
   LayoutSuggestion,
-  OfficialCredit,
   TableNote,
   UnlockSuggestion,
 } from '../suggest';
@@ -23,7 +22,7 @@ import {
   runSuggestions,
   suggestionFit,
 } from '../ui/suggest-view';
-import { unconfirmedLine } from '../ui/shell';
+import { officialLine, unconfirmedLine } from '../ui/shell';
 import type { EditorRuntime } from './runtime';
 
 /** Paste import and layout suggestions: the dialogs that change the workspace. */
@@ -289,18 +288,4 @@ function suggestionCard(
   if (suggestion.official) card.append(officialLine(suggestion.official));
   card.append(size, scores, load);
   return card;
-}
-
-/** Names the boxed set a layout copies and links to the page that shows it. */
-function officialLine(official: OfficialCredit): HTMLElement {
-  const line = document.createElement('p');
-  line.className = 'muted';
-  const link = document.createElement('a');
-  link.href = official.url;
-  link.target = '_blank';
-  link.rel = 'noreferrer';
-  link.textContent = 'Source';
-  line.append(`As pictured for ${official.setName}. `, link);
-  if (official.unconfirmed) line.append(unconfirmedLine(official.unconfirmed));
-  return line;
 }
