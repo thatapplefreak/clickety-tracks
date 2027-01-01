@@ -20,7 +20,8 @@ const CAR_WIDTH_MM = 32;
 
 export function isBufferStop(layout: Layout, train: TrainState): boolean {
   const piece = layout.pieces.find((item) => item.id === train.pieceId);
-  return piece?.typeId === 'buffer_stop';
+  if (!piece) return false;
+  return geometryOf(piece).category === 'buffer' || piece.typeId === 'buffer_stop';
 }
 
 export function atOpenEnd(layout: Layout, train: TrainState): boolean {
@@ -32,7 +33,7 @@ export function atOpenEnd(layout: Layout, train: TrainState): boolean {
   const atEnd =
     train.direction > 0 ? train.distanceMm >= length - 0.4 : train.distanceMm <= 0.4;
   if (!atEnd) return false;
-  if (piece.typeId === 'buffer_stop') return true;
+  if (isBufferStop(layout, train)) return true;
   return (
     !findConnection(layout.connections, piece.id, leaveId) &&
     !nextHop(layout, piece.id, leaveId)

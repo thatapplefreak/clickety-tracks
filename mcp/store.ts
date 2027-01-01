@@ -97,6 +97,10 @@ export function storePath(): string {
   return WORKSPACE_PATH;
 }
 
+export function dataDir(): string {
+  return DATA_DIR;
+}
+
 export async function readStore(): Promise<WorkspaceDocument> {
   const store = new FileWorkspaceStore();
   const loaded = await store.load();

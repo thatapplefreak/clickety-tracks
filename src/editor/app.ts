@@ -531,4 +531,45 @@ export async function startApp(root: HTMLElement): Promise<void> {
   drawUi();
   scene.fitLayout(layout());
   requestAnimationFrame(frame);
+
+  if (import.meta.env.DEV && import.meta.hot) {
+    const applyWorkspace = async () => {
+      try {
+        const response = await fetch('/mcp-workspace.json');
+        if (!response.ok) return;
+        const text = await response.text();
+        const { parseWorkspace } = await import('../layout/document');
+        await commit(parseWorkspace(JSON.parse(text) as unknown, text.length), true);
+        setStatus(ui.status, 'MCP workspace updated', 'info');
+      } catch (error) {
+        setStatus(
+          ui.status,
+          error instanceof Error ? error.message : 'Could not apply MCP workspace',
+          'error',
+        );
+      }
+    };
+    const applyPlayback = async () => {
+      try {
+        const response = await fetch('/mcp-playback.json');
+        if (!response.ok) return;
+        const state = (await response.json()) as { running?: boolean };
+        playing = state.running !== false;
+        ui.playButton.textContent = playing ? 'Pause' : 'Play';
+        setStatus(
+          ui.status,
+          playing ? 'MCP started trains' : 'MCP stopped trains',
+          'info',
+        );
+      } catch {
+        // Playback is optional until the MCP server writes the file.
+      }
+    };
+    import.meta.hot.on('mcp-workspace', () => {
+      void applyWorkspace();
+    });
+    import.meta.hot.on('mcp-playback', () => {
+      void applyPlayback();
+    });
+  }
 }

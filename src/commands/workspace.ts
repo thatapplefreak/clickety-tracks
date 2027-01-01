@@ -1,5 +1,5 @@
 import { tryGetPieceType } from '../catalog/catalog';
-import { setProductQuantity, setQuantity } from '../layout/collection';
+import { setProductQuantity, setQuantity, upsertProduct } from '../layout/collection';
 import { closeLoop } from '../layout/closeLoop';
 import { rebuildConnections, validateConnections } from '../layout/connections';
 import {
@@ -106,7 +106,7 @@ export function updatePiece(
 ): WorkspaceDocument {
   const layout = activeLayout(doc);
   const current = layout.pieces.find((piece) => piece.id === pieceId);
-  if (current?.typeId === 'ramp_ascending' && patch.flipped !== undefined) {
+  if (current?.geometry.category === 'ramp' && patch.flipped !== undefined) {
     throw new CommandError('Ramps cannot be flipped');
   }
   return replaceActiveLayout(
@@ -168,6 +168,31 @@ export function setCollectionQuantity(
     revision: doc.revision + 1,
     collection: setQuantity(doc.collection, typeId, quantity),
   };
+}
+
+export function upsertCollectionProduct(
+  doc: WorkspaceDocument,
+  product: WorkspaceDocument['collection']['products'][number],
+): WorkspaceDocument {
+  if (!tryGetPieceType(product.typeId)) {
+    throw new CommandError(`Unknown piece type ${product.typeId}`);
+  }
+  return {
+    ...doc,
+    revision: doc.revision + 1,
+    collection: upsertProduct(doc.collection, product),
+  };
+}
+
+export function setActiveLayout(
+  doc: WorkspaceDocument,
+  layoutId: string,
+): WorkspaceDocument {
+  if (!doc.layouts.some((layout) => layout.id === layoutId)) {
+    throw new CommandError('Layout not found');
+  }
+  if (doc.activeLayoutId === layoutId) return doc;
+  return { ...doc, revision: doc.revision + 1, activeLayoutId: layoutId };
 }
 
 export function setCollectionBulk(
