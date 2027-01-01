@@ -8,6 +8,7 @@ import { defaultCollection, emptyCollection } from './collection';
 import { rebuildConnections, validateConnections } from './connections';
 import { newId } from './ids';
 import { detachOrphans } from './objects';
+import { upgradeSawmills } from './upgrade';
 import type {
   Collection,
   Layout,
@@ -415,7 +416,10 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
         );
       }
     }
-    const errors = validateConnections(layout as Layout);
+  }
+  const layouts = (parsed.layouts as Layout[]).map(upgradeSawmills);
+  for (const layout of layouts) {
+    const errors = validateConnections(layout);
     if (errors.length > 0) {
       throw new Error(errors[0]);
     }
@@ -426,9 +430,7 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
   const workspace = parsed as WorkspaceDocument;
   return {
     ...workspace,
-    layouts: workspace.layouts.map((layout) =>
-      upgradeLiftingBridges(detachOrphans(layout)),
-    ),
+    layouts: layouts.map((layout) => upgradeLiftingBridges(detachOrphans(layout))),
   };
 }
 

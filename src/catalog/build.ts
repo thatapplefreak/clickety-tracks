@@ -38,7 +38,9 @@ import {
   RISER_LENGTH_MM,
   RISER_OPENING_MM,
   SAWMILL_DEPTH_MM,
+  SAWMILL_LOWER_INNER_Y_MM,
   SAWMILL_LOWER_Y_MM,
+  SAWMILL_STUB_MM,
   SAWMILL_UPPER_LENGTH_MM,
   SAWMILL_UPPER_Y_MM,
   SAWMILL_WIDTH_MM,
@@ -68,7 +70,14 @@ import {
   T_SWITCH_LENGTH_MM,
   TURNTABLE_SIZE_MM,
 } from './dimensions';
-import type { ConnectorDef, PathSeg, PieceType, RouteDef, Underpass } from './types';
+import {
+  DEAD_END,
+  type ConnectorDef,
+  type PathSeg,
+  type PieceType,
+  type RouteDef,
+  type Underpass,
+} from './types';
 
 function connectorEnd(
   id: string,
@@ -901,38 +910,67 @@ function makeCargoCrane(): PieceType {
   );
 }
 
+/**
+ * Two pegs side by side on the left end, each on a stub of track that stops at the saw,
+ * and a track through the dumper at the back. The high track comes first, so that new
+ * trains start on it.
+ */
 function makeSawmill(): PieceType {
-  return makeLanes(
-    [
-      {
-        route: 'lower',
-        ends: ['a_lower', 'b_lower'],
-        lengthMm: SAWMILL_WIDTH_MM,
-        y: SAWMILL_LOWER_Y_MM,
-        z: 0,
-        gender: 'male',
-      },
-      {
-        route: 'upper',
-        ends: ['a_upper', 'b_upper'],
-        lengthMm: SAWMILL_UPPER_LENGTH_MM,
-        y: SAWMILL_UPPER_Y_MM,
-        z: RISER_HEIGHT_MM,
-        gender: 'female',
-      },
-    ],
-    {
-      id: 'dest_sawmill',
-      name: 'Two-level sawmill',
-      shortName: 'Sawmill',
-      aka: `${SAWMILL_WIDTH_MM}×${SAWMILL_DEPTH_MM} mm, 2 levels`,
-      footprint: {
-        widthMm: SAWMILL_WIDTH_MM,
-        depthMm: SAWMILL_DEPTH_MM,
-        color: 0xa9bccb,
-      },
+  const left = -SAWMILL_WIDTH_MM / 2;
+  const upper = SAWMILL_UPPER_LENGTH_MM / 2;
+  const lower = [
+    { id: 'lower', end: 'a_lower', y: SAWMILL_LOWER_Y_MM },
+    { id: 'lower2', end: 'a2_lower', y: SAWMILL_LOWER_INNER_Y_MM },
+  ];
+  return {
+    id: 'dest_sawmill',
+    name: 'Two-level sawmill',
+    shortName: 'Sawmill',
+    aka: `${SAWMILL_WIDTH_MM}×${SAWMILL_DEPTH_MM} mm, 2 levels`,
+    category: 'station',
+    footprint: {
+      widthMm: SAWMILL_WIDTH_MM,
+      depthMm: SAWMILL_DEPTH_MM,
+      color: 0xa9bccb,
     },
-  );
+    connectors: [
+      connectorEnd(
+        'a_upper',
+        -upper,
+        SAWMILL_UPPER_Y_MM,
+        Math.PI,
+        'female',
+        RISER_HEIGHT_MM,
+      ),
+      connectorEnd('b_upper', upper, SAWMILL_UPPER_Y_MM, 0, 'female', RISER_HEIGHT_MM),
+      ...lower.map(({ end, y }) => connectorEnd(end, left, y, Math.PI, 'male')),
+    ],
+    routes: [
+      {
+        id: 'upper',
+        from: 'a_upper',
+        to: 'b_upper',
+        via: 'through',
+        segments: [
+          {
+            kind: 'line',
+            x1: -upper,
+            y1: SAWMILL_UPPER_Y_MM,
+            x2: upper,
+            y2: SAWMILL_UPPER_Y_MM,
+          },
+        ],
+      },
+      ...lower.map(({ id, end, y }): RouteDef => ({
+        id,
+        from: end,
+        to: DEAD_END,
+        via: 'through',
+        segments: [{ kind: 'line', x1: left, y1: y, x2: left + SAWMILL_STUB_MM, y2: y }],
+      })),
+    ],
+    switchable: false,
+  };
 }
 
 const LARGE_SWITCH = {

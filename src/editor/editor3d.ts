@@ -4,12 +4,12 @@ import { dropPiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
-import { toggleBridgeAt } from './bridge';
 import { carryPiece, dragPiece, withMovedPiece } from './drag';
 import { ghostSnapsAt, ghostTarget } from './ghost';
 import { dragObject, placeObjectAt } from './objects';
 import type { EditorRuntime } from './runtime';
 import type { TrackView3DEditor } from './scene3d';
+import { workPieceAt } from './sawmill';
 import { togglePieceSelected } from './selection';
 
 /** Connect the 3D view's pointer tools to the shared editor state and commands. */
@@ -60,7 +60,7 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       void app.commit(dropPiece(app.workspace, id, pieces));
     },
     tap: (id) => {
-      toggleBridgeAt(app, id);
+      workPieceAt(app, id);
     },
     snapsAt: (x, y, z) =>
       app.placingTypeId !== null &&

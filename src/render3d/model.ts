@@ -178,6 +178,25 @@ export function place(parts: Part[], at: Placement): Part[] {
   return parts;
 }
 
+/** Finished parts as seen in a mirror along the X axis, so front and back change places. */
+export function mirrored(parts: Part[]): Part[] {
+  return parts.map((part) => {
+    const plain = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
+    if (plain !== part.geometry) part.geometry.dispose();
+    plain.scale(1, 1, -1);
+    // Triangles have to be wound the other way to keep facing out.
+    for (const attribute of Object.values(plain.attributes)) {
+      const { array, itemSize } = attribute as THREE.BufferAttribute;
+      for (let at = 0; at < array.length; at += itemSize * 3) {
+        for (let i = at + itemSize; i < at + itemSize * 2; i += 1) {
+          [array[i], array[i + itemSize]] = [array[i + itemSize]!, array[i]!];
+        }
+      }
+    }
+    return { ...part, geometry: plain };
+  });
+}
+
 /** Lay the grain over a geometry, along its longest side. */
 function addGrainUv(geometry: THREE.BufferGeometry, shift: number): void {
   geometry.computeBoundingBox();

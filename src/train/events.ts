@@ -34,6 +34,12 @@ export type SimEvent =
       joinedId: string;
     }
   | {
+      /** A train has stopped with a car in the dumper of a sawmill. */
+      type: 'dump';
+      trainId: string;
+      pieceId: string;
+    }
+  | {
       type: 'topple';
       trainId: string;
       poses: WreckPose[];

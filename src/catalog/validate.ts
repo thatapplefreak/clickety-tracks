@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { CATALOG } from './catalog';
 import { validateProductFile } from './products';
+import { DEAD_END } from './types';
 import raw from './products.json';
 
 export function validateCatalog(): string[] {
@@ -15,7 +16,8 @@ export function validateCatalog(): string[] {
     }
     const connectorIds = new Set(piece.connectors.map((connector) => connector.id));
     for (const route of piece.routes) {
-      const deadEnd = piece.category === 'buffer' && route.to === 'b';
+      const deadEnd =
+        route.to === DEAD_END || (piece.category === 'buffer' && route.to === 'b');
       if (!connectorIds.has(route.from) || (!deadEnd && !connectorIds.has(route.to))) {
         errors.push(`${piece.id} route ${route.id} names a missing connector`);
       }

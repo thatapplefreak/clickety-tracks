@@ -137,6 +137,11 @@ export function routeAt(piece: PlacedPiece, connectorId: string): RouteDef | und
   );
 }
 
+/** True when track stops at this end of a route inside the piece, with no connector. */
+export function isDeadEnd(piece: PlacedPiece, connectorId: string): boolean {
+  return !geometryOf(piece).connectors.some(({ id }) => id === connectorId);
+}
+
 /** True for a Y switch, whose states are left and right instead of main and diverge. */
 export function isYSwitch(typeId: string): boolean {
   return typeId === 'switch_y' || typeId === 'switch_y_sockets';

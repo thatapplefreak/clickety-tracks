@@ -213,8 +213,11 @@ export const CRANE_WIDTH_MM = STRAIGHT_SHORT_MM;
 export const CRANE_DEPTH_MM = 116;
 export const SAWMILL_WIDTH_MM = 288;
 export const SAWMILL_DEPTH_MM = 210;
-/** Loading track on the table, along the front. */
+/** The peg at the front of the left end, and the one beside it, on the table. */
 export const SAWMILL_LOWER_Y_MM = -85;
+export const SAWMILL_LOWER_INNER_Y_MM = -41;
+/** Wood behind each of those pegs, up to the foot of the saw, where trains stop. */
+export const SAWMILL_STUB_MM = 10;
 /** Dumping track at the back, as high as the top of an ascending ramp. */
 export const SAWMILL_UPPER_Y_MM = 55;
 export const SAWMILL_UPPER_LENGTH_MM = 180;

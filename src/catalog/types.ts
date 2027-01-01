@@ -56,6 +56,9 @@ export interface ArcPath {
 
 export type PathSeg = LinePath | ArcPath;
 
+/** Stands for the end of a route that stops inside the piece, where there is no connector. */
+export const DEAD_END = 'dead_end';
+
 /**
  * One way a train can travel through a piece, from one connector to another.
  * Routes are stored in the travel direction `from` → `to`. The reverse is

@@ -4,10 +4,12 @@ import {
   PEG_DIAMETER_MM,
   PEG_LENGTH_MM,
   PEG_NECK_MM,
+  SAWMILL_UPPER_Y_MM,
   SOCKET_DIAMETER_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
 import { destinationPlan, type PlanRect } from '../catalog/destinations';
+import { SAWMILL_PLAN, TRAY } from '../layout/sawmill';
 import type { ConnectorDef, RouteDef, PathSeg, PieceType } from '../catalog/types';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -138,6 +140,10 @@ function drawConnector(svg: SVGSVGElement, connector: ConnectorDef): void {
   svg.append(hole);
 }
 
+function cssColor(color: number): string {
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
 function planRect(rect: PlanRect, fill: string): SVGRectElement {
   return svgEl('rect', {
     x: String(rect.fromX),
@@ -179,7 +185,7 @@ export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSV
         width: String(widthMm),
         height: String(depthMm),
         rx: '3',
-        fill: `#${color.toString(16).padStart(6, '0')}`,
+        fill: cssColor(color),
         stroke: '#3a2a1c',
         'stroke-width': '2',
         class: 'piece-footprint',
@@ -213,8 +219,19 @@ export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSV
   const plan = destinationPlan(piece.id);
   for (const base of plan?.bases ?? []) svg.append(planRect(base, '#c9955a'));
   for (const building of plan?.buildings ?? []) {
-    const fill = `#${building.color.toString(16).padStart(6, '0')}`;
+    const fill = cssColor(building.color);
     svg.append(planRect(building, fill));
+  }
+  if (piece.id === 'dest_sawmill') {
+    for (const part of SAWMILL_PLAN) svg.append(planRect(part, cssColor(part.color)));
+    const { fromMm: fromX, toMm: toX } = TRAY;
+    const middle = {
+      fromX,
+      toX,
+      fromY: SAWMILL_UPPER_Y_MM - 20,
+      toY: SAWMILL_UPPER_Y_MM + 20,
+    };
+    svg.append(planRect(middle, '#17704c'));
   }
   if (piece.category === 'buffer') {
     svg.append(

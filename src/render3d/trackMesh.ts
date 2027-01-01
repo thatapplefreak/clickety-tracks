@@ -21,6 +21,7 @@ import { connectorLift } from '../geometry/pose';
 import { pieceHeightMm } from '../layout/elevation';
 import { deckBetween, liftSpan } from '../layout/lifting';
 import { makePlacedPiece } from '../layout/piece';
+import { isSawmill, TRAY } from '../layout/sawmill';
 import type { PlacedPiece } from '../layout/types';
 import { layoutToThree, pieceToMesh } from './coords';
 import {
@@ -219,17 +220,27 @@ function addEnd(
 /** Every route has its own wood, at the height of its own ends. */
 function localSamples(piece: PlacedPiece): ElevatedSample[][] {
   const local = localPiece(piece);
+  const { routes } = geometryOf(local);
+  const sawmill = isSawmill(local);
   const span = liftSpan(local);
-  if (span) {
+  if (span && !sawmill) {
     // The deck over the opening moves, so `liftSpan.ts` draws it.
     const half = pieceLengthMm(local) / 2;
     return [
       deckBetween(local, -half, span.fromMm),
       deckBetween(local, span.toMm, half),
-      ...sampled(local, geometryOf(local).routes.slice(1)),
+      ...sampled(local, routes.slice(1)),
     ];
   }
-  return sampled(local, geometryOf(local).routes);
+  const gap = sawmill ? TRAY : null;
+  // The deck over the tray moves, so `sawmillMoves.ts` draws it.
+  const half = pieceLengthMm(local) / 2;
+  const split = gap
+    ? [deckBetween(local, -half, gap.fromMm), deckBetween(local, gap.toMm, half)]
+    : [];
+  // The sawmill's first route is the one with the tray.
+  const whole = sawmill ? routes.slice(1) : routes;
+  return [...split, ...sampled(local, whole)];
 }
 
 function sampled(local: PlacedPiece, routes: RouteDef[]): ElevatedSample[][] {

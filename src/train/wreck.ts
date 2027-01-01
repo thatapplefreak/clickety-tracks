@@ -1,13 +1,13 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { geometryOf, hasSeparateTracks, routeAt } from '../catalog/geometry';
+import { geometryOf, hasSeparateTracks, isDeadEnd, routeAt } from '../catalog/geometry';
 import { sampleCenterline } from '../geometry/paths';
 import { transformSegments } from '../geometry/pose';
 import { findRoute, nextHop, orientedRouteSegments } from '../layout/graph';
 import { findConnection } from '../layout/connections';
 import { fallsThrough, type OpenTest } from './gap';
 import { LEVEL_CLEARANCE_MM } from './traffic';
-import type { Layout, TrainState, WreckPose } from '../layout/types';
+import type { Layout, PlacedPiece, TrainState, WreckPose } from '../layout/types';
 import {
   consistPoses,
   createTrainOnLayout,
@@ -27,11 +27,19 @@ export const TOPPLED_ROLL_RAD = (Math.PI / 2) * 0.96;
 
 export function isBufferStop(
   layout: Layout,
-  train: Pick<TrainState, 'pieceId'>,
+  train: Pick<TrainState, 'pieceId' | 'routeId' | 'direction'>,
 ): boolean {
   const piece = layout.pieces.find((item) => item.id === train.pieceId);
   if (!piece) return false;
-  return geometryOf(piece).category === 'buffer' || piece.typeId === 'buffer_stop';
+  const route = findRoute(piece, train.routeId);
+  return stopsAtEnd(piece, train.direction > 0 ? route.to : route.from);
+}
+
+/** True when a train can stop safely at this end of a piece with no track beyond it. */
+export function stopsAtEnd(piece: PlacedPiece, exitConnectorId: string): boolean {
+  const buffer =
+    geometryOf(piece).category === 'buffer' || piece.typeId === 'buffer_stop';
+  return buffer || isDeadEnd(piece, exitConnectorId);
 }
 
 export function atOpenEnd(layout: Layout, train: TrainState): boolean {

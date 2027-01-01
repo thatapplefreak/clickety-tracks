@@ -38,6 +38,12 @@ import {
 import { objectAt } from '../layout/objects';
 import { isRaised } from '../layout/lifting';
 import { createLiftSpan, createStopSigns, disposeLiftSpans, LiftSpans } from './liftSpan';
+import {
+  createSawmillMoves,
+  disposeSawmillMoves,
+  SawmillMoves,
+  tipVehicle,
+} from './sawmillMoves';
 import { createSceneObject, disposeSceneryModels } from './scenery';
 import { createStructure, disposeStructures } from './structures';
 import { createFloor, createTable, disposeTable, setFloorReach } from './table';
@@ -61,6 +67,7 @@ import {
   syncVehicleMeshes,
 } from './trainMesh';
 import { vehicleStances } from './vehicleStance';
+import type { SawmillRuns } from '../train/sawmill';
 
 export interface DrawnTrain {
   train: TrainState;
@@ -102,6 +109,8 @@ export interface TrackView3DState {
   events?: ViewSimEvent[];
   /** How far up a lifting bridge is, 0 to 1. Left out, it is where the layout says. */
   liftShare?: (piece: PlacedPiece) => number;
+  /** Logs on their way through the sawmills. Left out, every sawmill is at rest. */
+  sawmills?: SawmillRuns;
 }
 
 const BACKGROUND = 0xeee4d0;
@@ -122,6 +131,7 @@ export class TrackView3D {
   private readonly pickRoot = new THREE.Group();
   private readonly batchRoot = new THREE.Group();
   private readonly liftSpans = new LiftSpans();
+  private readonly sawmillMoves = new SawmillMoves();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
   private readonly tableRoot = new THREE.Group();
@@ -190,6 +200,7 @@ export class TrackView3D {
       this.pickRoot,
       this.batchRoot,
       this.liftSpans.root,
+      this.sawmillMoves.root,
       this.ghostRoot,
       this.trainRoot,
     );
@@ -292,9 +303,11 @@ export class TrackView3D {
       this.setLimits(this.frame(layout));
     }
     if (this.liftSpans.turn(state.liftShare ?? settledShare)) this.redrawShadows();
+    const { sawmills } = state;
+    if (this.sawmillMoves.move((id) => sawmills?.runOf(id) ?? null)) this.redrawShadows();
     this.updateOrbit();
     this.syncGhost(ghost, snapOk);
-    this.syncTrains(layout, trains);
+    this.syncTrains(layout, trains, sawmills);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -313,6 +326,7 @@ export class TrackView3D {
     if (this.table) disposeTable(this.table.mesh, this.table.floor);
     clearBatches(this.batchRoot);
     this.liftSpans.clear();
+    this.sawmillMoves.clear();
     syncVehicleMeshes(this.trainRoot, []);
     for (const root of [this.tableRoot, this.pickRoot, this.ghostRoot]) root.clear();
     this.ghostMaterials.snapped.dispose();
@@ -321,6 +335,7 @@ export class TrackView3D {
     disposeTrackResources();
     disposeStructures();
     disposeLiftSpans();
+    disposeSawmillMoves();
     disposeSceneryModels();
     disposeVehicleModels();
     disposeSharedMaterials();
@@ -395,6 +410,7 @@ export class TrackView3D {
     clearBatches(this.batchRoot);
     this.batchRoot.add(...batchMeshes(decor), ...batchMeshes(this.pickRoot));
     this.liftSpans.adopt(this.trackRoot, layout.pieces);
+    this.sawmillMoves.adopt(this.trackRoot, layout.pieces);
     this.redrawShadows();
   }
 
@@ -412,7 +428,7 @@ export class TrackView3D {
     this.ghostRoot.add(pieceGroup(ghost, pieces, snapOk ? snapped : loose));
   }
 
-  private syncTrains(layout: Layout, trains: DrawnTrain[]): void {
+  private syncTrains(layout: Layout, trains: DrawnTrain[], sawmills?: SawmillRuns): void {
     const ids = new Set(trains.map((item) => item.train.id));
     for (const id of this.impacts.keys()) if (!ids.has(id)) this.impacts.delete(id);
     const drawn = trains.flatMap((item) => {
@@ -424,22 +440,26 @@ export class TrackView3D {
         pose: { ...pose, z: stances[index]?.z ?? pose.z },
         wrecked,
         pitch: stances[index]?.pitch ?? 0,
+        cargo: wrecked ? null : (sawmills?.cargoState(item.train.id, index) ?? null),
         color: pose.kind === 'engine' ? (item.color ?? ENGINE_BLUE) : CAR_RED,
       }));
     });
     const meshes = syncVehicleMeshes(
       this.trainRoot,
-      drawn.map(({ train, pose, color }) => ({
+      drawn.map(({ train, pose, color, cargo }) => ({
         trainId: train.id,
         kind: pose.kind,
         color,
+        empty: cargo?.empty ?? false,
       })),
     );
-    drawn.forEach(({ train, pose, wrecked, pitch }, index) => {
+    drawn.forEach(({ train, pose, wrecked, pitch, cargo }, index) => {
       const mesh = meshes[index]!;
       mesh.userData.wreckAt = wrecked ? { x: pose.x, y: pose.y } : null;
       if (!wrecked) {
         applyConsistPose(mesh, { ...pose, pitch });
+        const mill = cargo && layout.pieces.find(({ id }) => id === cargo.pieceId);
+        if (mill && cargo.angle > 0) tipVehicle(mesh, mill, cargo.angle);
         return;
       }
       const roll = applyImpactToRoll(pose.roll ?? 0, this.impacts.get(train.id));
@@ -638,6 +658,8 @@ function pieceGroup(
   if (structure) group.add(structure);
   const span = createLiftSpan(piece, material);
   if (span) group.add(span, ...createStopSigns(piece, material));
+  const moves = createSawmillMoves(piece, material);
+  if (moves) group.add(moves);
   applyPieceTransform(group, piece);
   return group;
 }

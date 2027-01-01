@@ -6,6 +6,7 @@ import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
 import { PathHistory } from '../train/follower';
 import { BridgeLifts } from '../train/lifts';
+import { SawmillRuns, type LiveTrain } from '../train/sawmill';
 import { rerailAll } from '../train/wreck';
 import { everyTrainWaiting, trainStatus } from '../train/roster';
 import {
@@ -87,6 +88,7 @@ export class EditorRuntime {
   setSearch = '';
   histories: PathHistory[];
   readonly lifts = new BridgeLifts();
+  readonly sawmills = new SawmillRuns();
   savesEnabled: boolean;
   private readonly trainColors = new TrainColors();
   private readonly validate = createLayoutValidator();
@@ -465,7 +467,7 @@ export class EditorRuntime {
         this.histories,
         this.speedMmS,
         dt,
-        { isOpen: this.lifts.isOpen },
+        { isOpen: this.lifts.isOpen, isTipping: this.sawmills.isTipping },
       );
       const coupled = stepped.events.some((event) => event.type === 'couple');
       // Coupling takes a train off the saved layout, so keep the one from before it.
@@ -473,12 +475,16 @@ export class EditorRuntime {
       this.trains = stepped.trains;
       this.lastEvents = stepped.events;
       this.workspace = stepped.workspace;
+      for (const event of stepped.events) {
+        if (event.type === 'dump') this.startSawmill(event.pieceId);
+      }
       if (coupled) {
         this.ui.toast.show('Trains coupled');
         this.drawUi();
         void this.persist();
       }
     }
+    this.sawmills.step(this.layout(), this.liveTrains(), dt);
     const alert = wreckAlert(this.lastEvents);
     if (alert && alert !== this.lastWreckAlert) {
       this.ui.toast.show(alert, 'warn', 6000);
@@ -515,11 +521,15 @@ export class EditorRuntime {
         selectedIds: this.selectedIds,
         ghost: this.ghost,
         snapOk: this.snapOk,
-        events: this.lastEvents.filter((event) => event.type !== 'couple'),
+        events: this.lastEvents.filter(
+          (event) => event.type !== 'couple' && event.type !== 'dump',
+        ),
         liftShare: this.lifts.share,
+        sawmills: this.sawmills,
       });
     } else {
       this.scene.liftShare = this.lifts.share;
+      this.scene.sawmills = this.sawmills;
       this.scene.render(this.layout(), this.selectedIds, this.ghost, this.snapOk, drawn);
       drawIssueOverlay(
         this.ui.overlay,
@@ -529,6 +539,22 @@ export class EditorRuntime {
       );
     }
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  private liveTrains(): LiveTrain[] {
+    return this.trains.map((train, index) => {
+      const history = this.histories[index];
+      return history ? { train, history } : { train };
+    });
+  }
+
+  /** Tip the tray of a sawmill, unless a train is in the way. */
+  startSawmill(pieceId: string): ReturnType<SawmillRuns['start']> {
+    const piece = this.layout().pieces.find((item) => item.id === pieceId)!;
+    return this.sawmills.start(this.layout(), piece, this.liveTrains(), {
+      paused: !this.playing,
+      instant: this.prefs.reducedMotion,
+    });
   }
 
   /** Say so while safe running holds every train, as none of them can then move on. */

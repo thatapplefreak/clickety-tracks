@@ -4,7 +4,6 @@ import { dropPiece, toggleSwitch, updatePiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
-import { toggleBridgeAt } from './bridge';
 import { isPressable, isTypingTarget } from './dom';
 import { shortcutFor, type ShortcutId } from '../ui/shortcuts';
 import {
@@ -28,6 +27,7 @@ import {
 } from './objects';
 import { pickAt } from './pick';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
+import { workPieceAt } from './sawmill';
 import {
   deleteSelectedPieces,
   duplicateSelectedPieces,
@@ -54,7 +54,7 @@ function runShortcut(
       app.setView(true);
       break;
     case 'switch':
-      if (toggleBridgeAt(app, app.selectedId)) break;
+      if (workPieceAt(app, app.selectedId)) break;
       if (!piece?.geometry.switchable) break;
       app.pushUndo();
       void app.commit(toggleSwitch(app.workspace, piece.id));
@@ -283,7 +283,7 @@ export function bindInput(app: EditorRuntime): void {
     const picked = pickAt(app.layout(), world.x, world.y);
     if (!picked || !('piece' in picked)) return;
     const { id, geometry } = picked.piece;
-    if (toggleBridgeAt(app, id) || !geometry.switchable) return;
+    if (workPieceAt(app, id) || !geometry.switchable) return;
     app.pushUndo();
     void app.commit(toggleSwitch(app.workspace, id));
   });
