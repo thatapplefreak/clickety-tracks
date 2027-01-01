@@ -169,6 +169,32 @@ export function buildRampDemoLayout(): Layout {
   return finish('Ramp rise', pieces);
 }
 
+export function buildBridgeLayout(): Layout {
+  const pieces: PlacedPiece[] = [];
+  const ramp = makePlacedPiece('ramp_ascending', { x: 0, y: 0 });
+  pieces.push(ramp);
+  const bridge = attach(pieces, 'bridge_arch', ramp, 'b', 'a');
+  attach(pieces, 'ramp_ascending', bridge, 'b', 'a', true);
+  pieces.push(
+    makePlacedPiece('riser_64', {
+      x: bridge.x,
+      y: bridge.y + 36,
+    }),
+  );
+  return finish('Ramp to bridge', pieces);
+}
+
+export function buildOverUnderLayout(): Layout {
+  const pieces: PlacedPiece[] = [];
+  const lower = makePlacedPiece('straight_long', { id: 'lower', x: 0, y: 0 });
+  pieces.push(lower);
+  const ramp = makePlacedPiece('ramp_ascending', { x: 0, y: 90 });
+  pieces.push(ramp);
+  const bridge = attach(pieces, 'bridge_arch', ramp, 'b', 'a');
+  attach(pieces, 'ramp_ascending', bridge, 'b', 'a', true);
+  return finish('Over and under', pieces);
+}
+
 export function buildStarterLayout(): Layout {
   return buildOvalLayout();
 }
