@@ -23,7 +23,9 @@ import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
 import { IndexedDbStore } from '../persist/store';
 import { placeObject } from '../layout/objects';
 import { createTrainsOnLayout, PathHistory } from '../train/follower';
-import { resetTrains, stepTrains } from '../train/sim';
+import { resetTrains } from '../train/sim';
+import type { SimEvent } from '../train/events';
+import { playbackFrame } from './playback';
 import { beginDerail, hitWreck, rerailTrain } from '../train/wreck';
 import { isTypingTarget } from './dom';
 import { TrackScene } from './scene';
@@ -83,6 +85,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let pinch: { distance: number; angle: number } | null = null;
   let lastFrame = performance.now();
   let trains: TrainState[] = createTrainsOnLayout(activeLayout(workspace));
+  let lastEvents: SimEvent[] = [];
   let histories: PathHistory[] = trains.map((item) => {
     const historyItem = new PathHistory();
     historyItem.seed(activeLayout(workspace), item);
@@ -730,8 +733,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     if (playing) {
-      trains = stepTrains(layout(), trains, histories, speedMmS * dt, dt);
+      trains = trains.map((train) => ({ ...train, targetSpeedMmS: speedMmS }));
+      const stepped = playbackFrame(workspace, layout(), trains, histories, speedMmS, dt);
+      trains = stepped.trains;
+      lastEvents = stepped.events;
+      workspace = stepped.workspace;
     }
+    void lastEvents;
     const drawn = trains.map((item, index) => {
       const entry: {
         train: TrainState;
