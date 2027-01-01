@@ -5,7 +5,7 @@
  * pointed at the open editor, and a few that only make sense there. This file is loaded
  * on demand, so a visitor without an agent does not download it.
  */
-import * as z from 'zod/v4';
+import { z } from '../zod';
 import { registerTools } from '../../mcp/server';
 import { updatePiece } from '../commands/workspace';
 import type { EditorRuntime } from '../editor/runtime';
