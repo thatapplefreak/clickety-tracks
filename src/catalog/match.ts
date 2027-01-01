@@ -98,6 +98,7 @@ function productFields(product: CatalogProduct): string[] {
     product.itemNumber,
     `${product.maker} ${product.name}`,
     `${product.maker} ${product.itemNumber}`,
+    product.wikiUrl ?? '',
     ...(product.aliases ?? []),
   ];
 }
