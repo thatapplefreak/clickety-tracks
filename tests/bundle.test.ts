@@ -50,6 +50,21 @@ describe('production bundle', () => {
     expect(modules(chunks)).not.toEqual([]);
   });
 
+  it('loads the agent tools on demand, without the MCP SDK', () => {
+    const modules = (list: Chunk[]) =>
+      list.flatMap((chunk) =>
+        Object.entries(chunk.modules)
+          .filter(([, module]) => module.renderedLength > 0)
+          .map(([id]) => id),
+      );
+    const tools = (id: string) => /src\/agent\/tools\.ts$|mcp\/server\.ts$/.test(id);
+    expect(modules(firstLoad()).filter(tools)).toEqual([]);
+    expect(modules(chunks).filter(tools)).toHaveLength(2);
+    expect(modules(chunks).filter((id) => id.includes('@modelcontextprotocol'))).toEqual(
+      [],
+    );
+  });
+
   it('has no test hook', () => {
     for (const chunk of chunks) expect(chunk.code).not.toContain('__trainTable');
   });
