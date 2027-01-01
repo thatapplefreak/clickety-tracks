@@ -5,9 +5,24 @@ import type { Layout, PlacedPiece, TrainState } from '../layout/types';
 import { pieceToMesh } from './coords';
 import { rampPitch } from './elevation';
 import { ghostMaterial, selectMaterial } from './materials';
-import { hitPieceId, hitTable, nearestPiece, pointerNdc } from './picking';
+import {
+  hitPiece,
+  hitPlane,
+  hitTable,
+  hitWreckedVehicle,
+  nearestPiece,
+  placementPoint,
+  pointerNdc,
+  type LayoutHit,
+  type PieceHit,
+} from './picking';
 import { createSceneObject, createTable } from './table';
-import { createSupports, createTrackMesh, trackBodyMaterial } from './trackMesh';
+import {
+  createSupports,
+  createTrackMesh,
+  disposeSupports,
+  trackBodyMaterial,
+} from './trackMesh';
 import {
   applyImpactToRoll,
   rememberImpacts,
@@ -58,7 +73,7 @@ export class TrackView3D {
   private readonly tableRoot = new THREE.Group();
   private lastKey = '';
   private lastGhostKey = '';
-  private draggingId: string | null = null;
+  private dragging: { id: string; heightMm: number } | null = null;
   private layout: Layout | null = null;
   private readonly bodyMaterial = trackBodyMaterial();
   private readonly selectedMaterial = selectMaterial();
@@ -176,7 +191,9 @@ export class TrackView3D {
   }
 
   private rebuild(layout: Layout, selectedId: string | null): void {
+    disposeMeshes(this.tableRoot);
     clearGroup(this.tableRoot);
+    disposeSupports(this.trackRoot);
     clearGroup(this.trackRoot);
     this.tableRoot.add(createTable(layout));
     for (const object of layout.objects) {
@@ -190,7 +207,7 @@ export class TrackView3D {
       );
       applyPieceTransform(mesh, piece);
       this.trackRoot.add(mesh);
-      const supports = createSupports(piece);
+      const supports = createSupports(piece, layout.pieces);
       if (supports) this.trackRoot.add(supports);
     }
   }
@@ -269,28 +286,25 @@ export class TrackView3D {
       if (event.button !== 0 || event.shiftKey) return;
       const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
       const table = hitTable(this.camera, ndc);
-      if (table && editor.rerailAt(table.x, table.y)) {
+      const wreck = hitWreckedVehicle(this.camera, ndc, this.trainRoot) ?? table;
+      if (wreck && editor.rerailAt(wreck.x, wreck.y)) {
         event.preventDefault();
         return;
       }
       if (editor.placingTypeId()) {
-        if (table) {
-          editor.hoverPlace(table.x, table.y);
-          editor.placeAt(table.x, table.y);
+        const place = placementPoint(this.camera, ndc, this.trackRoot);
+        if (place) {
+          editor.hoverPlace(place.x, place.y);
+          editor.placeAt(place.x, place.y);
         }
         this.controls.enabled = false;
         return;
       }
-      const rayId = hitPieceId(this.camera, ndc, this.trackRoot);
-      const fallback =
-        !rayId && table && this.layout
-          ? nearestPiece(this.layout, table.x, table.y)
-          : null;
-      const pieceId = rayId ?? fallback?.id ?? null;
-      if (pieceId && table) {
-        editor.select(pieceId);
-        editor.beginDrag(pieceId, table.x, table.y);
-        this.draggingId = pieceId;
+      const grab = this.grabPiece(ndc, table);
+      if (grab) {
+        editor.select(grab.id);
+        editor.beginDrag(grab.id, grab.x, grab.y);
+        this.dragging = { id: grab.id, heightMm: grab.z };
         this.controls.enabled = false;
         this.canvas.setPointerCapture(event.pointerId);
       } else {
@@ -299,21 +313,35 @@ export class TrackView3D {
     });
     this.canvas.addEventListener('pointermove', (event) => {
       const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
-      const table = hitTable(this.camera, ndc);
-      if (!table) return;
       if (editor.placingTypeId()) {
-        editor.hoverPlace(table.x, table.y);
+        const place = placementPoint(this.camera, ndc, this.trackRoot);
+        if (place) editor.hoverPlace(place.x, place.y);
         return;
       }
-      if (this.draggingId) editor.dragTo(this.draggingId, table.x, table.y);
+      if (!this.dragging) return;
+      const point = hitPlane(this.camera, ndc, this.dragging.heightMm);
+      if (point) editor.dragTo(this.dragging.id, point.x, point.y);
     });
     const end = (): void => {
-      if (this.draggingId) editor.endDrag();
-      this.draggingId = null;
+      if (this.dragging) editor.endDrag();
+      this.dragging = null;
       this.controls.enabled = true;
     };
     this.canvas.addEventListener('pointerup', end);
     this.canvas.addEventListener('pointercancel', end);
+  }
+
+  /**
+   * Piece under the pointer and the point it was grabbed at. The drag stays in the
+   * horizontal plane through that point, so ramps, risers, and bridges, whose decks
+   * sit above their own `z`, follow the pointer too.
+   */
+  private grabPiece(ndc: THREE.Vector2, table: LayoutHit | null): PieceHit | null {
+    const hit = hitPiece(this.camera, ndc, this.trackRoot);
+    if (hit) return hit;
+    const near =
+      table && this.layout ? nearestPiece(this.layout, table.x, table.y) : null;
+    return near && table ? { id: near.id, x: table.x, y: table.y, z: 0 } : null;
   }
 }
 
@@ -348,6 +376,16 @@ function layoutKey(layout: Layout, selectedId: string | null): string {
     .map((object) => `${object.id}:${object.x}:${object.y}:${object.rotation}`)
     .join('|');
   return `${layout.id}:${layout.revision}:${layout.table.widthMm}:${layout.table.depthMm}:${selectedId ?? ''}:${pieces}:${objects}`;
+}
+
+/** Free meshes that share nothing, such as the table and its buildings. */
+function disposeMeshes(root: THREE.Object3D): void {
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const mesh = node as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  });
 }
 
 function clearGroup(group: THREE.Group): void {
