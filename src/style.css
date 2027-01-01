@@ -66,6 +66,7 @@
   --text-l: 1rem;
   --text-xl: 1.25rem;
   --control: 36px;
+  --panel-width: clamp(250px, 22vw, 290px);
   --radius: 8px;
   --radius-l: 14px;
   color: var(--ink);
@@ -433,16 +434,17 @@ input[type='checkbox'] {
 }
 
 /*
- * With room to spare, the More menu is laid out as plain toolbar buttons. They need
- * about 1430px, and more with a wider system font.
+ * With room to spare, the More menu is laid out as plain toolbar buttons. How much they
+ * need depends on the system font, so src/ui/room.ts measures it. A narrower toolbar
+ * wraps, so there everything would seem to fit.
  */
-@media (min-width: 1480px) {
-  .more-tools .menu-toggle {
+@media (min-width: 961px) {
+  .roomy .more-tools .menu-toggle {
     display: none;
   }
 
-  .more-tools .menu-items,
-  .more-tools.open .menu-items {
+  .roomy .more-tools .menu-items,
+  .roomy .more-tools.open .menu-items {
     position: static;
     display: flex;
     gap: 6px;
@@ -453,16 +455,16 @@ input[type='checkbox'] {
     box-shadow: none;
   }
 
-  .topbar .more-tools .menu-items button {
+  .topbar.roomy .more-tools .menu-items button {
     background: var(--bar-btn);
     color: var(--bar-ink);
   }
 
-  .topbar .more-tools .menu-items button:hover {
+  .topbar.roomy .more-tools .menu-items button:hover {
     background: var(--bar-btn-hover);
   }
 
-  .topbar .more-tools .menu-items :focus-visible {
+  .topbar.roomy .more-tools .menu-items :focus-visible {
     outline-color: #a8c7ff;
   }
 }
@@ -488,7 +490,7 @@ input[type='checkbox'] {
 }
 
 .panel {
-  width: clamp(250px, 22vw, 290px);
+  width: var(--panel-width);
   overflow: auto;
   padding: 14px;
   background: var(--panel);
@@ -851,7 +853,7 @@ input[type='checkbox'] {
   position: absolute;
   z-index: 12; /* A warning shows over the welcome card. */
   right: 12px;
-  bottom: 84px;
+  bottom: calc(var(--dock-space, 72px) + 12px);
   display: grid;
   gap: 8px;
   width: min(320px, calc(100% - 24px));
@@ -877,7 +879,10 @@ input[type='checkbox'] {
 
 /* Welcome card ----------------------------------------------------------- */
 
-/* Shares the workspace's grid cell, over the inspector and clear of the train controls. */
+/*
+ * Shares the workspace's grid cell. It is on the table, beside the inspector and above the
+ * train controls, so it covers no control. src/ui/room.ts measures the space.
+ */
 .welcome {
   z-index: 10;
   display: flex;
@@ -886,20 +891,21 @@ input[type='checkbox'] {
   align-self: end;
   justify-self: end;
   gap: 12px;
-  width: clamp(226px, 22vw - 24px, 266px);
-  max-height: calc(100% - 24px);
+  width: 316px;
+  max-height: calc(var(--stage-height, 100%) - var(--dock-space, 72px) - 24px);
   margin: 12px;
+  margin-right: calc(var(--panel-width) + 12px);
+  margin-bottom: calc(var(--dock-space, 72px) + 12px);
   padding: 16px;
+  overflow: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   background: var(--panel);
   box-shadow: var(--shadow);
 }
 
-/* With the inspector closed, the card is over the table, so it sits above the controls. */
 .shell:has(.inspect.collapsed) .welcome {
-  max-height: calc(100% - 132px);
-  margin-bottom: 120px;
+  margin-right: 12px;
 }
 
 .welcome h2 {
@@ -1148,19 +1154,6 @@ kbd {
 
 /* Narrower windows -------------------------------------------------------- */
 
-/* The inspector is too narrow for the card here, so it goes beside it, on the table. */
-@media (max-width: 1300px) {
-  .welcome {
-    width: 316px;
-    max-height: calc(100% - 132px);
-    margin: 12px calc(clamp(250px, 22vw, 290px) + 12px) 120px 12px;
-  }
-
-  .shell:has(.inspect.collapsed) .welcome {
-    margin-right: 12px;
-  }
-}
-
 @media (max-width: 960px) {
   .topbar {
     flex-wrap: wrap;
@@ -1224,7 +1217,6 @@ kbd {
   .shell:has(.inspect.collapsed) .welcome {
     align-self: start;
     width: min(560px, 100% - 24px);
-    max-height: max(160px, 100% - 34vh - 150px);
     margin: 12px;
   }
 }
@@ -1302,10 +1294,8 @@ kbd {
     display: none;
   }
 
-  .welcome,
-  .shell:has(.inspect.collapsed) .welcome {
+  .welcome {
     gap: 8px;
-    max-height: max(160px, 100% - 36vh - 96px);
     padding: 12px;
   }
 

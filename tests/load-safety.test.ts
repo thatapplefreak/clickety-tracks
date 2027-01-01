@@ -10,7 +10,11 @@ vi.mock('../src/editor/scene', () => ({
     fitLayout(): void {}
   },
 }));
-vi.mock('../src/editor/scene3d', () => ({ TrackScene3D: class {} }));
+vi.mock('../src/editor/scene3d', () => ({
+  TrackScene3D: class {
+    fitLayout(): void {}
+  },
+}));
 
 const KEY = 'train-table-builder.workspace.v2';
 const SAMPLE = 'Over and under';

@@ -1,0 +1,58 @@
+import { TRACK_WIDTH_MM } from '../../src/catalog/dimensions';
+import { worldConnectors } from '../../src/geometry/pose';
+import { expect, test } from './app';
+
+// Machines without a GPU draw 3D slowly, so these tests use a small window.
+test.use({ viewport: { width: 1000, height: 560 } });
+
+test('places scenery in 3D and fits the view to the window shape', async ({
+  page,
+  table,
+}) => {
+  // CI runners have no GPU, so 3D frames are slow.
+  test.slow();
+  await table.pause();
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await expect(table.canvas3d).toBeVisible();
+  const box = async () => (await table.canvas3d.boundingBox())!;
+  const start = (await box()).width;
+
+  const layout = () => page.evaluate(() => window.__trainTable!.layout());
+  const { pieces, objects: sampleObjects } = await layout();
+  // Both corners of the wood at every end. Origins alone would miss a cropped piece.
+  const ends = pieces.flatMap((piece) =>
+    worldConnectors(piece, piece.geometry).flatMap(({ position, heading, z }) =>
+      [-TRACK_WIDTH_MM / 2, TRACK_WIDTH_MM / 2].map((side) => ({
+        x: position.x - Math.sin(heading) * side,
+        y: position.y + Math.cos(heading) * side,
+        z,
+      })),
+    ),
+  );
+  expect(ends.length).toBeGreaterThanOrEqual(pieces.length * 4);
+  const allInView = async (): Promise<boolean> => {
+    const { x, y, width, height } = await box();
+    const points = await page.evaluate(
+      (list) => list.map((at) => window.__trainTable!.worldToScreen(at.x, at.y, at.z)),
+      ends,
+    );
+    return points.every(
+      (at) => at.x >= x && at.x <= x + width && at.y >= y && at.y <= y + height,
+    );
+  };
+  await expect.poll(allInView).toBe(true);
+
+  await page.getByRole('button', { name: 'Pine tree', exact: true }).click();
+  const spot = await table.toScreen(40, 30);
+  await page.mouse.click(spot.x, spot.y);
+  await expect
+    .poll(async () => (await layout()).objects.length)
+    .toBe(sampleObjects.length + 1);
+  const tree = (await layout()).objects.at(-1);
+  expect(tree).toMatchObject({ kind: 'scenery', name: 'Pine tree' });
+  expect(Math.hypot(tree!.x - 40, tree!.y - 30)).toBeLessThan(6);
+
+  await page.setViewportSize({ width: 480, height: 560 });
+  await expect.poll(async () => (await box()).width).not.toBe(start);
+  await expect.poll(allInView).toBe(true);
+});

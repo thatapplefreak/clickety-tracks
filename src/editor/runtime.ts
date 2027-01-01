@@ -277,7 +277,10 @@ export class EditorRuntime {
     }
     this.drawUi();
     await this.persist();
-    if (refit) this.scene.fitLayout(this.layout());
+    if (refit) {
+      this.scene.fitLayout(this.layout());
+      this.scene3d.fitLayout(this.layout());
+    }
   }
 
   setView(next3d: boolean): void {
