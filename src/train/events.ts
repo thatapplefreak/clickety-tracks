@@ -23,6 +23,13 @@ export type SimEvent =
       trains: { id: string; speedMmS: number; pose: ImpactPose }[];
     }
   | {
+      type: 'couple';
+      /** The train that carries on, now with both sets of cars. */
+      trainId: string;
+      /** The train that joined it and no longer exists. */
+      joinedId: string;
+    }
+  | {
       type: 'topple';
       trainId: string;
       poses: WreckPose[];

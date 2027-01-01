@@ -5,6 +5,7 @@ import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
 import { PathHistory } from '../train/follower';
 import { rerailAll } from '../train/wreck';
+import { everyTrainWaiting, trainStatus } from '../train/roster';
 import {
   currentLayout,
   derailMissingPieces,
@@ -29,15 +30,19 @@ import {
 } from '../ui/shell';
 import { drawIssueOverlay } from '../ui/overlay';
 import { createLayoutValidator } from '../ui/validation';
-import { toppledCount, wreckAlert } from '../ui/wreck-alerts';
+import { ALL_WAITING, toppledCount, wreckAlert } from '../ui/wreck-alerts';
 import { flipPiece } from './flip';
 import { ghostPose, type GhostTarget } from './ghost';
 import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
+import { bindTrainControls } from './train-controls';
 import { createEditor3D } from './editor3d';
 
 const TRAIN_COLORS = [0x3d6ea8, 0x3d8a5a, 0xb08a3c, 0x6b5b4b, 0xa15c38, 0x3d6b62];
+
+/** How long every train must wait before the editor says so. */
+const ALL_WAITING_S = 1;
 
 export const ROTATE_STEP = Math.PI / 4;
 
@@ -76,6 +81,7 @@ export class EditorRuntime {
   private readonly validate = createLayoutValidator();
   private lastFrame = performance.now();
   private lastMotions = '';
+  private allWaitingS = 0;
 
   private constructor(
     root: HTMLElement,
@@ -132,6 +138,7 @@ export class EditorRuntime {
   start(): void {
     bindToolbar(this);
     bindInput(this);
+    bindTrainControls(this);
     this.drawUi();
     this.scene.fitLayout(this.layout());
     requestAnimationFrame((now) => this.frame(now));
@@ -178,12 +185,17 @@ export class EditorRuntime {
     const spawned = spawnTrains(this.layout());
     this.trains = spawned.trains.map((item) => {
       const prior = previous.get(item.id);
-      return {
+      // A speed saved since then, such as by an MCP tool, replaces the live one.
+      const kept = prior?.savedSpeedMmS === item.savedSpeedMmS ? prior : undefined;
+      const next: TrainState = {
         ...item,
-        speedMmS: prior?.speedMmS ?? item.speedMmS ?? this.speedMmS,
-        targetSpeedMmS: prior?.targetSpeedMmS ?? item.targetSpeedMmS ?? this.speedMmS,
+        speedMmS: kept?.speedMmS ?? item.speedMmS ?? this.speedMmS,
+        targetSpeedMmS: kept?.targetSpeedMmS ?? item.targetSpeedMmS ?? this.speedMmS,
         direction: prior?.direction ?? item.direction,
       };
+      // Reversing a parked engine starts it, and that is not saved.
+      if (kept?.parked === false) delete next.parked;
+      return next;
     });
     this.histories = spawned.histories;
   }
@@ -363,9 +375,17 @@ export class EditorRuntime {
         this.speedMmS,
         dt,
       );
+      const coupled = stepped.events.some((event) => event.type === 'couple');
+      // Coupling takes a train off the saved layout, so keep the one from before it.
+      if (coupled) this.pushUndo();
       this.trains = stepped.trains;
       this.lastEvents = stepped.events;
       this.workspace = stepped.workspace;
+      if (coupled) {
+        this.ui.toast.show('Trains coupled');
+        this.drawUi();
+        void this.persist();
+      }
     }
     const alert = wreckAlert(this.lastEvents);
     if (alert && alert !== this.lastWreckAlert) {
@@ -374,8 +394,9 @@ export class EditorRuntime {
       this.drawUi();
     }
     this.lastWreckAlert = alert ?? '';
+    this.showAllWaiting(this.playing ? dt : 0);
     // Only the labels change, so a speed slider being dragged is not replaced.
-    const motions = this.trains.map((item) => item.motion ?? 'running').join();
+    const motions = this.trains.map(trainStatus).join();
     if (motions !== this.lastMotions) {
       this.lastMotions = motions;
       this.ui.updateMotion(this.trains);
@@ -398,7 +419,7 @@ export class EditorRuntime {
         selectedId: this.selectedId,
         ghost: this.ghost,
         snapOk: this.snapOk,
-        events: this.lastEvents,
+        events: this.lastEvents.filter((event) => event.type !== 'couple'),
       });
     } else {
       this.scene.render(this.layout(), this.selectedId, this.ghost, this.snapOk, drawn);
@@ -410,6 +431,28 @@ export class EditorRuntime {
       );
     }
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  /** Say so while safe running holds every train, as none of them can then move on. */
+  private showAllWaiting(dt: number): void {
+    const { status } = this.ui;
+    if (!everyTrainWaiting(this.trains)) {
+      this.allWaitingS = 0;
+      if (status.dataset.kind === 'waiting') {
+        clearStatus(status);
+        this.drawUi();
+      }
+      return;
+    }
+    const before = this.allWaitingS;
+    this.allWaitingS += dt;
+    if (this.allWaitingS < ALL_WAITING_S) return;
+    // A wreck message stays up, and later messages may replace this one.
+    const { kind } = status.dataset;
+    const starting = before < ALL_WAITING_S && kind !== 'warn';
+    if (starting || !kind || kind === 'overuse') {
+      setStatus(status, ALL_WAITING, 'waiting');
+    }
   }
 
   private bindMcpHotReload(): void {

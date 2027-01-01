@@ -1,4 +1,6 @@
 import { OBJECT_PRESETS } from '../layout/objects';
+import { trainStatus } from '../train/roster';
+import { safeRunningToggle, trainOptionControls } from './train-options';
 import type { Layout, PlacedPiece, TrainState, WorkspaceDocument } from '../layout/types';
 import { clear, el } from '../editor/dom';
 import { confirmDialog, promptDialog } from './dialogs';
@@ -491,7 +493,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     const warnings = overuseWarnings(state.layout, state.workspace.collection);
     if (warnings.length === 0) {
       if (status.dataset.kind === 'overuse') clearStatus(status);
-    } else if (status.dataset.kind !== 'warn') {
+    } else if (!['warn', 'waiting'].includes(status.dataset.kind ?? '')) {
       const list = warnings.map(
         (row) => `${row.piece.shortName} ${row.used}/${row.owned}`,
       );
@@ -503,7 +505,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     const labels = trainsBox.querySelectorAll<HTMLElement>('[data-train-motion]');
     for (const label of labels) {
       const train = trains.find((item) => item.id === label.dataset.trainMotion);
-      label.textContent = train?.motion ?? 'running';
+      label.textContent = trainStatus(train);
     }
     renderWreckBadge(wreckBadge, trains);
   }
@@ -629,10 +631,11 @@ function renderTrains(host: HTMLElement, state: ShellState): void {
     host.append(el('p', { class: 'muted' }, 'No trains on this table.'));
     return;
   }
+  host.append(safeRunningToggle(state.layout));
   const list = el('ul', { class: 'train-list' });
   for (const def of state.layout.trains) {
     const live = state.trains.find((item) => item.id === def.id);
-    const motion = live?.motion ?? 'running';
+    const motion = trainStatus(live);
     const item = el('li', { class: 'train-card' });
     const speed = live?.targetSpeedMmS ?? live?.speedMmS ?? state.speedMmS;
     const slider = el('input', {
@@ -661,6 +664,7 @@ function renderTrains(host: HTMLElement, state: ShellState): void {
         motion,
       ),
       slider,
+      ...trainOptionControls(def, live, speed),
       reverse,
       remove,
     );
@@ -793,8 +797,11 @@ function renderIssues(host: HTMLElement, state: ShellState): void {
   host.append(list);
 }
 
-/** `warn` is a wreck message and `overuse` is redrawn from the collection. */
-export type StatusKind = 'info' | 'error' | 'warn' | 'overuse';
+/**
+ * `warn` is a wreck message, `waiting` is safe running holding every train, and
+ * `overuse` is redrawn from the collection.
+ */
+export type StatusKind = 'info' | 'error' | 'warn' | 'waiting' | 'overuse';
 
 export function setStatus(
   status: HTMLElement,

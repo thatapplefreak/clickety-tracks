@@ -1,6 +1,9 @@
 import type { SimEvent } from '../train/events';
 import type { TrainState } from '../layout/types';
 
+export const ALL_WAITING =
+  'Every train is waiting for track that another one holds. Remove or reverse a train to free them.';
+
 export function wreckAlert(events: SimEvent[]): string | null {
   const crash = events.find((event) => event.type === 'crash');
   if (crash && crash.type === 'crash') {
