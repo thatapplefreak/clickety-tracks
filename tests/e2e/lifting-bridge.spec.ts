@@ -32,6 +32,20 @@ test('raises the lifting bridge in 2D, with undo and redo', async ({ page, table
   await expect.poll(() => raised(page)).toBe(true);
 });
 
+test('toggles a switch with a double-click in 2D', async ({ page, table }) => {
+  test.slow();
+  await table.pause();
+  await table.clearTable();
+  await table.pickPiece('Y switch');
+  await table.clickTable(0, 0);
+  await page.keyboard.press('Escape');
+  const at = await table.toScreen(0, 0);
+  await page.mouse.dblclick(at.x, at.y);
+  await expect
+    .poll(() => page.evaluate(() => window.__trainTable!.layout().pieces[0]!.switchState))
+    .toBe('right');
+});
+
 test('exports a raised bridge, and a train comes off at it', async ({ page, table }) => {
   test.slow();
   await placeBridge(table);

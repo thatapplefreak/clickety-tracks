@@ -15,7 +15,8 @@ import { VEHICLE_SIZE } from './vehicleSize';
  *
  * On table-level track it rolls over its left side and comes to rest on the table
  * next to the track. On elevated track there is no table beside it, so it comes to
- * rest lying on top of the piece, unless a raised bridge dropped it. The origin is the vehicle's upright bottom centre.
+ * rest lying on top of the piece, unless a raised bridge dropped it. The origin is the
+ * vehicle's upright bottom centre.
  */
 export interface TopplePose {
   position: THREE.Vector3;
