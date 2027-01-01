@@ -154,3 +154,19 @@ test('fits the table again on resize until the view is zoomed', async ({
   // A fit would show about a third less of the table's height.
   await expect.poll(viewHeight).toBeCloseTo(zoomed, -1);
 });
+
+test('changes how trains run and leaves a car behind', async ({ page, table }) => {
+  await page.getByRole('button', { name: 'Options for Blue train' }).click();
+  await table.inspector.getByLabel('Blue train speed setting').selectOption('Slow');
+  await table.inspector
+    .getByLabel('Blue train at switches')
+    .selectOption({ label: 'Take turns' });
+  await table.inspector.getByLabel('Safe running').check();
+  await page.getByRole('button', { name: 'Uncouple last car of Blue train' }).click();
+  await expect(table.motionLabels).toHaveText(['running', 'running', 'parked']);
+
+  const layout = activeLayout((await table.exportWorkspace()).workspace);
+  expect(layout.safeRunning).toBe(true);
+  expect(layout.trains[0]).toMatchObject({ speedMmS: 45, routing: 'alternate' });
+  expect(layout.trains.map((train) => train.cars.length)).toEqual([2, 2, 1]);
+});

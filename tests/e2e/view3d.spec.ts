@@ -16,7 +16,7 @@ test('places scenery in 3D and fits the view to the window shape', async ({
   const start = (await box()).width;
 
   const layout = () => page.evaluate(() => window.__trainTable!.layout());
-  const { pieces } = await layout();
+  const { pieces, objects: sampleObjects } = await layout();
   // Both corners of the wood at every end. Origins alone would miss a cropped piece.
   const ends = pieces.flatMap((piece) =>
     worldConnectors(piece, piece.geometry).flatMap(({ position, heading, z }) =>
@@ -43,8 +43,10 @@ test('places scenery in 3D and fits the view to the window shape', async ({
   await page.getByRole('button', { name: 'Pine tree', exact: true }).click();
   const spot = await table.toScreen(40, 30);
   await page.mouse.click(spot.x, spot.y);
-  await expect.poll(async () => (await layout()).objects.length).toBe(1);
-  const [tree] = (await layout()).objects;
+  await expect
+    .poll(async () => (await layout()).objects.length)
+    .toBe(sampleObjects.length + 1);
+  const tree = (await layout()).objects.at(-1);
   expect(tree).toMatchObject({ kind: 'scenery', name: 'Pine tree' });
   expect(Math.hypot(tree!.x - 40, tree!.y - 30)).toBeLessThan(6);
 

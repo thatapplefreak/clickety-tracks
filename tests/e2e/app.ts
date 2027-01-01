@@ -30,8 +30,17 @@ export class TrainTable {
     this.motionLabels = this.inspector.getByTestId('train-motion');
   }
 
+  /** Use a command in the Layout menu. */
+  async layoutCommand(name: string): Promise<void> {
+    await this.page.getByRole('button', { name: 'Layout', exact: true }).click();
+    await this.page
+      .getByRole('group', { name: 'Layout', exact: true })
+      .getByRole('button', { name, exact: true })
+      .click();
+  }
+
   async clearTable(): Promise<void> {
-    await this.page.getByRole('button', { name: 'Clear table', exact: true }).click();
+    await this.layoutCommand('Clear table');
     await this.page
       .getByRole('dialog', { name: 'Clear table' })
       .getByRole('button', { name: 'Clear', exact: true })
@@ -65,7 +74,7 @@ export class TrainTable {
 
   async exportWorkspace(): Promise<{ path: string; workspace: WorkspaceDocument }> {
     const download = this.page.waitForEvent('download');
-    await this.page.getByRole('button', { name: 'Export', exact: true }).click();
+    await this.layoutCommand('Export');
     const path = await (await download).path();
     const workspace = JSON.parse(await readFile(path, 'utf8')) as WorkspaceDocument;
     return { path, workspace };
@@ -73,7 +82,7 @@ export class TrainTable {
 
   async importWorkspace(path: string): Promise<void> {
     const chooser = this.page.waitForEvent('filechooser');
-    await this.page.getByRole('button', { name: 'Import', exact: true }).click();
+    await this.layoutCommand('Import');
     await (await chooser).setFiles(path);
     await this.page
       .getByRole('dialog', { name: 'Import workspace' })
@@ -119,7 +128,7 @@ export const test = base.extend<{ problems: string[]; table: TrainTable }>({
     },
     { auto: true },
   ],
-  /** A fresh browser profile, past the welcome dialog, showing the sample oval. */
+  /** A fresh browser profile, past the welcome card, showing the sample layout. */
   table: async ({ page, problems: _problems }, use) => {
     await page.goto('/');
     await page

@@ -1,14 +1,24 @@
 import { OBJECT_PRESETS } from '../layout/objects';
+import { trainStatus } from '../train/roster';
+import { safeRunningToggle, trainOptionControls, uncoupleButton } from './train-options';
 import type { Layout, PlacedPiece, TrainState, WorkspaceDocument } from '../layout/types';
 import { clear, el } from '../editor/dom';
 import { confirmDialog, promptDialog } from './dialogs';
 import { PALETTE_CATEGORIES, paletteRows, type PaletteQuery } from './palette-model';
 import { overuseWarnings } from './palette-model';
-import type { UiPrefs } from './prefs';
-import { SHORTCUTS } from './shortcuts';
+import { icon } from './icons';
+import { menu } from './menu';
+import { visiblePanels, type UiPrefs } from './prefs';
+import { POINTER_HELP, SHORTCUTS } from './shortcuts';
 import { pieceThumb } from './thumbs';
 import { ToastHost } from './toasts';
-import { genericOwned, productRows } from './collection-model';
+import {
+  PASTE_EXAMPLE,
+  genericOwned,
+  productRows,
+  setRows,
+  type SetRow,
+} from './collection-model';
 import { GOAL_SLIDERS, defaultGoals } from './suggest-view';
 import { issueLabel, type EditorIssue } from './validation';
 import { toppledCount } from './wreck-alerts';
@@ -29,6 +39,7 @@ export interface ShellState {
   canRedo: boolean;
   issues: EditorIssue[];
   productSearch: string;
+  setSearch: string;
 }
 
 export interface EditorDom {
@@ -39,11 +50,14 @@ export interface EditorDom {
   suggestResults: HTMLElement;
   collectionDialog: HTMLDialogElement;
   suggestDialog: HTMLDialogElement;
+  setsDialog: HTMLDialogElement;
   view3dSlot: HTMLElement;
   fileInput: HTMLInputElement;
   playButton: HTMLButtonElement;
   speedInput: HTMLInputElement;
   status: HTMLElement;
+  dock: HTMLElement;
+  welcome: HTMLElement;
   layoutSelect: HTMLSelectElement;
   searchInput: HTMLInputElement;
   render: (state: ShellState) => void;
@@ -62,6 +76,30 @@ function button(
   extra: Record<string, string> = {},
 ): HTMLButtonElement {
   return el('button', { type: 'button', 'data-action': action, ...extra }, label);
+}
+
+/** A button whose text can be hidden where space is short. Its name stays the same. */
+function iconButton(
+  action: string,
+  label: string,
+  name: 'undo' | 'redo',
+  extra: Record<string, string> = {},
+): HTMLButtonElement {
+  const node = button(action, '', { ...extra, title: label });
+  node.append(icon(name), el('span', { class: 'btn-label' }, label));
+  return node;
+}
+
+const HINT_2D =
+  'Drag to pan · scroll to zoom · R rotate · F flip · T switch · ? all shortcuts';
+const HINT_3D =
+  'Drag to look around · right-drag to pan · scroll to zoom · ? all shortcuts';
+
+/** Matches the one-panel layout in style.css. */
+const NARROW = '(max-width: 600px)';
+
+export function isNarrow(): boolean {
+  return window.matchMedia?.(NARROW).matches ?? false;
 }
 
 export function mountShell(root: HTMLElement): EditorDom {
@@ -84,7 +122,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     hidden: '',
     'aria-hidden': 'true',
   });
-  const playButton = button('play', 'Pause', { 'aria-pressed': 'true' });
+  const playButton = button('play', 'Pause', { class: 'primary play' });
   const speedInput = el('input', {
     type: 'range',
     min: '20',
@@ -109,25 +147,21 @@ export function mountShell(root: HTMLElement): EditorDom {
   const skip = el('a', { class: 'skip', href: '#stage' }, 'Skip to table');
   const top = el('header', { class: 'topbar' });
   const brand = el('div', { class: 'brand' });
-  brand.append(el('strong', {}, 'Train Table'), el('span', {}, '40 mm wooden track'));
-  const layoutTools = el('div', { class: 'tool-group' });
-  layoutTools.append(
-    layoutSelect,
-    button('rename-layout', 'Rename'),
-    button('dup-layout', 'Duplicate'),
-    button('add-layout', 'New'),
-    button('new', 'Clear', { 'aria-label': 'Clear table' }),
-    button('delete-layout', 'Delete', { 'aria-label': 'Delete layout' }),
+  const brandText = el('div', { class: 'brand-text' });
+  brandText.append(el('strong', {}, 'Train Table'), el('span', {}, '40 mm wooden track'));
+  brand.append(icon('train'), brandText);
+  const panelToggles = el('div', { class: 'tool-group', role: 'group' });
+  panelToggles.setAttribute('aria-label', 'Side panels');
+  panelToggles.append(
+    button('toggle-left', 'Pieces', {
+      'aria-controls': 'palette-panel',
+      'aria-expanded': 'true',
+    }),
+    button('toggle-right', 'Inspect', {
+      'aria-controls': 'inspect-panel',
+      'aria-expanded': 'true',
+    }),
   );
-  const editTools = el('div', { class: 'tool-group' });
-  editTools.append(
-    button('undo', 'Undo', { 'data-undo': '' }),
-    button('redo', 'Redo', { 'data-redo': '' }),
-    button('close', 'Close loop'),
-    button('export', 'Export'),
-    button('import', 'Import'),
-  );
-  if (import.meta.env.DEV) editTools.append(button('reload-mcp', 'Reload MCP'));
   const viewToggle = el('div', {
     class: 'seg',
     role: 'group',
@@ -137,22 +171,48 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('view2d', '2D', { 'aria-pressed': 'true' }),
     button('view3d', '3D', { 'aria-pressed': 'false' }),
   );
-  const chromeTools = el('div', { class: 'tool-group' });
-  chromeTools.append(
-    button('toggle-left', 'Pieces', {
-      'aria-controls': 'palette-panel',
-      'aria-expanded': 'true',
-    }),
-    button('toggle-right', 'Inspect', {
-      'aria-controls': 'inspect-panel',
-      'aria-expanded': 'true',
-    }),
-    button('open-collection', 'Collection'),
-    button('open-suggest', 'Suggest'),
-    button('help', 'Shortcuts'),
-    button('settings', 'Settings'),
+  const layoutTools = el('div', { class: 'tool-group layout-tools' });
+  const layoutItems = [
+    button('add-layout', 'New'),
+    button('rename-layout', 'Rename'),
+    button('dup-layout', 'Duplicate'),
+    button('import', 'Import'),
+    button('export', 'Export'),
+    button('new', 'Clear table'),
+    button('delete-layout', 'Delete layout', { class: 'danger' }),
+  ];
+  if (import.meta.env.DEV) {
+    layoutItems.splice(5, 0, button('reload-mcp', 'Reload MCP'));
+  }
+  layoutTools.append(layoutSelect, menu('layout-menu', 'Layout', 'chevron', layoutItems));
+  const editTools = el('div', { class: 'tool-group' });
+  editTools.append(
+    iconButton('undo', 'Undo', 'undo', { 'data-undo': '' }),
+    iconButton('redo', 'Redo', 'redo', { 'data-redo': '' }),
   );
-  top.append(brand, layoutTools, editTools, viewToggle, chromeTools, fileInput);
+  const chromeTools = menu(
+    'more-menu',
+    'More',
+    'more',
+    [
+      button('close', 'Close loop'),
+      button('open-sets', 'Load a set'),
+      button('open-collection', 'Collection'),
+      button('open-suggest', 'Suggest'),
+      button('help', 'Shortcuts'),
+      button('settings', 'Settings'),
+    ],
+    'more-tools',
+  );
+  top.append(
+    brand,
+    panelToggles,
+    viewToggle,
+    layoutTools,
+    editTools,
+    chromeTools,
+    fileInput,
+  );
 
   const left = el('aside', {
     class: 'panel palette',
@@ -215,8 +275,6 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('tunnel', 'Tunnel under bridge'),
   );
   const hint = el('div', { class: 'hint', 'data-hint': '' });
-  hint.textContent =
-    'Drag empty space to pan · pinch to zoom · R rotate · F flip · T switch · ? shortcuts';
   const dock = el('div', { class: 'train-dock', 'aria-label': 'Train controls' });
   const speedLabel = el('label', { class: 'speed' });
   speedLabel.append(el('span', {}, 'Speed'), speedInput);
@@ -224,9 +282,15 @@ export function mountShell(root: HTMLElement): EditorDom {
     playButton,
     speedLabel,
     button('add-train', 'Add train'),
-    button('remove-train', 'Remove train'),
-    button('rerail', 'Re-rail All'),
-    button('toggle-switch', 'Toggle switch'),
+    button('remove-train', 'Remove train', {
+      class: 'wide-only',
+      'aria-label': 'Remove train added last',
+    }),
+    button('rerail', 'Re-rail all'),
+    button('toggle-switch', 'Toggle switch', {
+      class: 'wide-only',
+      'aria-label': 'Toggle switch selected on the table',
+    }),
   );
   const wreckBadge = el('div', {
     class: 'wreck-badge hidden',
@@ -299,19 +363,20 @@ export function mountShell(root: HTMLElement): EditorDom {
 
   const workspace = el('div', { class: 'workspace' });
   workspace.append(left, stage, right);
-  const help = el('dialog', { class: 'modal', 'data-help': '' });
-  help.append(el('h2', {}, 'Keyboard shortcuts'));
-  const list = el('dl', { class: 'shortcut-list' });
-  for (const row of SHORTCUTS) {
-    list.append(el('dt', {}, row.keys), el('dd', {}, row.action));
-  }
-  help.append(list, button('close-help', 'Close'));
+  const help = el('dialog', { class: 'modal wide', 'data-help': '' });
+  help.setAttribute('aria-labelledby', 'help-title');
+  help.append(
+    el('h2', { id: 'help-title' }, 'Keyboard shortcuts'),
+    shortcutSections(),
+    modalActions(button('close-help', 'Close', { class: 'primary' })),
+  );
   const settings = el('dialog', { class: 'modal', 'data-settings': '' });
-  settings.append(el('h2', {}, 'Settings'));
+  settings.setAttribute('aria-labelledby', 'settings-title');
+  settings.append(el('h2', { id: 'settings-title' }, 'Settings'));
   const themeSelect = el('select', { 'data-theme': '', 'aria-label': 'Theme' });
   themeSelect.append(
-    el('option', { value: 'warm' }, 'Warm wood'),
-    el('option', { value: 'dusk' }, 'Dusk'),
+    el('option', { value: 'warm' }, 'Light (warm wood)'),
+    el('option', { value: 'dusk' }, 'Dark (dusk)'),
   );
   const motion = el('input', { type: 'checkbox', 'data-reduced-motion': '' });
   const hints = el('input', { type: 'checkbox', 'data-show-hints': '' });
@@ -319,30 +384,43 @@ export function mountShell(root: HTMLElement): EditorDom {
     labeled('Theme', themeSelect),
     checkLabel('Reduce motion', motion),
     checkLabel('Show table hints', hints),
-    button('close-settings', 'Done'),
+    modalActions(
+      button('show-welcome', 'Show welcome card'),
+      button('close-settings', 'Done', { class: 'primary' }),
+    ),
   );
 
-  const onboarding = el('dialog', { class: 'modal', 'data-onboarding': '' });
-  onboarding.setAttribute('aria-labelledby', 'onboarding-title');
+  // Not modal: the trains keep running beside it, and every control stays usable.
+  const onboarding = el('section', {
+    class: 'welcome hidden',
+    role: 'dialog',
+    tabindex: '-1',
+    'aria-modal': 'false',
+    'aria-labelledby': 'onboarding-title',
+    'data-onboarding': '',
+  });
+  const steps = el('dl', { class: 'welcome-steps' });
+  for (const [term, text] of [
+    ['Place track', 'Pick a piece, then click the table. Pegs snap into sockets.'],
+    ['Run trains', 'Play, pause, and set the speed in the bar below the table.'],
+    ['2D / 3D', 'Build from above, or switch views to look around the table.'],
+    ['Load a set', 'Add a boxed set you own, then get layouts it can build.'],
+  ] as const) {
+    steps.append(el('dt', {}, term), el('dd', {}, text));
+  }
   onboarding.append(
     el('h2', { id: 'onboarding-title' }, 'Welcome to Train Table'),
     el(
       'p',
-      {},
-      'Build a 40 mm wooden track layout, keep a local collection, and run trains. Nothing leaves this browser.',
+      { class: 'muted' },
+      'The table is yours to change. Your work is saved in this browser only.',
     ),
-    el('ol', { class: 'onboard-steps' }),
+    steps,
+    modalActions(
+      button('open-sets', 'Load a set'),
+      button('dismiss-onboarding', 'Start building', { class: 'primary' }),
+    ),
   );
-  const steps = onboarding.querySelector('ol')!;
-  for (const text of [
-    'Pick a piece from the palette. Pegs join sockets only.',
-    'Click the table to place it, then drag pieces to snap them together.',
-    'Use Play to run trains. Open ends derail; a buffer stop halts a train.',
-    'On a tablet, drag to pan, pinch to zoom, and twist to rotate a selected piece.',
-  ]) {
-    steps.append(el('li', {}, text));
-  }
-  onboarding.append(button('dismiss-onboarding', 'Start building', { class: 'primary' }));
 
   const collectionDialog = el('dialog', {
     class: 'modal wide',
@@ -359,7 +437,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   const pasteBox = el('textarea', {
     'data-paste': '',
     rows: '5',
-    placeholder: '12 long straight\n4 curve\n2 x 33341',
+    placeholder: PASTE_EXAMPLE,
     'aria-label': 'Paste a collection list',
   });
   const pasteReport = el('div', { class: 'paste-report', 'data-paste-report': '' });
@@ -368,15 +446,16 @@ export function mountShell(root: HTMLElement): EditorDom {
     el(
       'p',
       { class: 'muted' },
-      'Quantities are stored by product. Maker, item name, and item number are plain text. Generic types stay available when a product is not listed.',
+      'Count the track you own, by product. For a boxed set, use Load a set to add everything in it at once.',
     ),
     productSearch,
     productList,
+    button('open-sets', 'Load a set'),
     el('h3', {}, 'Paste a list'),
     pasteBox,
     button('import-paste', 'Add matched lines'),
     pasteReport,
-    button('close-collection', 'Done'),
+    modalActions(button('close-collection', 'Done', { class: 'primary' })),
   );
 
   const suggestDialog = el('dialog', { class: 'modal wide', 'data-suggest': '' });
@@ -409,30 +488,64 @@ export function mountShell(root: HTMLElement): EditorDom {
     });
     goalBox.append(labeled(goal.label, slider));
   }
+  const suggestSize = el('div', { class: 'field-row' });
+  suggestSize.append(
+    labeled('Width mm', suggestWidth),
+    labeled('Depth mm', suggestDepth),
+  );
   const suggestResults = el('div', {
     class: 'suggest-results',
     'data-suggest-results': '',
   });
   suggestDialog.append(
     el('h2', { id: 'suggest-title' }, 'Layout suggestions'),
-    labeled('Width mm', suggestWidth),
-    labeled('Depth mm', suggestDepth),
+    suggestSize,
     goalBox,
     button('run-suggest', 'Find layouts', { class: 'primary' }),
     suggestResults,
-    button('close-suggest', 'Close'),
+    modalActions(button('close-suggest', 'Close')),
+  );
+
+  const setsDialog = el('dialog', { class: 'modal wide', 'data-sets': '' });
+  setsDialog.setAttribute('aria-labelledby', 'sets-title');
+  const setSearch = el('input', {
+    type: 'search',
+    'data-set-search': '',
+    placeholder: 'Search maker, set name, or item number',
+    'aria-label': 'Search boxed sets',
+  });
+  const setList = el('div', { class: 'product-list set-list', 'data-set-list': '' });
+  const setReport = () =>
+    el('p', { class: 'set-report', 'data-set-report': '', role: 'status' });
+  collectionDialog.querySelector('[data-products]')!.after(setReport());
+  setsDialog.append(
+    el('h2', { id: 'sets-title' }, 'Load a boxed set'),
+    el(
+      'p',
+      { class: 'muted' },
+      'Adds the track in the box to your collection. Then ask for layouts you can build with it.',
+    ),
+    setSearch,
+    setList,
+    setReport(),
+    modalActions(
+      button('sets-to-suggest', 'Suggest layouts'),
+      button('close-sets', 'Done', { class: 'primary' }),
+    ),
   );
 
   const shell = el('div', { class: 'shell' });
   shell.append(
     skip,
+    // Early in the page, so the keyboard reaches it before the toolbar.
+    onboarding,
     top,
     workspace,
     help,
     settings,
-    onboarding,
     collectionDialog,
     suggestDialog,
+    setsDialog,
   );
   root.replaceChildren(shell);
 
@@ -445,11 +558,14 @@ export function mountShell(root: HTMLElement): EditorDom {
     renderTrains(trainsBox, state);
     renderUsage(usage, state);
     renderProducts(productList, state);
+    renderSets(setList, state);
     renderIssues(issuesBox, state);
     renderWreckBadge(wreckBadge, state.trains);
     overlay.classList.toggle('hidden', state.view3d);
-    playButton.textContent = state.playing ? 'Pause' : 'Play';
-    playButton.setAttribute('aria-pressed', state.playing ? 'true' : 'false');
+    playButton.replaceChildren(
+      icon(state.playing ? 'pause' : 'play'),
+      state.playing ? 'Pause' : 'Play',
+    );
     speedInput.value = String(state.speedMmS);
     widthInput.value = String(state.layout.table.widthMm);
     depthInput.value = String(state.layout.table.depthMm);
@@ -464,16 +580,17 @@ export function mountShell(root: HTMLElement): EditorDom {
       state.layout.pieces.length > 0 || Boolean(state.placingTypeId) || state.view3d,
     );
     hint.classList.toggle('hidden', !state.prefs.showHints);
-    left.classList.toggle('collapsed', !state.prefs.leftOpen);
-    right.classList.toggle('collapsed', !state.prefs.rightOpen);
+    hint.textContent = state.view3d ? HINT_3D : HINT_2D;
+    const panels = visiblePanels(state.prefs, isNarrow());
+    left.classList.toggle('collapsed', !panels.left);
+    right.classList.toggle('collapsed', !panels.right);
     top
       .querySelector('[data-action="toggle-left"]')
-      ?.setAttribute('aria-expanded', state.prefs.leftOpen ? 'true' : 'false');
+      ?.setAttribute('aria-expanded', String(panels.left));
     top
       .querySelector('[data-action="toggle-right"]')
-      ?.setAttribute('aria-expanded', state.prefs.rightOpen ? 'true' : 'false');
-    if (!state.prefs.dismissedOnboarding && !onboarding.open) onboarding.showModal();
-    if (state.prefs.dismissedOnboarding && onboarding.open) onboarding.close();
+      ?.setAttribute('aria-expanded', String(panels.right));
+    onboarding.classList.toggle('hidden', state.prefs.dismissedOnboarding);
     const undoBtn = top.querySelector<HTMLButtonElement>('[data-undo]');
     const redoBtn = top.querySelector<HTMLButtonElement>('[data-redo]');
     if (undoBtn) undoBtn.disabled = !state.canUndo;
@@ -491,7 +608,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     const warnings = overuseWarnings(state.layout, state.workspace.collection);
     if (warnings.length === 0) {
       if (status.dataset.kind === 'overuse') clearStatus(status);
-    } else if (status.dataset.kind !== 'warn') {
+    } else if (!['warn', 'waiting'].includes(status.dataset.kind ?? '')) {
       const list = warnings.map(
         (row) => `${row.piece.shortName} ${row.used}/${row.owned}`,
       );
@@ -503,7 +620,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     const labels = trainsBox.querySelectorAll<HTMLElement>('[data-train-motion]');
     for (const label of labels) {
       const train = trains.find((item) => item.id === label.dataset.trainMotion);
-      label.textContent = train?.motion ?? 'running';
+      label.textContent = trainStatus(train);
     }
     renderWreckBadge(wreckBadge, trains);
   }
@@ -516,11 +633,14 @@ export function mountShell(root: HTMLElement): EditorDom {
     suggestResults,
     collectionDialog,
     suggestDialog,
+    setsDialog,
     view3dSlot,
     fileInput,
     playButton,
     speedInput,
     status,
+    dock,
+    welcome: onboarding,
     layoutSelect,
     searchInput,
     render,
@@ -614,25 +734,34 @@ function renderInspector(host: HTMLElement, state: ShellState): void {
     button('rotate', 'Rotate 45°'),
     button('reverse', 'Reverse ends'),
     button('flip', state.selected.geometry.category === 'ramp' ? 'Flip ramp' : 'Flip'),
-    button('delete', 'Delete piece'),
+    button('delete', 'Delete piece', { class: 'danger' }),
   );
   if (state.selected.geometry.switchable) {
     host.append(
-      button('toggle-switch', `Toggle switch (${state.selected.switchState ?? 'main'})`),
+      button('toggle-switch', `Toggle switch (${state.selected.switchState ?? 'main'})`, {
+        'aria-label': `Toggle switch (${state.selected.switchState ?? 'main'}) on ${state.selected.geometry.name}`,
+      }),
     );
   }
 }
 
 function renderTrains(host: HTMLElement, state: ShellState): void {
+  // The list is drawn again after every change, so keep the open options open.
+  const open = new Set(
+    [...host.querySelectorAll<HTMLElement>('[data-train-options]:not(.hidden)')].map(
+      (node) => node.dataset.trainOptions,
+    ),
+  );
   clear(host);
   if (state.layout.trains.length === 0) {
     host.append(el('p', { class: 'muted' }, 'No trains on this table.'));
     return;
   }
+  host.append(safeRunningToggle(state.layout));
   const list = el('ul', { class: 'train-list' });
   for (const def of state.layout.trains) {
     const live = state.trains.find((item) => item.id === def.id);
-    const motion = live?.motion ?? 'running';
+    const motion = trainStatus(live);
     const item = el('li', { class: 'train-card' });
     const speed = live?.targetSpeedMmS ?? live?.speedMmS ?? state.speedMmS;
     const slider = el('input', {
@@ -643,27 +772,39 @@ function renderTrains(host: HTMLElement, state: ShellState): void {
       'data-train-speed': def.id,
       'aria-label': `${def.name} speed`,
     });
-    const reverse = el(
-      'button',
-      { type: 'button', 'data-action': 'reverse-train', 'data-train': def.id },
-      live?.direction === -1 ? 'Forward' : 'Reverse',
-    );
-    const remove = el(
-      'button',
-      { type: 'button', 'data-action': 'remove-train', 'data-train': def.id },
-      'Remove',
-    );
-    item.append(
+    const turn = live?.direction === -1 ? 'Forward' : 'Reverse';
+    const reverse = button('reverse-train', turn, {
+      'data-train': def.id,
+      'aria-label': `${turn} ${def.name}`,
+    });
+    const remove = button('remove-train', 'Remove', {
+      'data-train': def.id,
+      'aria-label': `Remove ${def.name}`,
+    });
+    const actions = el('div', { class: 'train-actions' });
+    const options = el('div', {
+      class: open.has(def.id) ? 'train-options' : 'train-options hidden',
+      id: `train-options-${def.id}`,
+      'data-train-options': def.id,
+    });
+    options.append(...trainOptionControls(def, live, speed), uncoupleButton(def, live));
+    const toggle = button('toggle-train-options', 'Options', {
+      'data-train': def.id,
+      'aria-label': `Options for ${def.name}`,
+      'aria-controls': options.id,
+      'aria-expanded': String(open.has(def.id)),
+    });
+    actions.append(reverse, remove, toggle);
+    const head = el('div', { class: 'train-head' });
+    head.append(
       el('strong', {}, def.name),
       el(
         'span',
         { class: 'muted', 'data-testid': 'train-motion', 'data-train-motion': def.id },
         motion,
       ),
-      slider,
-      reverse,
-      remove,
     );
+    item.append(head, slider, actions, options);
     list.append(item);
   }
   host.append(list);
@@ -675,7 +816,7 @@ function renderWreckBadge(badge: HTMLElement, trains: TrainState[]): void {
   const text =
     toppled === 1
       ? '1 train is off the track. Click it to re-rail.'
-      : `${toppled} trains are off the track. Click one, or use Re-rail All.`;
+      : `${toppled} trains are off the track. Click one, or use Re-rail all.`;
   // Screen readers announce every write to a status region, even the same text.
   if (badge.textContent !== text) badge.textContent = text;
 }
@@ -720,7 +861,8 @@ function renderProducts(host: HTMLElement, state: ShellState): void {
   }
   clear(host);
   const rows = productRows(state.workspace.collection, state.productSearch);
-  if (rows.length === 0) {
+  const sets = state.productSearch.trim() ? setRows(state.productSearch) : [];
+  if (rows.length === 0 && sets.length === 0) {
     host.append(
       el(
         'p',
@@ -764,6 +906,92 @@ function renderProducts(host: HTMLElement, state: ShellState): void {
     item.append(input);
     host.append(item);
   }
+  if (sets.length > 0) {
+    host.append(el('h3', {}, 'Boxed sets'), ...sets.map(setCard));
+  }
+}
+
+function renderSets(host: HTMLElement, state: ShellState): void {
+  // The catalog is fixed, so only a new search changes the list.
+  if (host.dataset.search === state.setSearch) return;
+  host.dataset.search = state.setSearch;
+  clear(host);
+  const rows = setRows(state.setSearch);
+  if (rows.length === 0) {
+    host.append(el('p', { class: 'muted' }, 'No sets match that search.'));
+  }
+  for (const row of rows) host.append(setCard(row));
+}
+
+function setCard(row: SetRow): HTMLElement {
+  const item = el('div', { class: 'product-row', 'data-set-row': row.setId });
+  const text = el('div', { class: 'set-text' });
+  const title = el('div', { class: 'set-title' });
+  title.append(el('strong', {}, row.name));
+  text.append(
+    title,
+    el(
+      'span',
+      { class: 'muted' },
+      `${row.maker} · ${row.itemNumber} · ${row.pieceCount} ${row.pieceCount === 1 ? 'piece' : 'pieces'}`,
+    ),
+    el('span', { class: 'muted set-contents' }, row.contents),
+  );
+  if (row.unconfirmedNote) text.append(unconfirmedLine(row.unconfirmedNote));
+  item.append(
+    text,
+    button('add-set', 'Add', {
+      'data-set': row.setId,
+      'aria-label': `Add ${row.name}, ${row.maker} ${row.itemNumber}`,
+    }),
+  );
+  return item;
+}
+
+/** Marks a catalog entry whose source leaves something open, and says what. */
+export function unconfirmedLine(note: string): HTMLElement {
+  const line = el('span', { class: 'unconfirmed' });
+  line.append(el('span', { class: 'badge' }, 'Unconfirmed'), ` ${note}`);
+  return line;
+}
+
+/** Help panel content, from the same list the key handler uses. */
+function shortcutSections(): HTMLElement {
+  const groups = [...new Set(SHORTCUTS.map((row) => row.group))];
+  const sections = groups.map((group) => {
+    const list = el('dl', { class: 'shortcut-list' });
+    for (const row of SHORTCUTS.filter((item) => item.group === group)) {
+      const keys = el('dt');
+      row.keys.forEach((combo, index) => {
+        if (index > 0) keys.append(' or ');
+        combo.forEach((key, part) => {
+          if (part > 0) keys.append('+');
+          keys.append(el('kbd', {}, key));
+        });
+      });
+      list.append(keys, el('dd', {}, row.action));
+    }
+    return helpSection(group, list);
+  });
+  const pointer = el('dl', { class: 'shortcut-list' });
+  for (const row of POINTER_HELP) {
+    pointer.append(el('dt', {}, row.input), el('dd', {}, row.action));
+  }
+  const columns = el('div', { class: 'help-columns' });
+  columns.append(...sections, helpSection('Mouse and touch in 2D', pointer));
+  return columns;
+}
+
+function helpSection(title: string, list: HTMLElement): HTMLElement {
+  const section = el('section');
+  section.append(el('h3', {}, title), list);
+  return section;
+}
+
+function modalActions(...buttons: HTMLElement[]): HTMLElement {
+  const row = el('div', { class: 'modal-actions' });
+  row.append(...buttons);
+  return row;
 }
 
 function renderIssues(host: HTMLElement, state: ShellState): void {
@@ -793,8 +1021,11 @@ function renderIssues(host: HTMLElement, state: ShellState): void {
   host.append(list);
 }
 
-/** `warn` is a wreck message and `overuse` is redrawn from the collection. */
-export type StatusKind = 'info' | 'error' | 'warn' | 'overuse';
+/**
+ * `warn` is a wreck message, `waiting` is safe running holding every train, and
+ * `overuse` is redrawn from the collection.
+ */
+export type StatusKind = 'info' | 'error' | 'warn' | 'waiting' | 'overuse';
 
 export function setStatus(
   status: HTMLElement,

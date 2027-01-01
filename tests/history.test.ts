@@ -86,3 +86,22 @@ describe('editor history scope', () => {
     expect(history.canRedo).toBe(false);
   });
 });
+
+describe('undo depth', () => {
+  it('disables undo once the 40 kept entries are used', () => {
+    const history = new EditorHistory();
+    let doc = createWorkspace(emptyLayout('A'), defaultCollection());
+    for (let i = 0; i < 45; i += 1) history.pushLayout(doc.layouts[0]!);
+    let undos = 0;
+    while (history.canUndo) {
+      const next = history.undo(doc);
+      expect(next).not.toBeNull();
+      doc = next!;
+      undos += 1;
+    }
+    expect(undos).toBe(40);
+    expect(history.undo(doc)).toBeNull();
+    while (history.canRedo) doc = history.redo(doc)!;
+    expect(history.canUndo).toBe(true);
+  });
+});

@@ -11,31 +11,26 @@ export class EditorHistory {
   private readonly redoEntries: UndoEntry[] = [];
 
   get canUndo(): boolean {
-    return this.undoDepth > 0;
+    return this.undoStack.size > 0;
   }
 
   get canRedo(): boolean {
     return this.redoEntries.length > 0;
   }
 
-  private undoDepth = 0;
-
   pushLayout(layout: Layout): void {
     this.undoStack.pushLayout(layout);
-    this.undoDepth += 1;
     this.redoEntries.length = 0;
   }
 
   pushCollection(collection: Collection): void {
     this.undoStack.pushCollection(collection);
-    this.undoDepth += 1;
     this.redoEntries.length = 0;
   }
 
   undo(doc: WorkspaceDocument): WorkspaceDocument | null {
     const next = this.undoStack.undo(doc);
     if (!next) return null;
-    this.undoDepth = Math.max(0, this.undoDepth - 1);
     const entry = replacedByUndo(doc, next);
     if (entry) this.redoEntries.push(entry);
     if (this.redoEntries.length > 40) this.redoEntries.shift();
@@ -47,14 +42,12 @@ export class EditorHistory {
       // Re-seed the undo stack with the state being replaced so undo after redo works.
       if (entry.scope === 'collection') {
         this.undoStack.pushCollection(doc.collection);
-        this.undoDepth += 1;
         return { ...doc, revision: doc.revision + 1, collection: entry.collection };
       }
       const { layoutId, layout } = entry;
       const current = doc.layouts.find((item) => item.id === layoutId);
       if (!current) continue; // The layout was deleted since the undo.
       this.undoStack.pushLayout(current);
-      this.undoDepth += 1;
       return {
         ...doc,
         revision: doc.revision + 1,

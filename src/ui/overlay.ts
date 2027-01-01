@@ -44,6 +44,10 @@ export function drawIssueOverlay(
     const point = worldToScreen(scene, source, issue.x, issue.y);
     ctx.beginPath();
     ctx.arc(point.x, point.y, 11, 0, Math.PI * 2);
+    // A light halo keeps the ring clear of dark and busy backgrounds.
+    ctx.strokeStyle = 'rgb(255 250 243 / 85%)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
     ctx.strokeStyle = COLORS[issue.code];
     ctx.lineWidth = 3;
     ctx.stroke();
