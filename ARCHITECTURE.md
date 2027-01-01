@@ -20,7 +20,8 @@ src/
   commands/      Shared mutations used by the editor and MCP
   train/         Path follower, path history, grade and collision helpers
   persist/       Async store interface, localStorage, IndexedDB
-  editor/        2D scene, view-only 3D scene, app wiring
+  editor/        2D scene, 3D mount, app wiring
+  render3d/      Three.js 3D view: track meshes, trains, camera, 3D editing
   ui/            Toolbar, palette, inspector, dialogs, theme, layout chrome
   main.ts        Browser entry
 mcp/
@@ -64,7 +65,7 @@ Ramp connectors store z and pitch. A descending ramp is the same piece flipped: 
 
 ## 3D view
 
-**3D view** switches to a view-only Three.js scene of the same millimetre poses: table, track boxes with grooves, pegs and sockets, ramps with real rise, buildings, and the running trains. OrbitControls rotate and zoom. Editing stays in the 2D view.
+**3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Orbit, pan, and zoom use OrbitControls. Pieces can be selected, moved, snap-placed, rotated, and deleted in 3D through the shared command layer. Topple animation follows `TrainState.motion` and `WreckPose`, and uses derail/crash impact speed when the host passes simulation events. A toppled vehicle comes to rest on the table beside table-level track, or on top of the piece when the track is elevated (`src/render3d/topplePose.ts`).
 
 Engines are generic blocks with a plain grey front. No faces, logos, or brand marks.
 
@@ -83,10 +84,14 @@ Station, engine shed, and stop can be placed on the table. Placement is refused 
 Useful tools for an AI loading a collection:
 
 - `import_collection` fuzzy-matches messy names and returns unmatched rows
-- `match_products` / `list_products` / `list_catalog`
+- `import_pasted_collection` parses a pasted list such as `4x large curve, 2 brio switch`
+- `match_products` / `list_products` / `list_sets` / `list_catalog`
+- `add_set_to_collection` expands a boxed set into owned piece counts
 - `create_layout`, `list_layouts`, `switch_layout`
-- `place_piece` and `attach_piece` (connector ids, no coordinates required)
-- `toggle_switch`, `get_usage`, `validate_layout`
+- `place_piece`, `attach_piece`, and `attach_chain` (connector ids, no coordinates required)
+- `toggle_switch`, `set_switch`, `get_usage`
+- `validate_layout` calls core `validateLayout` and returns located issues
+- `suggest_layouts` / `load_suggestion` go through `handleSuggestRequest`
 - `run_trains` / `stop_trains`
 
 The browser and MCP share workspace JSON. During `npm run dev`, Vite watches `data/workspace.json` and `data/playback.json`, polls mtimes as a fallback, and pushes updates to the open editor. **Reload MCP file** still works as a manual fallback.
@@ -96,7 +101,7 @@ The browser and MCP share workspace JSON. During `npm run dev`, Vite watches `da
 The open server stays transport-agnostic so the same `createServer(store)` factory can sit behind Streamable HTTP later. A remote deployment would:
 
 1. Keep `createServer(store)` as the tool factory. Do not start stdio from that module. Pass a per-user `WorkspaceStore` and `PlaybackStore`.
-2. Serve it with `createMcpHandler(() => createServer(storeFor(user)))` on a Cloudflare Worker. `handler.fetch` is the Streamable HTTP endpoint (`/mcp`). The handler is stateless: each request builds a fresh server. `POST /mcp` carries JSON-RPC; the Worker does not keep an MCP session.
+2. Serve it with `createMcpHandler(() => createServer(storeFor(user)))` on a Cloudflare Worker. The local scaffold is `mcp/worker.ts` plus `wrangler.jsonc`. `npm run mcp:http` starts `wrangler dev` and serves Streamable HTTP at `/mcp`. The handler is stateless: each request builds a fresh server. `POST /mcp` carries JSON-RPC; the Worker does not keep an MCP session. Local wrangler uses an in-memory store. This repository does not deploy that Worker.
 3. Put OAuth 2.1 in front of that handler with Workers OAuth Provider. MCP clients discover the authorization server from the `401`, sign the user in, and retry with a bearer token. Tools read the signed-in user from the request auth context. Tokens are bound to the exact `/mcp` resource URL.
 4. Store each user's workspace and playback flag in a Durable Object, D1, or KV keyed by the authenticated user id, not by an MCP session id. Corrupt saves stay unchanged. Writes stay serialized per user.
 5. Keep a live link to the open browser: the Worker store publishes workspace and playback revisions, and the signed-in editor subscribes over an authenticated WebSocket or Server-Sent Events channel on the same user id. Locally that link is the Vite file watch plus mtime poll. The open editor never imports a closed sync module; it only consumes workspace JSON.
@@ -109,7 +114,6 @@ Close loop now checks gender, heading, and height, spreads the gap along the con
 
 ## Known limits
 
-- 3D is view-only
 - Collision avoidance stops the trailing train; it does not reroute
 - Measured collection dimensions are stored, not yet meshed
 - Close loop nudges pieces rather than solving a full flex system

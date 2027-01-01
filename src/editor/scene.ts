@@ -17,6 +17,7 @@ import {
 } from '../layout/connections';
 import type { Layout, PlacedPiece } from '../layout/types';
 import { consistPoses, type PathHistory } from '../train/follower';
+import { fitView } from './fit';
 import { drawLabel } from './label';
 
 const WOOD = 0xc9955a;
@@ -96,28 +97,11 @@ export class TrackScene {
   }
 
   fitLayout(layout: Layout): void {
-    if (layout.pieces.length === 0) {
-      this.panX = 0;
-      this.panY = 0;
-      this.viewHeight = 900;
-      this.resize();
-      return;
-    }
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const piece of layout.pieces) {
-      for (const connector of worldConnectors(piece, geometryOf(piece))) {
-        minX = Math.min(minX, connector.position.x);
-        minY = Math.min(minY, connector.position.y);
-        maxX = Math.max(maxX, connector.position.x);
-        maxY = Math.max(maxY, connector.position.y);
-      }
-    }
-    this.panX = (minX + maxX) / 2;
-    this.panY = (minY + maxY) / 2;
-    this.viewHeight = Math.max(280, (maxY - minY) * 1.25, (maxX - minX) * 0.85);
+    const aspect = (this.canvas.clientWidth || 800) / (this.canvas.clientHeight || 600);
+    const view = fitView(layout, aspect);
+    this.panX = view.centerX;
+    this.panY = view.centerY;
+    this.viewHeight = view.viewHeight;
     this.resize();
   }
 

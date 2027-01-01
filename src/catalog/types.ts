@@ -102,7 +102,8 @@ export interface CatalogProduct {
   name: string;
   itemNumber: string;
   typeId: string;
-  wikiUrl: string;
+  /** Optional https page link. Never an image URL. */
+  wikiUrl?: string;
   aliases?: string[];
   measured?: {
     lengthMm?: number;
@@ -113,12 +114,35 @@ export interface CatalogProduct {
   notes?: string;
 }
 
+/** One generic piece inside a boxed set or expansion pack. */
+export interface CatalogSetPiece {
+  typeId: string;
+  quantity: number;
+  productId?: string;
+}
+
+/**
+ * A boxed set or expansion pack. Contents expand into generic piece counts.
+ * Trains, figures, and scenery that are not track are listed in notes, not pieces.
+ */
+export interface CatalogSet {
+  id: string;
+  maker: string;
+  name: string;
+  itemNumber: string;
+  wikiUrl?: string;
+  aliases?: string[];
+  pieces: CatalogSetPiece[];
+  notes?: string;
+}
+
 export interface Catalog {
   version: 1;
   trackFamily: '40mm-wooden';
   pieceTypes: PieceType[];
   brandMappings: BrandMapping[];
   products: CatalogProduct[];
+  sets: CatalogSet[];
 }
 
 export interface LocalConnector extends ConnectorDef {
