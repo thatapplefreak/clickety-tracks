@@ -82,6 +82,7 @@ const pieceSchema = z.object({
   pitch: finite,
   flipped: z.boolean(),
   switchState: z.enum(['main', 'diverge', 'left', 'right']).optional(),
+  switchMode: z.enum(['manual', 'alternate']).optional(),
   geometry: geometrySchema.optional(),
 });
 
@@ -123,6 +124,8 @@ const layoutSchema = z.object({
           lengthMm: finite.positive(),
         }),
       ),
+      speedMmS: finite.positive().optional(),
+      direction: z.union([z.literal(1), z.literal(-1)]).optional(),
     }),
   ),
 });

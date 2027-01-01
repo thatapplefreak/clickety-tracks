@@ -68,6 +68,26 @@ export function chooseRoute(
   return options[0] ?? null;
 }
 
+/** Trailing entry connector for a switch branch, or null on a facing move. */
+export function trailingSwitchState(
+  piece: PlacedPiece,
+  fromConnectorId: string,
+): PlacedPiece['switchState'] | null {
+  if (!piece.geometry.switchable) return null;
+  if (fromConnectorId === 'stem') return null;
+  if (piece.typeId === 'switch_y') {
+    return fromConnectorId === 'right' ? 'right' : 'left';
+  }
+  return fromConnectorId === 'diverge' ? 'diverge' : 'main';
+}
+
+export function nextAlternateState(piece: PlacedPiece): PlacedPiece['switchState'] {
+  if (piece.typeId === 'switch_y') {
+    return piece.switchState === 'right' ? 'left' : 'right';
+  }
+  return piece.switchState === 'diverge' ? 'main' : 'diverge';
+}
+
 export function routeWorldLength(piece: PlacedPiece, route: RouteDef): number {
   return routeLength(transformSegments(piece, route.segments));
 }
