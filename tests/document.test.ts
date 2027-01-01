@@ -17,7 +17,6 @@ import {
 import { pasteError } from '../src/agent/readable';
 import { buildOvalLayout } from '../src/layout/samples';
 import { MemoryStore, parseStored } from '../src/persist/store';
-import { pasteError } from '../src/agent/readable';
 import type { Connection } from '../src/layout/types';
 
 describe('workspace document', () => {
