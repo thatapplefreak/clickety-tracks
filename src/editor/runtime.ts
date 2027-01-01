@@ -22,6 +22,7 @@ import { mountShell, setStatus, type EditorDom, type ShellState } from '../ui/sh
 import { ghostPose } from './ghost';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
+import { createEditor3D } from './editor3d';
 
 const TRAIN_COLORS = [0x3d6ea8, 0x3d8a5a, 0xb08a3c, 0x6b5b4b, 0xa15c38, 0x3d6b62];
 
@@ -69,7 +70,7 @@ export class EditorRuntime {
     this.savesEnabled = savesEnabled;
     this.ui = mountShell(root);
     this.scene = new TrackScene(this.ui.canvas);
-    this.scene3d = new TrackScene3D(this.ui.canvas3d);
+    this.scene3d = new TrackScene3D(this.ui.canvas3d, createEditor3D(this));
     this.prefs = loadPrefs();
     applyTheme(this.prefs.theme, this.prefs.reducedMotion);
     this.selectedId = activeLayout(workspace).pieces[0]?.id ?? null;
@@ -194,8 +195,10 @@ export class EditorRuntime {
     this.view3d = next3d;
     this.drawUi();
     requestAnimationFrame(() => {
-      if (this.view3d) this.scene3d.resize();
-      else this.scene.resize();
+      if (this.view3d) {
+        this.scene3d.resize();
+        this.scene3d.fitLayout(this.layout());
+      } else this.scene.resize();
     });
   }
 
@@ -310,7 +313,6 @@ export class EditorRuntime {
       this.lastEvents = stepped.events;
       this.workspace = stepped.workspace;
     }
-    void this.lastEvents;
     const drawn = this.trains.map((item, index) => {
       const entry: {
         train: TrainState;
@@ -324,8 +326,14 @@ export class EditorRuntime {
       if (historyItem) entry.history = historyItem;
       return entry;
     });
-    if (this.view3d) this.scene3d.render(this.layout(), drawn);
-    else
+    if (this.view3d) {
+      this.scene3d.render(this.layout(), drawn, {
+        selectedId: this.selectedId,
+        ghost: this.ghost,
+        snapOk: this.snapOk,
+        events: this.lastEvents,
+      });
+    } else
       this.scene.render(this.layout(), this.selectedId, this.ghost, this.snapOk, drawn);
     requestAnimationFrame((next) => this.frame(next));
   }
