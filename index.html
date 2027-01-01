@@ -31,6 +31,31 @@
     <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body>
+    <!-- Before #app, which fills the window and would push this out of view. -->
+    <noscript>
+      <div
+        style="
+          box-sizing: border-box;
+          max-width: 400px;
+          margin: 32px auto;
+          padding: 32px 24px;
+          border: 1px solid #e0d3bf;
+          border-radius: 14px;
+          background: #fffdf8;
+          color: #2b241c;
+          font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+          line-height: 1.45;
+          text-align: center;
+        "
+      >
+        <h1 style="margin: 0 0 8px; font-size: 1.25rem">Clickety Tracks</h1>
+        <p style="margin: 0 0 16px">
+          Clickety Tracks needs JavaScript to build and run train layouts. Please turn it
+          on in your browser, then reload this page.
+        </p>
+        <a href="%BASE_URL%legal/" style="color: #345a45">Legal &amp; trademarks</a>
+      </div>
+    </noscript>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

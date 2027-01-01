@@ -82,6 +82,12 @@ describe('legal pages in the build', () => {
         expect(files.has(file), `${href} on /legal/${page}`).toBe(true);
       }
     }
+    // Without JavaScript, the app page shows a note. #app would push it out of view.
+    const [note = '', after = ''] = files.get('index.html')!.split('</noscript>');
+    expect(note).toContain('needs JavaScript');
+    expect(note).toContain('href="/legal/"');
+    expect(after).toContain('<div id="app">');
+
     const licenses = files.get('legal/licenses/index.html')!;
     const text = files.get('THIRD_PARTY_LICENSES.txt')!;
     for (const name of ['rolldown', 'three', 'vite', 'zod']) {
