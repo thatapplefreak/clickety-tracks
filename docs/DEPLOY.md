@@ -13,7 +13,7 @@ Workers Builds installs the dependencies before the build command. No secrets or
 - `build:site` builds for `/` and writes the site to `dist/`, without source maps. The root `wrangler.jsonc` uploads that folder.
 - `npm run build` writes to `dist/` too, with source maps. Do not deploy after it. If that happens, `public/.assetsignore` still keeps `*.map` files from being uploaded.
 - `404.html` is served for any path that does not exist.
-- `public/_headers` sends `no-transform` with every page. Without it, Cloudflare adds its Web Analytics script to the HTML. The pages' security policy blocks that script, and the privacy notice says the site has no analytics. `no-transform` also turns off compression, so `/assets/*` is left out.
+- `public/_headers` makes browsers revalidate pages and assets. Cloudflare Web Analytics is disabled for clicketytracks.app in the Cloudflare dashboard, so Cloudflare does not add its analytics script to the HTML. The privacy notice says the site has no analytics. Pages remain compressed.
 - Routes and custom domains are not in `wrangler.jsonc`. Set them for the Worker in the Cloudflare dashboard.
 
 To check a build locally, run `npm run build:site`, then `npx wrangler deploy --dry-run`. To open it, run `npm run preview`.

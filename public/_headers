@@ -1,10 +1,9 @@
-# The site has no analytics. no-transform stops Cloudflare from adding its Web Analytics script to
-# the pages, which their security policy would block. See docs/DEPLOY.md.
+# The site has no analytics. Cloudflare Web Analytics is disabled for clicketytracks.app in the Cloudflare dashboard.
+# Do not add no-transform: it prevents Cloudflare from compressing the pages. See docs/DEPLOY.md.
 /*
   ! Cache-Control
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Cache-Control: public, max-age=0, must-revalidate
 
-# no-transform also turns off compression, so the scripts and styles keep Cloudflare's default.
 /assets/*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate

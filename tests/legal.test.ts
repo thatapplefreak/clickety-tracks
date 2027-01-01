@@ -115,7 +115,7 @@ describe('legal pages in the build', () => {
 });
 
 describe('legal wording', () => {
-  it('keeps Cloudflare from adding analytics to the pages', () => {
+  it('lets Cloudflare compress the pages while the site has no analytics', () => {
     const rules = readFileSync('public/_headers', 'utf8')
       .split(/^(?=\/)/m)
       .slice(1);
@@ -126,7 +126,7 @@ describe('legal wording', () => {
       ]),
     );
     expect(cacheControl).toEqual({
-      '/*': 'public, max-age=0, must-revalidate, no-transform',
+      '/*': 'public, max-age=0, must-revalidate',
       '/assets/*': 'public, max-age=0, must-revalidate',
     });
     expect(readFileSync('legal/privacy/index.html', 'utf8')).toContain('no analytics');
