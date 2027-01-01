@@ -54,7 +54,7 @@ Engines are generic blocks with a plain grey front. No faces, logos, or brand ma
 
 ## Trains
 
-A new layout starts with two consists. Each train follows the track graph and records a path history so cars keep their own heading. If another engine is within about 96 mm ahead, the trailing train stops.
+A new layout starts with two consists. Each train follows the track graph and records a path history so cars keep their own heading. An open end derails the train: it runs off, tips onto its side, and the cars jackknife. Only a buffer stop halts a train cleanly at a dead end. Two trains crash and topple when they meet, including when their bodies overlap on a level 4-way crossing. A grade-separated pass does not crash. Toppled trains stay put until Re-rail or a click puts them back on the nearest track.
 
 ## Table objects
 
@@ -68,7 +68,7 @@ A future Worker MCP would keep `createServer(store)`, use HTTP, OAuth, and per-u
 
 ## Review fixes
 
-Close loop now checks gender, heading, and height, spreads the gap along the connected chain, and reports failure unless the joint exists. Path history records sub-millimetre steps. Undo restores either the layout or the collection, not both, and does not rewind revisions. Version 1 migration starts from an empty collection and validates the result. MCP writes are serialized and validated. IndexedDB saves no longer also fill localStorage.
+Close loop now checks gender, heading, and height, spreads the gap along the connected chain, and reports failure unless the joint exists. Path history records sub-millimetre steps. Undo restores either the layout or the collection, not both, and does not rewind revisions. Version 1 migration starts from an empty collection, keeps stored connections, and validates the result. MCP writes are serialized and validated. IndexedDB saves no longer also fill localStorage. Geometry is stored once in a catalog snapshot.
 
 ## Known limits
 

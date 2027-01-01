@@ -76,10 +76,11 @@ export function mountShell(root: HTMLElement): EditorDom {
   const speedLabel = el('label');
   speedLabel.append(document.createTextNode('Speed '), speedInput);
   const trainRow = el('div', { class: 'row' });
-  trainRow.append(playButton, speedLabel);
+  trainRow.append(playButton, speedLabel, button('rerail', 'Re-rail'));
   right.append(
     el('h2', {}, 'Train'),
     trainRow,
+    el('p', { class: 'muted' }, 'Click a toppled train to put it back on the track.'),
     el('h2', {}, 'Selected piece'),
     button('rotate', 'Rotate 45°'),
     button('reverse', 'Reverse ends'),

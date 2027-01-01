@@ -60,6 +60,22 @@ export interface TrainDef {
   cars: TrainCar[];
 }
 
+export type TrainMotion = 'running' | 'stopped' | 'derailing' | 'crashing' | 'toppled';
+
+/** View-agnostic pose used by 2D and later 3D wreck animation. */
+export interface WreckPose {
+  kind: TrainCar['kind'];
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  /** Roll onto the side, radians. 0 is upright. */
+  roll: number;
+  yaw: number;
+  sideOffsetMm: number;
+  squash: number;
+}
+
 export interface TrainState {
   id: string;
   pieceId: string;
@@ -67,6 +83,12 @@ export interface TrainState {
   distanceMm: number;
   direction: 1 | -1;
   cars: TrainCar[];
+  motion?: TrainMotion;
+  wreckT?: number;
+  wreck?: WreckPose[];
+  wreckOrigin?: WreckPose[];
+  knockX?: number;
+  knockY?: number;
 }
 
 export interface TableSize {
@@ -119,6 +141,10 @@ export interface WorkspaceDocument {
   format: 'train-table-builder';
   version: 2;
   catalogRevision: string;
+  catalog?: {
+    revision: string;
+    pieces: Record<string, PieceGeometry>;
+  };
   revision: number;
   collection: Collection;
   layouts: Layout[];

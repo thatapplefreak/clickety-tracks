@@ -18,10 +18,7 @@ export function localPoint(piece: PlacedPiece, point: Vec2): Vec2 {
 }
 
 export function worldZ(piece: PlacedPiece, localZ: number, localX = 0): number {
-  // Pitch raises the far end. Connector local z already includes ramp rise, so
-  // pitch is applied only when the piece itself is pitched and local z is flat.
-  const pitched = localZ === 0 ? localX * Math.sin(piece.pitch) : 0;
-  return piece.z + localZ + pitched;
+  return piece.z + localZ + localX * Math.sin(piece.pitch);
 }
 
 export function localHeading(piece: PlacedPiece, heading: number): number {

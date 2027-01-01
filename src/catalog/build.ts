@@ -310,6 +310,29 @@ function makeAdapter(
   };
 }
 
+function makeBuffer(): PieceType {
+  const lengthMm = STRAIGHT_MINI_MM;
+  const half = lengthMm / 2;
+  return {
+    id: 'buffer_stop',
+    name: 'Buffer stop',
+    shortName: 'Buffer',
+    aka: 'bumper',
+    category: 'buffer',
+    connectors: [connectorEnd('a', -half, 0, Math.PI, 'female')],
+    routes: [
+      {
+        id: 'through',
+        from: 'a',
+        to: 'b',
+        via: 'through',
+        segments: [{ kind: 'line', x1: -half, y1: 0, x2: half - 6, y2: 0 }],
+      },
+    ],
+    switchable: false,
+  };
+}
+
 function makeRamp(): PieceType {
   const half = RAMP_LENGTH_MM / 2;
   const pitch = Math.atan2(RAMP_RISE_MM, RAMP_LENGTH_MM);
@@ -380,5 +403,6 @@ export function buildPieceTypes(): PieceType[] {
       'female',
     ),
     makeRamp(),
+    makeBuffer(),
   ];
 }

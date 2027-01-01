@@ -1,0 +1,78 @@
+# Ownership
+
+`cursor/wooden-train-table-prototype-46c6` is the integration branch behind PR #1. Byron reviews that PR. Nothing merges to `main` from this swarm.
+
+Each agent works on its own feature branch off the integration branch, opens a PR into the integration branch, and merges that PR only after CI is green and the branch rebases cleanly.
+
+## Agents and paths
+
+| Agent | Branch | Owns |
+| --- | --- | --- |
+| Core / 2D simulation | `feature/core-sim` | `src/layout`, `src/geometry`, `src/train`, `src/commands`, `src/persist`, the 2D scene renderer, and the private preview |
+| 3D view | `feature/3d-view` | `src/render3d` |
+| UI | `feature/ui` | Toolbar, palette, panels, layout management, styling |
+| MCP and catalog | `feature/mcp-catalog` | `mcp/`, `src/catalog` |
+| Suggestions | `feature/suggestions` | `src/suggest` |
+
+The 2D renderer currently lives in `src/editor/scene.ts`. The 3D view currently lives in `src/editor/scene3d.ts` until `src/render3d` exists. Editor wiring in `src/editor/app.ts` stays with core until the UI agent takes toolbar and panel ownership.
+
+## Shared core APIs
+
+Other agents consume these. Treat them as the contract.
+
+### Workspace and layout types
+
+`src/layout/types.ts`
+
+- `WorkspaceDocument`, `Layout`, `PlacedPiece`, `Connection`, `Collection`
+- `TrainDef` is saved. `TrainState` is runtime-only.
+- `TrainMotion`: `running`, `stopped`, `derailing`, `crashing`, `toppled`
+- `WreckPose`: view-agnostic topple pose (`x`, `y`, `z`, `heading`, `roll`, `yaw`, `sideOffsetMm`, `squash`)
+
+`src/layout/document.ts` parses, migrates, and serializes the v2 workspace. Saves store one catalog snapshot and rehydrate piece geometry on load.
+
+### Command layer
+
+`src/commands/workspace.ts` and `src/commands/undo.ts`
+
+Mutations used by the editor and MCP: `placePiece`, `attachPiece`, `deletePiece`, `updatePiece`, `toggleSwitch`, `closeActiveLoop`, `replaceLayout`, `setCollectionQuantity`, `setCollectionBulk`.
+
+Undo is scoped. A layout undo restores one layout. A collection undo restores the collection. Revisions move forward.
+
+### Geometry and pose
+
+`src/geometry/pose.ts`
+
+- `worldConnector` / `worldConnectors`
+- `worldZ`
+- `localPoint`, `localHeading`
+- `transformSegments`
+
+Units are millimetres. Layout XY is the table plane. `z` is elevation.
+
+### Train state
+
+`src/train/sim.ts`, `src/train/follower.ts`, `src/train/wreck.ts`
+
+- `createTrainsOnLayout`, `stepTrains`, `poseOnTrain`, `consistPoses`
+- Open ends derail. A buffer stop halts a train.
+- Two trains crash on contact, including overlapping bodies on a level 4-way crossing. A grade-separated pass does not crash.
+- `rerailTrain` and `rerailAll` put toppled trains back on the nearest track.
+- Renderers read `TrainState.motion` and `WreckPose`. They do not invent a second simulation.
+
+### Persistence
+
+`src/persist/store.ts`: `WorkspaceStore`, IndexedDB primary store, corrupt saves left unchanged.
+
+## Changing a core API
+
+A core API change must be small, documented in this file or the pull request, and backward compatible.
+
+- Add optional fields. Do not rename or remove a field other agents already read.
+- Keep existing function names and argument order. Add a new function if the behavior changes.
+- If a break is unavoidable, land the compatible shim on the integration branch first, then move consumers.
+- Catalog type IDs and connector IDs are part of the saved workspace. Do not reuse an ID for a different shape.
+
+## Preview
+
+The core agent keeps the private preview current after merges to the integration branch. A first publish still waits for Byron's confirmation.
