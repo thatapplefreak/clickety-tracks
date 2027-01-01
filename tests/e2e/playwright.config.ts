@@ -44,7 +44,10 @@ export default defineConfig({
       // Keep a developer's MCP workspace file from being pushed into the page.
       TRAIN_TABLE_DATA_DIR: path.join(repoRoot, 'node_modules/.cache/e2e-data'),
       // Two servers must not share one dependency cache.
-      TRAIN_TABLE_VITE_CACHE_DIR: path.join(repoRoot, 'node_modules/.cache/e2e-vite'),
+      TRAIN_TABLE_VITE_CACHE_DIR: path.join(
+        repoRoot,
+        `node_modules/.cache/e2e-vite-${port}`,
+      ),
     },
   },
 });
