@@ -26,9 +26,24 @@ export function menu(
   list.append(...items);
   wrap.append(toggle, list);
 
+  // Keep the right-aligned list inside the viewport even when the toolbar wraps.
+  const position = () => {
+    const { right, bottom } = wrap.getBoundingClientRect();
+    const offset = Math.min(0, right - list.offsetWidth - 8);
+    list.style.setProperty('--menu-offset', `${offset}px`);
+    // Allow for the 6px toggle gap and an 8px bottom margin.
+    list.style.setProperty('--menu-space', `${window.innerHeight - bottom - 14}px`);
+  };
   const set = (open: boolean) => {
+    if (open === wrap.classList.contains('open')) return;
     wrap.classList.toggle('open', open);
     toggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      position();
+      window.addEventListener('resize', position);
+    } else {
+      window.removeEventListener('resize', position);
+    }
   };
   const isOpen = () => wrap.classList.contains('open');
   toggle.addEventListener('click', () => set(!isOpen()));
