@@ -17,6 +17,8 @@ import {
 import { pasteError } from '../src/agent/readable';
 import { buildOvalLayout } from '../src/layout/samples';
 import { MemoryStore, parseStored } from '../src/persist/store';
+import { pasteError } from '../src/agent/readable';
+import type { Connection } from '../src/layout/types';
 
 describe('workspace document', () => {
   it('round-trips collection and layout JSON', () => {
@@ -195,6 +197,33 @@ describe('workspace document', () => {
     expect(stored.status).toBe('corrupt');
     expect(stored.error).toBe(expected);
     expect(stored.error).not.toMatch(/"code"|"path"|\n/);
+  });
+
+  it('words a broken joint plainly without its internal id', () => {
+    const cases: [keyof Connection, string][] = [
+      ['aPieceId', 'A joint refers to a piece that is missing from the layout.'],
+      ['aConnectorId', 'A joint refers to an end that is missing from its piece.'],
+    ];
+    for (const [field, message] of cases) {
+      const raw = JSON.parse(serializeWorkspace(createWorkspace(buildOvalLayout()))) as {
+        layouts: { connections: Record<string, unknown>[] }[];
+      };
+      const joint = raw.layouts[0]!.connections[0]!;
+      joint[field] = 'gone';
+      let thrown: unknown;
+      try {
+        parseWorkspace(raw);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(Error);
+      const imported = (thrown as Error).message;
+      expect(imported).toBe(message);
+      expect(imported).not.toMatch(/Connection/);
+      expect(imported).not.toContain(String(joint.id));
+      // The "Use with AI" paste dialog shows the same sentence.
+      expect(pasteError(thrown, true).message).toBe(message);
+    }
   });
 
   it('says when a required part is missing', () => {
