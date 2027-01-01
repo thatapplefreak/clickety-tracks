@@ -13,6 +13,7 @@ import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
 vi.mock('../src/editor/scene', () => ({
   TrackScene: class {
     fitLayout(): void {}
+    refitOnResize(): void {}
     resize(): void {}
     render(): void {}
   },

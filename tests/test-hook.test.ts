@@ -15,6 +15,7 @@ import { beginDerail } from '../src/train/wreck';
 vi.mock('../src/editor/scene', () => ({
   TrackScene: class {
     fitLayout(): void {}
+    refitOnResize(): void {}
     resize(): void {}
     render(): void {}
   },

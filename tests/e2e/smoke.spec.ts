@@ -115,3 +115,42 @@ test('switches between the 2D and 3D views', async ({ page, table }) => {
   await expect(table.canvas2d).toBeVisible();
   await expect(table.canvas3d).toBeHidden();
 });
+
+test('fits the table again on resize until the view is zoomed', async ({
+  page,
+  table,
+}) => {
+  const pieces = await page.evaluate(() => window.__trainTable!.layout().pieces);
+  const canvas = async () => (await table.canvas2d.boundingBox())!;
+  /** Pixels for 100 mm of table. */
+  const scale = async () =>
+    (await table.toScreen(100, 0)).x - (await table.toScreen(0, 0)).x;
+  /** Millimetres of table from the top to the bottom of the canvas. */
+  const viewHeight = async () => ((await canvas()).height / (await scale())) * 100;
+
+  // The canvas is 840 px wide to start with, and 600 px in the narrow window.
+  const wide = await scale();
+  await page.setViewportSize({ width: 600, height: 900 });
+  await expect.poll(scale).toBeLessThan(wide * 0.8);
+  const { x: left, width } = await canvas();
+  for (const piece of pieces) {
+    const { x } = await table.toScreen(piece.x, piece.y);
+    expect(x).toBeGreaterThan(left);
+    expect(x).toBeLessThan(left + width);
+  }
+
+  // Resized while the 2D view is hidden, it fits when it is shown again.
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  await expect.poll(scale).toBeCloseTo(wide, 1);
+
+  await table.canvas2d.hover();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(scale).toBeGreaterThan(wide * 1.02);
+  const zoomed = await viewHeight();
+  await page.setViewportSize({ width: 600, height: 900 });
+  await expect.poll(async () => (await canvas()).width).toBe(600);
+  // A fit would show about a third less of the table's height.
+  await expect.poll(viewHeight).toBeCloseTo(zoomed, -1);
+});
