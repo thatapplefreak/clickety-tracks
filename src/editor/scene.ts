@@ -35,6 +35,7 @@ import {
   nearbyLikeGenderPairs,
   occupiedConnectors,
 } from '../layout/connections';
+import type { RouteDef } from '../catalog/types';
 import type { Layout, PlacedPiece } from '../layout/types';
 import { OBJECT_LIFT_MM } from './pick';
 import { consistPoses, type PathHistory } from '../train/follower';
@@ -421,11 +422,15 @@ export class TrackScene {
     // The span of a lifting bridge is drawn by itself, but the preview shows it all.
     const span = ghost ? null : liftSpan(piece);
     const half = pieceLengthMm(piece) / 2;
+    const ribbonOf = (route: RouteDef) =>
+      sampleElevatedRoute(piece, route.segments, RIBBON_STEP_MM, route);
     const ribbons = span
-      ? [deckBetween(piece, -half, span.fromMm), deckBetween(piece, span.toMm, half)]
-      : type.routes.map((route) =>
-          sampleElevatedRoute(piece, route.segments, RIBBON_STEP_MM, route),
-        );
+      ? [
+          deckBetween(piece, -half, span.fromMm),
+          deckBetween(piece, span.toMm, half),
+          ...type.routes.slice(1).map(ribbonOf),
+        ]
+      : type.routes.map(ribbonOf);
     for (const points of ribbons) {
       parent.add(
         ribbonMesh(points, TRACK_WIDTH_MM, color, ghost ? 0.55 : 1, selected && !ghost),
@@ -483,10 +488,10 @@ export class TrackScene {
 
   private drawLevelHelper(layout: Layout): void {
     const marks = levelMarks(layout);
-    if (!marks.some((mark) => mark.elevated)) return;
-    const levels = [...new Set(marks.map((mark) => Math.round(mark.heightMm)))].sort(
-      (a, b) => a - b,
-    );
+    // A piece with tracks on two levels counts for both.
+    const heights = layout.pieces.flatMap(trackMiddles).map(({ z }) => z);
+    if (!heights.some((z) => z > TABLE_HEIGHT_MM)) return;
+    const levels = [...new Set(heights.map(Math.round))].sort((a, b) => a - b);
     this.trackRoot.add(
       heightLabelAt(
         layout.table.widthMm / 2 - 70,
@@ -787,26 +792,41 @@ function buildingGround(
 ): THREE.Group | null {
   const footprint = footprintOf(piece);
   if (!footprint) return null;
-  const { widthMm, depthMm, color } = footprint;
+  const { widthMm, depthMm, color, annex } = footprint;
+  const ground = { widthMm, depthMm, color, x: 0, y: 0 };
+  const grounds = annex
+    ? [
+        ground,
+        {
+          widthMm: annex.toX - annex.fromX,
+          depthMm: annex.toY - annex.fromY,
+          color: annex.color,
+          x: (annex.fromX + annex.toX) / 2,
+          y: (annex.fromY + annex.toY) / 2,
+        },
+      ]
+    : [ground];
   const edge = selected ? (ghost ? SNAP : SELECT) : COVERED;
   const group = new THREE.Group();
   group.name = 'footprint';
   // The table is at -0.3, and its grid and edge are just above it.
-  for (const [grow, paint, lift] of [
-    [selected ? 8 : 3, edge, 0],
-    [0, color, 0.05],
-  ] as const) {
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(widthMm + grow, depthMm + grow),
-      new THREE.MeshBasicMaterial({
-        color: paint,
-        transparent: ghost,
-        opacity: ghost ? 0.55 : 1,
-      }),
-    );
-    mesh.position.z = lift;
-    if (ghost) mesh.renderOrder = GHOST_ORDER;
-    group.add(mesh);
+  for (const { widthMm: width, depthMm: depth, color: fill, x, y } of grounds) {
+    for (const [grow, paint, lift] of [
+      [selected ? 8 : 3, edge, 0],
+      [0, fill, 0.05],
+    ] as const) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width + grow, depth + grow),
+        new THREE.MeshBasicMaterial({
+          color: paint,
+          transparent: ghost,
+          opacity: ghost ? 0.55 : 1,
+        }),
+      );
+      mesh.position.set(x, y, lift);
+      if (ghost) mesh.renderOrder = GHOST_ORDER;
+      group.add(mesh);
+    }
   }
   group.position.set(piece.x, piece.y, piece.z - 0.1);
   group.rotation.z = piece.rotation;

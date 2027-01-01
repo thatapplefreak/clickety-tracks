@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test, type TrainTable } from './app';
 
@@ -81,4 +82,53 @@ test('raises and lowers the lifting bridge with a click in 3D', async ({
   // The fixed deck, as the span is no longer where it was.
   await click(-70, 76);
   await expect.poll(() => raised(page)).toBe(false);
+});
+
+test('runs a train under a raised bridge on its own lower track', async ({
+  page,
+  table,
+}, testInfo) => {
+  test.slow();
+  await placeBridge(table);
+  const { workspace } = await table.exportWorkspace();
+  const layout = workspace.layouts.find(({ id }) => id === workspace.activeLayoutId)!;
+  const bridge = { ...layout.pieces[0]!, x: 0, y: 0, rotation: 0, raised: true };
+  const straight = (id: string, y: number, rotation: number) => {
+    const { geometry: _geometry, ...pose } = bridge;
+    return { ...pose, id, typeId: 'straight_long', x: 27, y, rotation, raised: false };
+  };
+  const joint = (id: string, end: string) => ({
+    id: `joint-${id}`,
+    aPieceId: id,
+    aConnectorId: 'b',
+    bPieceId: bridge.id,
+    bConnectorId: end,
+    flexMm: 0,
+    flexRad: 0,
+  });
+  const edited = {
+    ...workspace,
+    layouts: [
+      {
+        ...layout,
+        // The train starts on the first piece.
+        pieces: [
+          straight('south', -135, Math.PI / 2),
+          bridge,
+          straight('north', 135, -Math.PI / 2),
+        ],
+        connections: [joint('south', 'a_lower'), joint('north', 'b_lower')],
+        trains: layout.trains.slice(0, 1),
+      },
+    ],
+    activeLayoutId: layout.id,
+  };
+  const path = testInfo.outputPath('under.json');
+  await writeFile(path, JSON.stringify(edited));
+  await table.importWorkspace(path);
+  await table.play();
+  await expect
+    .poll(async () => (await table.train()).pieceId, { timeout: 30_000 })
+    .toBe('north');
+  await expect(page.getByText('came off at the raised bridge')).toHaveCount(0);
 });

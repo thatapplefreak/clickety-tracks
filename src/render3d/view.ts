@@ -37,7 +37,7 @@ import {
 } from './picking';
 import { objectAt } from '../layout/objects';
 import { isRaised } from '../layout/lifting';
-import { createLiftSpan, disposeLiftSpans, LiftSpans } from './liftSpan';
+import { createLiftSpan, createStopSigns, disposeLiftSpans, LiftSpans } from './liftSpan';
 import { createSceneObject, disposeSceneryModels } from './scenery';
 import { createStructure, disposeStructures } from './structures';
 import { createFloor, createTable, disposeTable, setFloorReach } from './table';
@@ -637,7 +637,7 @@ function pieceGroup(
   const structure = createStructure(piece, material);
   if (structure) group.add(structure);
   const span = createLiftSpan(piece, material);
-  if (span) group.add(span);
+  if (span) group.add(span, ...createStopSigns(piece, material));
   applyPieceTransform(group, piece);
   return group;
 }

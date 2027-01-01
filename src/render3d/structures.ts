@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import * as THREE from 'three';
 import {
-  LIFTING_BRIDGE_OPENING_MM,
   RISER_HEIGHT_MM,
   RISER_OPENING_MM,
   SAWMILL_LOWER_Y_MM,
@@ -17,6 +16,7 @@ import { routeLength } from '../geometry/paths';
 import type { PlacedPiece } from '../layout/types';
 import { localHeightAt } from '../geometry/elevatedRoute';
 import { DESTINATION_MODELS, doubleCraneParts, twoLevelSawmillParts } from './buildings';
+import { liftingBridgeParts } from './liftingBridge';
 import { spanHeadroomMm } from './liftSpan';
 import { paintMaterial, WOOD } from './materials';
 import {
@@ -32,7 +32,7 @@ import {
   type Part,
 } from './model';
 import { PAINT } from './paint';
-import { bricks, paneWindow, rect, rubble } from './parts';
+import { rect, rubble } from './parts';
 import { engineShedParts } from './scenery';
 
 /**
@@ -201,74 +201,6 @@ function stoneBridgeParts(length: number, heightAt: (x: number) => number): Part
 
 function copyOf(part: Part): Part {
   return { ...part, geometry: part.geometry.clone() };
-}
-
-/** Brick piers, a hut, and a hand wheel. `liftSpan.ts` has the deck that lifts between them. */
-function liftingBridgeParts(length: number, deck: number): Part[] {
-  const end = length / 2 - 2;
-  const { fromMm, toMm } = LIFTING_BRIDGE_OPENING_MM;
-  const gap: [number, number] = [fromMm, toMm];
-  const side = DECK_HALF_MM + 2;
-  const parts: Part[] = [];
-  for (const [from, to] of [
-    [-end, gap[0]],
-    [gap[1], end],
-  ] as const) {
-    const wide = to - from;
-    const x = (from + to) / 2;
-    const tall = deck - 12;
-    parts.push(
-      block([wide, 10, 58], PAINT.beech, { x, y: 5 }),
-      block([wide - 2, tall, side * 2], PAINT.brickRed, { x, y: 10 + tall / 2 }),
-      block([wide, 4, side * 2 + 3], PAINT.beech, { x, y: deck - 1 }),
-    );
-    for (const turn of [0, Math.PI]) {
-      parts.push(
-        ...place(bricks(wide - 4, tall - 2, PAINT.brickRed), {
-          ry: turn,
-          x,
-          y: 10,
-          z: (turn === 0 ? 1 : -1) * (side + 0.25),
-        }),
-      );
-    }
-    for (const turn of [-1, 1]) {
-      parts.push(
-        ...place(bricks(side * 2 - 3, tall - 2, PAINT.brickRed), {
-          ry: turn * QUARTER,
-          x: x + turn * (wide / 2 - 0.75),
-          y: 10,
-        }),
-      );
-    }
-  }
-  const hut = -end + 15;
-  const back = -side - 17;
-  parts.push(
-    block([32, 10, 34], PAINT.beech, { x: hut, y: 5, z: back }),
-    block([28, 96, 28], PAINT.cream, { x: hut, y: 58, z: back }),
-    block([36, 7, 36], PAINT.roofGreen, { x: hut, y: 108, z: back }, 2),
-    ...[0, QUARTER, Math.PI, -QUARTER].flatMap((ry) =>
-      place(paneWindow(20, 15, PAINT.dark, 0, 90, 14.25), { ry, x: hut, z: back }),
-    ),
-    // Hand wheel on the near side.
-    turned(17, 7, PAINT.beech, { rx: QUARTER, x: hut + 28, y: 32, z: side + 4 }, 28),
-    turned(3, 9, PAINT.beechDark, { rx: QUARTER, x: hut + 20, y: 34, z: side + 11 }, 12),
-  );
-  // White gates with plain red discs, swung clear of the track and of the rising deck.
-  for (const [x, z] of [
-    [gap[0] - 32, side + 3],
-    [gap[1] + 14, -side - 3],
-  ] as const) {
-    parts.push(
-      turned(4.5, 4, PAINT.white, { x, y: deck + 3, z }, 14),
-      turned(2, 34, PAINT.white, { x, y: deck + 20, z }, 10),
-      block([20, 9, 2], PAINT.white, { x: x - 8, y: deck + 30, z }, 0.6),
-      turned(7.5, 3, PAINT.white, { rx: QUARTER, x: x - 8, y: deck + 30, z }, 20),
-      turned(6.2, 3.6, PAINT.signRed, { rx: QUARTER, x: x - 8, y: deck + 30, z }, 20),
-    );
-  }
-  return parts;
 }
 
 /** Dark sleepers and a tapered plate, which carry moulded plastic track. */
@@ -533,7 +465,7 @@ function buildParts(piece: PlacedPiece): Part[] | null {
     case 'bridge':
       if (geometry.peakMm !== undefined) return stoneBridgeParts(length, heightAt);
       if (geometry.typeId === 'bridge_lifting') {
-        return liftingBridgeParts(length, geometry.connectors[0]?.z ?? 0);
+        return liftingBridgeParts(hasSeparateTracks(geometry));
       }
       if (geometry.typeId === 'bridge_grey') return greyBridgeParts(length);
       return geometry.typeId.includes('suspension')

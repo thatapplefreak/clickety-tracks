@@ -45,13 +45,19 @@ test('places, picks, copies, saves and drags the crane and the sawmill', async (
   const crane = async () =>
     (await pieces()).find((piece) => piece.typeId === 'dest_crane')!;
   const before = await crane();
-  // Wait for a frame, which fits the camera to the layout.
+  // Wait for the frames that fit the camera to the layout, until the crane stays in place.
+  let last = { x: NaN, y: NaN };
   await expect
-    .poll(async () => {
-      const box = (await table.canvas3d.boundingBox())!;
-      const at = await table.toScreen(before.x, before.y);
-      return at.x > box.x && at.x < box.x + box.width && at.y > box.y;
-    })
+    .poll(
+      async () => {
+        const box = (await table.canvas3d.boundingBox())!;
+        const at = await table.toScreen(before.x, before.y);
+        const still = Math.hypot(at.x - last.x, at.y - last.y) < 0.5;
+        last = at;
+        return still && at.x > box.x && at.x < box.x + box.width && at.y > box.y;
+      },
+      { intervals: [250] },
+    )
     .toBe(true);
   const from = await table.toScreen(before.x, before.y);
   await page.mouse.move(from.x, from.y);

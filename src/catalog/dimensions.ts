@@ -149,6 +149,30 @@ export const STONE_BRIDGE_RISE_MM = RAMP_RISE_MM;
 export const STONE_BRIDGE_OPENING_MM = 37;
 /** The lifting bridge's opening along the piece. It is a little off the middle. */
 export const LIFTING_BRIDGE_OPENING_MM = { fromMm: -20, toMm: 62 };
+/*
+ * Lifting bridge sizes are estimates from photos, not measurements. In a side photo from the
+ * crank's side, scaled by the 216 mm length, the lower track crosses 28 mm past the middle,
+ * nearer the small pier. In one from the end the base is about 58 mm wide, scaled by its
+ * 76 mm height to the top of the deck. They are rounded to 27 and 54 mm, which keep
+ * the piece on the grid of standard straights.
+ */
+/** Where the lower track crosses, along the piece. */
+export const LIFTING_BRIDGE_LOWER_X_MM = STRAIGHT_MINI_MM / 2;
+/** Width of the one-piece base, and so the length of the lower track through it. */
+export const LIFTING_BRIDGE_WIDTH_MM = STRAIGHT_MINI_MM;
+/** The hut with the green roof, beside the main pier on the side away from the crank. */
+export const LIFTING_BRIDGE_HUT_MM = { fromX: -104, toX: -70, fromY: 27, toY: 57 };
+/**
+ * The two stop signs, by their posts. Each stands on the deck, on the right of a train that
+ * is coming onto the bridge, so one is on the crank's side and the other on the hut's side.
+ * The arm points along +X when the bridge is down, and makes `turnRad` to close the track.
+ */
+export const LIFTING_BRIDGE_SIGNS = [
+  { x: -92, y: -22.5, turnRad: Math.PI / 2 },
+  { x: 82, y: 22.5, turnRad: -Math.PI / 2 },
+] as const;
+/** Reach of a stop sign's arm, most of the way across the track. */
+export const SIGN_ARM_MM = 38;
 /** Gap between the two blocks of a riser. Track and an engine fit through it. */
 export const RISER_OPENING_MM = 48;
 /*
