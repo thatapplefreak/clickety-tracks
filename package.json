@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:site": "npm run build -- --base /clickety-tracks/",
+    "build:site": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && npm run build -- --base /clickety-tracks/ --outDir dist/clickety-tracks",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "mcp": "tsx mcp/stdio.ts",
-    "mcp:http": "wrangler dev"
+    "mcp:http": "wrangler dev -c mcp/wrangler.jsonc"
   },
   "repository": {
     "type": "git",

@@ -18,21 +18,21 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`).
 
-| Script               | What it does                                |
-| -------------------- | ------------------------------------------- |
-| `npm run dev`        | Start the editor                            |
-| `npm run build`      | Typecheck and build the static app          |
-| `npm run build:site` | Build to be served from `/clickety-tracks/` |
-| `npm run preview`    | Preview the production build                |
-| `npm test`           | Run unit tests                              |
-| `npm run test:e2e`   | Run browser tests (see below)               |
-| `npm run lint`       | ESLint                                      |
-| `npm run format`     | Prettier                                    |
-| `npm run mcp`        | Start the local stdio MCP server            |
+| Script               | What it does                                  |
+| -------------------- | --------------------------------------------- |
+| `npm run dev`        | Start the editor                              |
+| `npm run build`      | Typecheck and build the static app            |
+| `npm run build:site` | Build the hosted site for `/clickety-tracks/` |
+| `npm run preview`    | Preview the production build                  |
+| `npm test`           | Run unit tests                                |
+| `npm run test:e2e`   | Run browser tests (see below)                 |
+| `npm run lint`       | ESLint                                        |
+| `npm run format`     | Prettier                                      |
+| `npm run mcp`        | Start the local stdio MCP server              |
 
 The browser tests need Chromium. Install it once with `npx playwright install chromium`. They start their own server, so `npm run dev` can stay open. Run them with `E2E_WIDE_TEXT=1` too after a layout change: it checks that wide system fonts fit. CI runs both.
 
-To serve the app from another folder, set `BASE_PATH` when you build, such as `BASE_PATH=/trains/ npm run build`. It defaults to `/`. To preview `build:site`, run `npm run preview -- --base /clickety-tracks/`.
+To serve the app from another folder, set `BASE_PATH` when you build, such as `BASE_PATH=/trains/ npm run build`. It defaults to `/`. `npm run build:site` writes to `dist/clickety-tracks/`. To preview it, run `npm run preview -- --base /clickety-tracks/ --outDir dist/clickety-tracks`. Hosting is covered in `docs/DEPLOY.md`.
 
 Bundle sizes and load times are in `PERFORMANCE.md`.
 
