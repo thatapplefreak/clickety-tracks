@@ -5,6 +5,7 @@ import { unusedConnectors } from '../src/layout/graph';
 import { validateConnections } from '../src/layout/connections';
 import { makePlacedPiece } from '../src/layout/piece';
 import {
+  handleSuggestRequest,
   inventoryFromCollection,
   layoutIsValid,
   suggest,
@@ -198,6 +199,76 @@ describe('layout suggestions', () => {
     expect(result.unlocks.length).toBeGreaterThan(0);
     expect(result.unlocks[0]?.add.length).toBeGreaterThan(0);
     expect(result.unlocks[0]?.preview.features.closed).toBe(true);
+  });
+
+  it('changes ranking when goal weights change', () => {
+    const simple = suggestLayouts(defaultCollection(), {
+      seed: 3,
+      table: LARGE_TABLE,
+      timeBudgetMs: 600,
+      maxResults: 8,
+      goals: {
+        simplicity: 6,
+        pieceUsage: 0,
+        destinations: 0,
+        switches: 0,
+        hills: 0,
+        figure8s: 0,
+      },
+    });
+    const featured = suggestLayouts(defaultCollection(), {
+      seed: 3,
+      table: LARGE_TABLE,
+      timeBudgetMs: 600,
+      maxResults: 8,
+      goals: {
+        simplicity: 0,
+        destinations: 5,
+        switches: 5,
+        figure8s: 5,
+        hills: 3,
+      },
+    });
+    expect(simple[0]?.breakdown.simplicity ?? 0).toBeGreaterThan(
+      featured[0]?.breakdown.simplicity ?? 0,
+    );
+    expect(
+      (featured[0]?.features.figure8s ?? 0) +
+        (featured[0]?.features.destinations ?? 0) +
+        (featured[0]?.features.hills ?? 0),
+    ).toBeGreaterThan(
+      (simple[0]?.features.figure8s ?? 0) +
+        (simple[0]?.features.destinations ?? 0) +
+        (simple[0]?.features.hills ?? 0),
+    );
+  });
+
+  it('builds a loop from right-hand curves and a bridge oval when those pieces are owned', () => {
+    const right = suggestLayouts(
+      { curve_large_right: 8 },
+      { seed: 1, timeBudgetMs: 300 },
+    );
+    expect(right.length).toBeGreaterThan(0);
+    expect(
+      right[0]?.layout.pieces.every((piece) => piece.typeId === 'curve_large_right'),
+    ).toBe(true);
+
+    const bridge = suggestLayouts(
+      { curve_large: 8, bridge_arch: 1, straight_long: 1 },
+      { seed: 1, timeBudgetMs: 400, maxResults: 8 },
+    );
+    expect(bridge.some((item) => item.used.bridge_arch === 1)).toBe(true);
+  });
+
+  it('handles a worker-style suggestion request', () => {
+    const response = handleSuggestRequest({
+      id: 'req-1',
+      collection: { curve_large: 8 },
+      constraints: { seed: 1, timeBudgetMs: 300 },
+    });
+    expect(response.id).toBe('req-1');
+    expect(response.result?.layouts.length).toBeGreaterThan(0);
+    expect(response.error).toBeUndefined();
   });
 
   it('returns official-style templates when the collection can build them', () => {

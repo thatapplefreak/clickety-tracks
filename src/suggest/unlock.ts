@@ -59,6 +59,28 @@ const UNLOCK_RECIPES: { add: { typeId: string; quantity: number }[]; reason: str
       add: [{ typeId: 'straight_long', quantity: 4 }],
       reason: 'Four long straights stretch a loop into a longer oval.',
     },
+    {
+      add: [{ typeId: 'curve_large_right', quantity: 8 }],
+      reason: 'Eight right-hand large curves complete a closed loop.',
+    },
+    {
+      add: [
+        { typeId: 'bridge_arch', quantity: 1 },
+        { typeId: 'straight_long', quantity: 1 },
+        { typeId: 'curve_large', quantity: 8 },
+      ],
+      reason: 'A bridge deck and a matching straight unlock a bridge oval.',
+    },
+    {
+      add: [
+        { typeId: 'engine_shed_track', quantity: 1 },
+        { typeId: 'switch_left', quantity: 1 },
+        { typeId: 'curve_large', quantity: 8 },
+        { typeId: 'straight_medium', quantity: 3 },
+        { typeId: 'straight_short', quantity: 1 },
+      ],
+      reason: 'An engine-shed track unlocks a shed siding.',
+    },
   ];
 
 export function missingAdds(
