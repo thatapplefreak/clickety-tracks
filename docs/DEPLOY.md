@@ -17,6 +17,12 @@ Workers Builds installs the dependencies before the build command. No secrets or
 
 To check a build locally, run `npm run build:site`, then `npx wrangler deploy --dry-run`. To open it, run `npm run preview`.
 
+## Legal pages
+
+The pages in `legal/` are static and are built into `dist/legal/`. Text marked `TODO-LEGAL` there and in `src/ui/legal.ts` is a placeholder. To check that none is left before a release, run `LEGAL_RELEASE=1 npx vitest run tests/legal.test.ts`. CI does not run that check yet.
+
+The build lists every bundled package on `/legal/licenses/` and in `THIRD_PARTY_LICENSES.txt`. It fails if a package has no license, or one that `build/licenses.ts` does not allow. LGPL and MPL packages are allowed with a warning.
+
 ## Serving from a folder
 
 `npm run build:subfolder` builds for `/clickety-tracks/` and writes to `dist/clickety-tracks/`. Assets are matched against the full URL path, so the folder must have the same name as the path. To open it, run `npm run preview -- --base /clickety-tracks/ --outDir dist/clickety-tracks`. For another folder, set `BASE_PATH`, such as `BASE_PATH=/trains/ npm run build -- --outDir dist/trains`.

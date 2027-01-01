@@ -14,6 +14,7 @@ import { confirmDialog, promptDialog } from './dialogs';
 import { PALETTE_CATEGORIES, paletteRows, type PaletteQuery } from './palette-model';
 import { overuseWarnings } from './palette-model';
 import { icon } from './icons';
+import { legalLine, legalLink } from './legal';
 import { menu } from './menu';
 import { visiblePanels, type UiPrefs } from './prefs';
 import { watchRoom } from './room';
@@ -220,6 +221,7 @@ export function mountShell(root: HTMLElement): EditorDom {
       button('open-suggest', 'Suggest'),
       button('help', 'Shortcuts'),
       button('settings', 'Settings'),
+      legalLink('Legal'),
     ],
     'more-tools',
   );
@@ -441,6 +443,7 @@ export function mountShell(root: HTMLElement): EditorDom {
       button('open-sets', 'Load a set'),
       button('dismiss-onboarding', 'Start building', { class: 'primary' }),
     ),
+    legalLine(),
   );
 
   const collectionDialog = el('dialog', {

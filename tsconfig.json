@@ -13,7 +13,8 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "mcp", "tests", "vite.config.ts", "vitest.config.ts"]
+  "include": ["build", "src", "mcp", "tests", "vite.config.ts", "vitest.config.ts"]
 }
