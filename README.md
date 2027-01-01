@@ -49,13 +49,14 @@ Keyboard shortcuts are ignored while a field is focused. Press `?` for the full 
 
 ```bash
 npm run mcp
+npm run mcp:http
 ```
 
-The stdio server reads and writes `data/workspace.json` (override with `TRAIN_TABLE_DATA_DIR`). Importing `mcp/server.ts` does not start stdio.
+The stdio server reads and writes `data/workspace.json` (override with `TRAIN_TABLE_DATA_DIR`). Importing `mcp/server.ts` does not start stdio. `npm run mcp:http` starts the local Streamable HTTP scaffold with `wrangler dev` at `/mcp`. That Worker is not deployed.
 
-Tools include `list_catalog`, `list_products`, `match_products`, `import_collection`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `switch_layout`, `list_open_connectors`, `place_piece`, `attach_piece`, `remove_piece`, `toggle_switch`, `close_loop`, `get_usage`, `validate_layout`, `validate_workspace`, `run_trains`, `stop_trains`, `import_workspace`, and `export_workspace`.
+Tools include `list_catalog`, `list_products`, `list_sets`, `match_products`, `import_collection`, `import_pasted_collection`, `add_set_to_collection`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `switch_layout`, `list_open_connectors`, `place_piece`, `attach_piece`, `attach_chain`, `remove_piece`, `toggle_switch`, `set_switch`, `close_loop`, `get_usage`, `validate_layout`, `validate_workspace`, `suggest_layouts`, `load_suggestion`, `run_trains`, `stop_trains`, `import_workspace`, and `export_workspace`.
 
-`import_collection` fuzzy-matches messy product names and returns unmatched rows. `attach_piece` joins by connector id, so coordinates are optional.
+`import_collection` fuzzy-matches messy product names and returns unmatched rows. `import_pasted_collection` accepts a pasted list such as `4x large curve, 2 brio switch`. `attach_piece` joins by connector id, so coordinates are optional. Collection-by-product lookups live in `src/catalog/api.ts` and `src/catalog/README.md`.
 
 During `npm run dev`, MCP writes to `data/workspace.json` and `data/playback.json` reach the open editor automatically through a file watch with an mtime poll fallback. **Reload MCP file** remains available.
 
@@ -63,7 +64,7 @@ During `npm run dev`, MCP writes to `data/workspace.json` and `data/playback.jso
 
 Dimensions are millimetres from the public 40 mm wooden-track module. Peg and socket drawing sizes, sources, and assumptions are in `src/catalog/dimensions.ts` and `ARCHITECTURE.md`. Real maker names and item numbers live in `src/catalog/products.json` as plain text with wiki links.
 
-The default crossing is the 108 mm short-straight cross. 116 mm and 45° crossings are also in the catalog, along with inch lengths, bridges, risers, and a 4-way turntable.
+The default crossing is the 108 mm short-straight cross. 116 mm and 45° crossings are also in the catalog, along with inch lengths, bridges, risers, tunnels, and a 4-way turntable. Boxed sets live beside the product rows in `src/catalog/products.json`.
 
 ## License
 

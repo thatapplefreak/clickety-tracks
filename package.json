@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
-    "mcp": "tsx mcp/stdio.ts"
+    "mcp": "tsx mcp/stdio.ts",
+    "mcp:http": "wrangler dev"
   },
   "repository": {
     "type": "git",
@@ -47,6 +48,7 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.79.0",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

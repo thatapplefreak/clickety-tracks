@@ -1,0 +1,63 @@
+# Catalog API
+
+`src/catalog` owns generic 40 mm geometry and the product layer the UI uses for collection-by-product.
+
+Brand names and item numbers are plain text. Wiki links are optional https pages. The catalog stores no logos, brand fonts, or images.
+
+## Import
+
+```ts
+import {
+  listPieceTypes,
+  listCatalogProducts,
+  listCatalogSets,
+  getCatalogProduct,
+  getCatalogSet,
+  expandCatalogSet,
+  matchCatalogQuery,
+  parseCollectionPaste,
+  productsForMaker,
+  setsForMaker,
+} from '../catalog/api';
+```
+
+`src/catalog/catalog.ts` still exports `CATALOG`, `getPieceType`, and `listPieceTypes` for geometry. Prefer `api.ts` for product and set lookups.
+
+## Products
+
+Each product maps one maker item onto a generic `typeId`.
+
+| Field        | Meaning                              |
+| ------------ | ------------------------------------ |
+| `id`         | Stable catalog id, e.g. `brio.33342` |
+| `maker`      | Plain-text maker name                |
+| `name`       | Plain-text product name              |
+| `itemNumber` | Plain-text SKU                       |
+| `typeId`     | Generic piece type                   |
+| `wikiUrl`    | Optional https page                  |
+| `aliases`    | Extra matcher strings                |
+| `measured`   | Optional millimetre notes            |
+
+`listCatalogProducts()`, `getCatalogProduct(id)`, and `productsForMaker(maker)` are the collection-panel lookups.
+
+## Sets
+
+A set is a boxed pack. `pieces` lists generic types and counts. `expandCatalogSet(setId, copies)` returns those counts multiplied by `copies`.
+
+`listCatalogSets()`, `getCatalogSet(id)`, and `setsForMaker(maker)` feed an "add set" control.
+
+Adding a set to a saved collection is a command-layer write. MCP exposes `add_set_to_collection`. The UI should call the same expansion, then `upsertCollectionProduct` / quantity helpers.
+
+## Fuzzy matching
+
+`matchCatalogQuery(query, maker?)` scores products and generic types.
+
+`parseCollectionPaste(text)` splits a pasted list such as `4x large curve, 2 brio switch` and returns `{ matched, unmatched }`. Unmatched lines keep the original text and the top candidates.
+
+## Data files
+
+- `products.json` — products and sets
+- `validateProductFile` — schema, known `typeId`s, https wiki URLs, no image fields
+- `dimensions.ts` — sourced millimetre geometry
+
+To extend the catalog, add a JSON row and run `npm test`. Do not reuse a `typeId` or product `id` for a different shape.

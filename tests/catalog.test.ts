@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { getPieceType, listPieceTypes } from '../src/catalog/catalog';
+import {
+  expandCatalogSet,
+  listCatalogSets,
+  parseCollectionPaste,
+} from '../src/catalog/api';
 import { matchCatalogQuery } from '../src/catalog/match';
 import { listCatalogProducts, validateProductFile } from '../src/catalog/products';
 import { validateCatalog } from '../src/catalog/validate';
@@ -89,5 +94,40 @@ describe('catalog', () => {
     const a = crossing.connectors.find((item) => item.id === 'a')!;
     const c = crossing.connectors.find((item) => item.id === 'c')!;
     expect(Math.hypot(a.x - c.x, a.y - c.y)).toBeGreaterThan(20);
+  });
+
+  it('loads boxed sets and expands them into generic counts', () => {
+    expect(listCatalogSets().length).toBeGreaterThanOrEqual(6);
+    const starter = expandCatalogSet('brio.33773');
+    expect(starter.find((piece) => piece.typeId === 'curve_large')?.quantity).toBe(12);
+    expect(expandCatalogSet('ikea.lillabo.00320054', 2)[0]?.quantity).toBe(24);
+  });
+
+  it('parses a pasted inventory and returns unmatched lines', () => {
+    const parsed = parseCollectionPaste(
+      '4x large curve, 2 brio switch\nmystery plank\nBRIO 33773',
+    );
+    expect(
+      parsed.matched.some((row) => row.typeId === 'curve_large' && row.quantity === 4),
+    ).toBe(true);
+    expect(parsed.matched.some((row) => row.setId === 'brio.33773')).toBe(true);
+    expect(parsed.unmatched.map((row) => row.line)).toContain('mystery plank');
+  });
+
+  it('allows a product row with no wiki link', () => {
+    expect(
+      validateProductFile({
+        version: 1,
+        products: [
+          {
+            id: 'example.plain',
+            maker: 'Example',
+            name: 'Plain straight',
+            itemNumber: 'EX-1',
+            typeId: 'straight_medium',
+          },
+        ],
+      }),
+    ).toEqual([]);
   });
 });
