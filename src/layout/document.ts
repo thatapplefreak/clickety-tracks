@@ -268,7 +268,9 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
       throw new Error(`Unknown piece type in layout: ${typeId}`);
     }
     if (typeof piece.id === 'string') {
-      if (seenIds.has(piece.id)) throw new Error(`Duplicate piece id ${piece.id}`);
+      if (seenIds.has(piece.id)) {
+        throw new Error('Two pieces in this older saved file have the same identifier.');
+      }
       seenIds.add(piece.id);
     }
     if (![piece.x, piece.y, piece.rotation].every((value) => Number.isFinite(value))) {
@@ -381,14 +383,22 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
   const ids = new Set<string>();
   const productIds = new Set(parsed.collection.products.map((product) => product.id));
   for (const layout of parsed.layouts) {
-    if (layoutIds.has(layout.id)) throw new Error(`Duplicate layout id ${layout.id}`);
+    if (layoutIds.has(layout.id)) {
+      throw new Error('Two layouts have the same identifier.');
+    }
     layoutIds.add(layout.id);
     for (const piece of layout.pieces) {
-      if (ids.has(piece.id)) throw new Error(`Duplicate piece id ${piece.id}`);
+      if (ids.has(piece.id)) {
+        throw new Error(
+          `Two pieces have the same identifier. Check the layout "${layout.name}".`,
+        );
+      }
       ids.add(piece.id);
       if (!piece.geometry) throw new Error(`Piece ${piece.id} is missing geometry`);
       if (piece.productId && !productIds.has(piece.productId)) {
-        throw new Error(`Piece ${piece.id} refers to missing product ${piece.productId}`);
+        throw new Error(
+          `A piece in the layout "${layout.name}" refers to a product that is not in the collection.`,
+        );
       }
       if (!tryGetPieceType(piece.typeId) && piece.geometry.typeId !== piece.typeId) {
         throw new Error(`Unknown piece type ${piece.typeId}`);

@@ -14,6 +14,7 @@ import {
   parseWorkspace,
   serializeWorkspace,
 } from '../src/layout/document';
+import { pasteError } from '../src/agent/readable';
 import { buildOvalLayout } from '../src/layout/samples';
 import { MemoryStore, parseStored } from '../src/persist/store';
 
@@ -80,13 +81,79 @@ describe('workspace document', () => {
       layouts: { pieces: { id: string }[] }[];
     };
     dup.layouts[0]!.pieces[1]!.id = dup.layouts[0]!.pieces[0]!.id;
-    expect(() => parseWorkspace(dup)).toThrow(/Duplicate/);
+    expect(() => parseWorkspace(dup)).toThrow(/same identifier/);
 
     const badQty = JSON.parse(serializeWorkspace(workspace)) as {
       collection: { products: { quantity: number }[] };
     };
     badQty.collection.products[0]!.quantity = -3;
     expect(() => parseWorkspace(badQty)).toThrow();
+  });
+
+  it('words duplicate identifiers and missing products plainly', () => {
+    type Raw = {
+      layouts: {
+        id: string;
+        name: string;
+        pieces: { id: string; productId?: string }[];
+      }[];
+    };
+    const workspace = createWorkspace(buildOvalLayout(), defaultCollection());
+    const fresh = () => JSON.parse(serializeWorkspace(workspace)) as Raw;
+    const messageOf = (raw: unknown) => {
+      try {
+        parseWorkspace(raw);
+      } catch (error) {
+        return { file: (error as Error).message, paste: pasteError(error, true).message };
+      }
+      throw new Error('expected parseWorkspace to fail');
+    };
+
+    const dupPiece = fresh();
+    const layout = dupPiece.layouts[0]!;
+    layout.pieces[1]!.id = layout.pieces[0]!.id;
+    const pieceMessage = `Two pieces have the same identifier. Check the layout "${layout.name}".`;
+    expect(messageOf(dupPiece)).toEqual({ file: pieceMessage, paste: pieceMessage });
+
+    const dupLayout = fresh();
+    dupLayout.layouts.push({ ...dupLayout.layouts[0]!, pieces: [] });
+    const layoutMessage = 'Two layouts have the same identifier.';
+    expect(messageOf(dupLayout)).toEqual({ file: layoutMessage, paste: layoutMessage });
+
+    const missing = fresh();
+    missing.layouts[0]!.pieces[0]!.productId = 'nope';
+    const productMessage = `A piece in the layout "${layout.name}" refers to a product that is not in the collection.`;
+    expect(messageOf(missing)).toEqual({ file: productMessage, paste: productMessage });
+
+    for (const result of [
+      messageOf(dupPiece),
+      messageOf(dupLayout),
+      messageOf(missing),
+    ]) {
+      expect(result.file).not.toContain(layout.pieces[0]!.id);
+      expect(result.file).not.toContain(layout.id);
+      expect(result.file).not.toContain('nope');
+    }
+  });
+
+  it('words duplicate piece identifiers in an older file plainly', () => {
+    const piece = { typeId: 'straight_mini', x: 0, y: 0, rotation: 0, flipped: false };
+    const v1 = {
+      format: 'train-table-builder',
+      version: 1,
+      layout: {
+        id: 'layout_old',
+        name: 'Old',
+        pieces: [
+          { ...piece, id: 'p1' },
+          { ...piece, id: 'p1' },
+        ],
+        connections: [],
+      },
+    };
+    expect(() => parseWorkspace(v1)).toThrow(
+      /^Two pieces in this older saved file have the same identifier\.$/,
+    );
   });
 
   it('reports used versus owned counts', () => {
