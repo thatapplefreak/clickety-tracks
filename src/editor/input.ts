@@ -14,7 +14,11 @@ import { ROTATE_STEP, type EditorRuntime } from './runtime';
 
 const PREVENT_DEFAULT = new Set<ShortcutId>(['play', 'undo', 'redo']);
 
-function runShortcut(app: EditorRuntime, shortcut: ShortcutId): void {
+function runShortcut(
+  app: EditorRuntime,
+  shortcut: ShortcutId,
+  target: EventTarget | null,
+): void {
   const piece = app.selectedPiece();
   switch (shortcut) {
     case 'play':
@@ -57,12 +61,19 @@ function runShortcut(app: EditorRuntime, shortcut: ShortcutId): void {
       app.pushUndo();
       void app.commit(deletePiece(app.workspace, piece.id));
       break;
-    case 'cancel':
+    case 'cancel': {
+      const placing = app.placingTypeId !== null || app.placingObjectId !== null;
+      const inCard = target instanceof Node && app.ui.welcome.contains(target);
+      if (!app.prefs.dismissedOnboarding && (inCard || !placing)) {
+        app.dismissWelcome();
+        break;
+      }
       app.placingTypeId = null;
       app.placingObjectId = null;
       app.ghost = null;
       app.drawUi();
       break;
+    }
     case 'redo':
       void app.applyRedo();
       break;
@@ -248,7 +259,7 @@ export function bindInput(app: EditorRuntime): void {
     // Space presses a focused button or link.
     if (shortcut === 'play' && isPressable(event.target)) return;
     if (PREVENT_DEFAULT.has(shortcut)) event.preventDefault();
-    runShortcut(app, shortcut);
+    runShortcut(app, shortcut, event.target);
   });
 
   // The stage also changes size when a panel opens or the toolbar wraps.

@@ -126,15 +126,6 @@ p {
   outline-offset: -3px;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .hidden {
   display: none !important;
 }
@@ -299,6 +290,14 @@ input[type='checkbox'] {
 }
 
 .topbar {
+  grid-area: 1 / 1;
+}
+
+.workspace {
+  grid-area: 2 / 1;
+}
+
+.topbar {
   display: flex;
   align-items: center;
   gap: 8px 10px;
@@ -433,8 +432,11 @@ input[type='checkbox'] {
   margin-left: auto;
 }
 
-/* With room to spare, the More menu is laid out as plain toolbar buttons. */
-@media (min-width: 1400px) {
+/*
+ * With room to spare, the More menu is laid out as plain toolbar buttons. They need
+ * about 1430px, and more with a wider system font.
+ */
+@media (min-width: 1480px) {
   .more-tools .menu-toggle {
     display: none;
   }
@@ -833,6 +835,7 @@ input[type='checkbox'] {
 
 .toasts {
   position: absolute;
+  z-index: 12; /* A warning shows over the welcome card. */
   right: 12px;
   bottom: 84px;
   display: grid;
@@ -860,19 +863,29 @@ input[type='checkbox'] {
 
 /* Welcome card ----------------------------------------------------------- */
 
+/* Shares the workspace's grid cell, over the inspector and clear of the train controls. */
 .welcome {
-  position: fixed;
-  right: 12px;
-  bottom: 12px;
   z-index: 10;
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  grid-area: 2 / 1;
+  align-self: end;
+  justify-self: end;
   gap: 12px;
-  width: min(316px, calc(100% - 24px));
-  padding: 18px;
+  width: clamp(226px, 22vw - 24px, 266px);
+  max-height: calc(100% - 24px);
+  margin: 12px;
+  padding: 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   background: var(--panel);
   box-shadow: var(--shadow);
+}
+
+/* With the inspector closed, the card is over the table, so it sits above the controls. */
+.shell:has(.inspect.collapsed) .welcome {
+  max-height: calc(100% - 132px);
+  margin-bottom: 120px;
 }
 
 .welcome h2 {
@@ -884,7 +897,9 @@ input[type='checkbox'] {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 8px 12px;
+  min-height: 0;
   margin: 0;
+  overflow: auto;
 }
 
 .welcome-steps dt {
@@ -1048,7 +1063,12 @@ input[type='checkbox'] {
   color: var(--warn);
   font-size: var(--text-s);
   font-weight: 600;
-  cursor: help;
+}
+
+.unconfirmed {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8125rem;
 }
 
 .paste-report {
@@ -1114,6 +1134,19 @@ kbd {
 
 /* Narrower windows -------------------------------------------------------- */
 
+/* The inspector is too narrow for the card here, so it goes beside it, on the table. */
+@media (max-width: 1300px) {
+  .welcome {
+    width: 316px;
+    max-height: calc(100% - 132px);
+    margin: 12px calc(clamp(250px, 22vw, 290px) + 12px) 120px 12px;
+  }
+
+  .shell:has(.inspect.collapsed) .welcome {
+    margin-right: 12px;
+  }
+}
+
 @media (max-width: 960px) {
   .topbar {
     flex-wrap: wrap;
@@ -1170,6 +1203,15 @@ kbd {
 
   .piece-card {
     flex: 0 0 264px;
+  }
+
+  /* At the top of the table, in the space above the train controls and the panels. */
+  .welcome,
+  .shell:has(.inspect.collapsed) .welcome {
+    align-self: start;
+    width: min(560px, 100% - 24px);
+    max-height: max(160px, 100% - 34vh - 150px);
+    margin: 12px;
   }
 }
 
@@ -1246,10 +1288,11 @@ kbd {
     display: none;
   }
 
-  .welcome {
-    gap: 10px;
-    width: calc(100% - 24px);
-    padding: 14px;
+  .welcome,
+  .shell:has(.inspect.collapsed) .welcome {
+    gap: 8px;
+    max-height: max(160px, 100% - 36vh - 96px);
+    padding: 12px;
   }
 
   .welcome > .muted {

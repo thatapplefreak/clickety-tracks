@@ -182,15 +182,10 @@ export function bindToolbar(app: EditorRuntime): void {
         );
         app.drawUi();
       } else if (action === 'dismiss-onboarding') {
-        app.prefs = { ...app.prefs, dismissedOnboarding: true };
-        app.persistPrefs();
-        app.drawUi();
-        (app.view3d ? app.ui.canvas3d : app.ui.canvas).focus();
+        app.dismissWelcome();
       } else if (action === 'show-welcome') {
-        app.prefs = { ...app.prefs, dismissedOnboarding: false };
-        app.persistPrefs();
         app.root.querySelector<HTMLDialogElement>('[data-settings]')?.close();
-        app.drawUi();
+        app.showWelcome();
       } else if (action === 'rotate' && app.selectedId) {
         app.pushUndo();
         const piece = app.layout().pieces.find((item) => item.id === app.selectedId)!;

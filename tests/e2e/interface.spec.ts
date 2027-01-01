@@ -17,10 +17,11 @@ test('a first visit opens a running train beside the welcome card', async ({ pag
 });
 
 test('adds an unconfirmed set from the picker', async ({ page, table: _table }) => {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Load a set', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Load a boxed set' });
   await dialog.getByLabel('Search boxed sets').fill('e3777');
-  await expect(dialog.getByText('Unconfirmed')).toHaveAttribute('title', /no radius/);
+  await expect(dialog.getByText(/^Unconfirmed .*no radius/)).toBeVisible();
   await dialog.getByRole('button', { name: /^Add Curve Four-Pack/ }).click();
   await expect(dialog.getByRole('status')).toHaveText(/^Added Curve Four-Pack/);
 });
@@ -33,7 +34,7 @@ test('opens the shortcuts panel with the keyboard', async ({ page, table: _table
   await expect(help).toBeHidden();
 });
 
-for (const width of [1440, 1100, 768, 390]) {
+for (const width of [1480, 1440, 1400, 1100, 768, 390]) {
   test(`keeps every control inside a ${width} px window`, async ({ page, table }) => {
     await page.setViewportSize({ width, height: 844 });
     await expect
@@ -55,5 +56,78 @@ for (const width of [1440, 1100, 768, 390]) {
     await page.getByRole('button', { name: 'Inspect', exact: true }).click();
     await expect(table.inspector).toBeVisible();
     await expect(page.getByRole('complementary', { name: 'Piece palette' })).toBeHidden();
+  });
+}
+
+test('keeps focus on the menu button after its commands', async ({
+  page,
+  table: _table,
+}) => {
+  const toggle = (name: string) => page.getByRole('button', { name, exact: true });
+  const choose = async (menu: string, item: string) => {
+    await toggle(menu).focus();
+    await page.keyboard.press('Enter');
+    await toggle(item).focus();
+    await page.keyboard.press('Enter');
+  };
+  await choose('Layout', 'Duplicate');
+  await expect(toggle('Layout')).toBeFocused();
+  await choose('Layout', 'Clear table');
+  await page.getByRole('dialog', { name: 'Clear table' }).getByText('Cancel').click();
+  await expect(toggle('Layout')).toBeFocused();
+  await choose('More', 'Settings');
+  await page.getByRole('dialog', { name: 'Settings' }).getByText('Done').click();
+  await expect(toggle('More')).toBeFocused();
+});
+
+test('reaches the welcome card first, and closes it with Escape', async ({ page }) => {
+  await page.goto('/');
+  const card = page.getByRole('dialog', { name: 'Welcome to Train Table' });
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('button', { name: 'Load a set' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await expect(page.getByLabel('2D table view')).toBeFocused();
+});
+
+for (const [width, height] of [
+  [1400, 900],
+  [1100, 844],
+  [768, 844],
+  [390, 844],
+  [390, 667],
+] as const) {
+  test(`keeps the welcome card off the controls at ${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    const card = page.getByRole('dialog', { name: 'Welcome to Train Table' });
+    await expect(card.getByRole('button', { name: 'Start building' })).toBeInViewport();
+    const covered = () =>
+      page.evaluate(() => {
+        const box = document.querySelector('.welcome')!.getBoundingClientRect();
+        return [
+          ...document.querySelectorAll(
+            '.topbar button, .topbar select, .train-dock > *, .palette input, .palette button, [data-trains] button',
+          ),
+        ]
+          .filter((node) => node.checkVisibility())
+          .filter((node) => {
+            const it = node.getBoundingClientRect();
+            return (
+              it.left < box.right &&
+              it.right > box.left &&
+              it.top < box.bottom &&
+              it.bottom > box.top
+            );
+          })
+          .map((node) => node.textContent || node.getAttribute('aria-label'));
+      });
+    expect(await covered()).toEqual([]);
+    await page.getByRole('button', { name: 'Inspect', exact: true }).click();
+    expect(await covered()).toEqual([]);
   });
 }

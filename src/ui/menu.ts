@@ -30,7 +30,12 @@ export function menu(
   };
   const isOpen = () => wrap.classList.contains('open');
   toggle.addEventListener('click', () => set(!isOpen()));
-  list.addEventListener('click', () => set(false));
+  list.addEventListener('click', () => {
+    // Hiding a focused item drops its focus. A dialog the item opens also returns focus
+    // to the toggle. Laid out in line, the toggle is hidden and the item keeps focus.
+    if (list.contains(document.activeElement)) toggle.focus();
+    set(false);
+  });
   wrap.addEventListener('focusout', (event) => {
     const next = event.relatedTarget;
     // No next target means a click on something that takes no focus, handled below.

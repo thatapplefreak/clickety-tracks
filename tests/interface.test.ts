@@ -215,8 +215,8 @@ describe('editor', () => {
     click('open-sets');
     expect(app.ui.setsDialog.open).toBe(true);
     const row = find('[data-set-list] [data-set-row="hape.e3777"]');
-    expect(row.querySelector<HTMLElement>('.badge')!.title).toBe(
-      getCatalogSet('hape.e3777')!.notes,
+    expect(row.querySelector('.unconfirmed')!.textContent).toBe(
+      `Unconfirmed ${getCatalogSet('hape.e3777')!.notes}`,
     );
     expect(find('[data-set-row="brio.33773"]').querySelector('.badge')).toBeNull();
     row.querySelector('button')!.click();
@@ -227,15 +227,15 @@ describe('editor', () => {
     expect(app.history.canUndo).toBe(true);
   });
 
-  it('shows the badge in a collection search and after a paste', () => {
+  it('shows the unconfirmed reason in a collection search and after a paste', () => {
     click('open-collection');
     app.productSearch = 'e3777';
     app.drawUi();
     const note = getCatalogSet('hape.e3777')!.notes;
-    expect(find('[data-products] .badge').title).toBe(note);
+    expect(find('[data-products] .unconfirmed').textContent).toContain(note);
     app.ui.pasteBox.value = 'E3777';
     click('import-paste');
-    expect(find('[data-paste-report] .badge').title).toBe(note);
+    expect(find('[data-paste-report] .unconfirmed').textContent).toContain(note);
   });
 
   it('adds an undo when a piece is dragged, not when it is selected', () => {
@@ -273,6 +273,48 @@ describe('editor', () => {
     pointer('pointermove', 100, 104);
     pointer('pointerup', 100, 104);
     expect(app.history.canUndo).toBe(true);
+  });
+
+  it('returns focus to the menu button after a menu command', async () => {
+    const toggle = find('[aria-controls="layout-menu"]');
+    const choose = (action: string) => {
+      toggle.click();
+      const item = find(`#layout-menu [data-action="${action}"]`);
+      item.focus();
+      item.click();
+    };
+    choose('dup-layout');
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await vi.waitFor(() => expect(app.workspace.layouts).toHaveLength(2));
+    // The dialog gives focus back to whatever had it when it opened.
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+    let opener: Element | null = null;
+    showModal.mockImplementation(() => {
+      opener = document.activeElement;
+    });
+    choose('new');
+    showModal.mockRestore();
+    expect(opener).toBe(toggle);
+  });
+
+  it('closes the welcome card with Escape, after any placement', () => {
+    const card = find('[data-onboarding]');
+    const hidden = () => card.classList.contains('hidden');
+    expect(card.compareDocumentPosition(find('.topbar'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    app.placingTypeId = 'straight_long';
+    key('Escape');
+    expect(app.placingTypeId).toBeNull();
+    expect(hidden()).toBe(false);
+    key('Escape');
+    expect(hidden()).toBe(true);
+    expect(loadPrefs().dismissedOnboarding).toBe(true);
+    expect(document.activeElement).toBe(app.ui.canvas);
+    click('show-welcome');
+    expect(document.activeElement).toBe(card);
+    expect(card.textContent).not.toContain('sample');
   });
 
   it('keeps a dismissed card away on the next visit', async () => {
