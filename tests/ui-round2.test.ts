@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { defaultCollection } from '../src/layout/collection';
+import { defaultCollection, quantityOf } from '../src/layout/collection';
 import { buildOvalLayout } from '../src/layout/samples';
 import { makePlacedPiece } from '../src/layout/piece';
 import {
+  addGenericPieces,
   applyPasteMatches,
+  genericOwned,
   matchPaste,
   parseCollectionPaste,
   productRows,
   setCatalogQuantity,
+  unmatchedPasteText,
 } from '../src/ui/collection-model';
 import { runSuggestions } from '../src/ui/suggest-view';
 import { validateEditorLayout } from '../src/ui/validation';
@@ -47,6 +50,56 @@ describe('collection by product', () => {
     );
     expect(medium?.quantity).toBe(5);
     expect(applied.products.some((product) => product.variant === 'catalog')).toBe(true);
+  });
+});
+
+describe('paste quantities', () => {
+  const parse = (text: string) => {
+    const row = matchPaste(text).matched[0];
+    return [row?.line.quantity, row?.match.typeId];
+  };
+
+  it('keeps a leading number that belongs to the piece name', () => {
+    expect(parse('8 inch straight')).toEqual([1, 'straight_8in']);
+    expect(parse('2 8 inch straight')).toEqual([2, 'straight_8in']);
+    expect(parse('3 x 8 inch straight')).toEqual([3, 'straight_8in']);
+  });
+
+  it('reads leading counts up to three digits', () => {
+    expect(parse('12 long straight')).toEqual([12, 'straight_long']);
+    expect(parse('120 long straight')).toEqual([120, 'straight_long']);
+    expect(parse('100 small curve')).toEqual([100, 'curve_small']);
+    expect(parse('3 BRIO 33341')).toEqual([3, 'straight_long']);
+    expect(parse('long straight x 150')).toEqual([150, 'straight_long']);
+  });
+
+  it('leaves only unmatched lines to paste again', () => {
+    const result = matchPaste('12 long straight\n5 zzzz widget\n# note\nqqqq');
+    expect(unmatchedPasteText(result.unmatched)).toBe('5 zzzz widget\nqqqq');
+    expect(unmatchedPasteText(matchPaste('12 long straight').unmatched)).toBe('');
+  });
+});
+
+describe('generic quantities', () => {
+  it('creates a generic entry when a match has none', () => {
+    const collection = { revision: 1, products: [] };
+    const matches = matchPaste('100 small curve').matched;
+    expect(matches[0]?.match.productId).toBeUndefined();
+    const once = applyPasteMatches(collection, matches, 'add');
+    expect(genericOwned(once, 'curve_small')).toBe(100);
+    const twice = applyPasteMatches(once, matches, 'add');
+    expect(twice.products).toHaveLength(1);
+    expect(genericOwned(twice, 'curve_small')).toBe(200);
+  });
+
+  it('adds unlock pieces without counting branded ones twice', () => {
+    const branded = setCatalogQuantity(defaultCollection(), 'brio.33341', 4);
+    const before = quantityOf(branded, 'straight_long');
+    const after = addGenericPieces(branded, [{ typeId: 'straight_long', quantity: 2 }]);
+    expect(quantityOf(after, 'straight_long')).toBe(before + 2);
+    expect(genericOwned(after, 'straight_long')).toBe(
+      genericOwned(branded, 'straight_long') + 2,
+    );
   });
 });
 

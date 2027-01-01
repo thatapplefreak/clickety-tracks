@@ -1,6 +1,11 @@
-import { replaceLayout, setCollectionQuantity } from '../commands/workspace';
+import { replaceLayout } from '../commands/workspace';
 import type { GoalWeights, LayoutSuggestion, UnlockSuggestion } from '../suggest';
-import { applyPasteMatches, matchPaste } from '../ui/collection-model';
+import {
+  addGenericPieces,
+  applyPasteMatches,
+  matchPaste,
+  unmatchedPasteText,
+} from '../ui/collection-model';
 import {
   breakdownLines,
   defaultGoals,
@@ -42,6 +47,8 @@ export class EditorPanels {
         revision: app.workspace.revision + 1,
         collection: applyPasteMatches(app.workspace.collection, result.matched, 'add'),
       };
+      // Keep only what still needs fixing, so a second click cannot import twice.
+      app.ui.pasteBox.value = unmatchedPasteText(result.unmatched);
       void app.persist();
       app.drawUi();
     }
@@ -117,16 +124,11 @@ export class EditorPanels {
     const unlock = this.unlocks[index];
     if (!unlock) return;
     app.history.pushCollection(app.workspace.collection);
-    for (const add of unlock.add) {
-      const owned = app.workspace.collection.products
-        .filter((product) => product.typeId === add.typeId)
-        .reduce((sum, product) => sum + product.quantity, 0);
-      app.workspace = setCollectionQuantity(
-        app.workspace,
-        add.typeId,
-        owned + add.quantity,
-      );
-    }
+    app.workspace = {
+      ...app.workspace,
+      revision: app.workspace.revision + 1,
+      collection: addGenericPieces(app.workspace.collection, unlock.add),
+    };
     await app.persist();
     const ok = await app.ui.confirm(
       'Load unlock layout',
