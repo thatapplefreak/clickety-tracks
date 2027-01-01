@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { getPieceType, tryGetPieceType } from './catalog';
 import { destinationPlan, type PlanRect } from './destinations';
+import { LIFTING_BRIDGE_OPENING_MM } from './dimensions';
 import type { PieceFootprint, PieceType, RouteDef, Underpass } from './types';
 import { localPoint, toLocalPoint } from '../geometry/pose';
 import type { Vec2 } from '../geometry/vec';
 import type { PieceGeometry, PlacedPiece } from '../layout/types';
 
-export const CATALOG_REVISION = '40mm-wooden-2027-01-e';
+export const CATALOG_REVISION = '40mm-wooden-2027-01-f';
 
 export function snapshotGeometry(type: PieceType): PieceGeometry {
   const geometry: PieceGeometry = {
@@ -45,8 +46,13 @@ export function geometryOf(piece: PlacedPiece): PieceGeometry {
  * open underneath. Layouts saved before openings were stored use the catalog's.
  */
 export function underpassOf(piece: PlacedPiece): Underpass | null | undefined {
-  const { underpass } = geometryOf(piece);
-  return underpass === undefined ? tryGetPieceType(piece.typeId)?.underpass : underpass;
+  const geometry = geometryOf(piece);
+  if (geometry.underpass !== undefined) return geometry.underpass;
+  // The first lifting bridges had no track of their own in the opening.
+  if (geometry.typeId === 'bridge_lifting' && !hasSeparateTracks(geometry)) {
+    return LIFTING_BRIDGE_OPENING_MM;
+  }
+  return tryGetPieceType(piece.typeId)?.underpass;
 }
 
 /** One rectangle of ground around a building with several tracks. Only such pieces have it. */
@@ -65,6 +71,15 @@ function groundRects(piece: PlacedPiece): PlanRect[] {
     const x = footprint.widthMm / 2;
     const y = footprint.depthMm / 2;
     rects.push({ fromX: -x, toX: x, fromY: -y, toY: y });
+    if (footprint.annex) {
+      const { fromX, toX, fromY, toY } = footprint.annex;
+      // `localPoint` mirrors a flipped piece, but this part does not change sides.
+      rects.push(
+        piece.flipped
+          ? { fromX, toX, fromY: -toY, toY: -fromY }
+          : { fromX, toX, fromY, toY },
+      );
+    }
   }
   return rects;
 }
@@ -103,7 +118,8 @@ export function distanceToFootprint(piece: PlacedPiece, x: number, y: number): n
 }
 
 /**
- * True when a piece has several tracks that never meet, like the lanes under a crane.
+ * True when a piece has several tracks that never meet, like the lanes under a crane or
+ * the two levels of the lifting bridge.
  * Trains on different ones are as far apart as on two pieces. The tracks of a switch,
  * crossing, or turntable share wood.
  */
@@ -111,7 +127,7 @@ export function hasSeparateTracks({
   category,
   routes,
 }: Pick<PieceType, 'category' | 'routes'>): boolean {
-  return category === 'station' && routes.length > 1;
+  return (category === 'station' || category === 'bridge') && routes.length > 1;
 }
 
 /** The route that has this connector at one of its ends. */

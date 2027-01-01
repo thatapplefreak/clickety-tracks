@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { LIFTING_BRIDGE_OPENING_MM, TRACK_HEIGHT_MM } from '../src/catalog/dimensions';
+import {
+  LIFTING_BRIDGE_OPENING_MM,
+  LIFTING_BRIDGE_SIGNS,
+  TRACK_HEIGHT_MM,
+} from '../src/catalog/dimensions';
 import { setBridgeRaised, toggleBridge } from '../src/commands/bridge';
 import { spawnTrains } from '../src/editor/session';
 import {
@@ -17,7 +21,7 @@ import { createStructure } from '../src/render3d/structures';
 import { paintMaterial } from '../src/render3d/materials';
 import { toppledVehiclePose } from '../src/render3d/topplePose';
 import { consistPoses } from '../src/train/follower';
-import { BRIDGE_STOP_MM } from '../src/train/gap';
+import { BRIDGE_STOP_MM, SIGN_STOP_MM } from '../src/train/gap';
 import { BridgeLifts, LIFT_SECONDS } from '../src/train/lifts';
 import { everyTrainWaiting } from '../src/train/roster';
 import { EditorHistory } from '../src/ui/history';
@@ -31,6 +35,8 @@ import { CAR, ENGINE, FRAME_S, line, Table, trainAt } from './train-layouts';
 /** Distance along the bridge, from its `a` end, to each edge of the opening. */
 const NEAR_MM = 108 + LIFTING_BRIDGE_OPENING_MM.fromMm;
 const FAR_MM = 108 + LIFTING_BRIDGE_OPENING_MM.toMm;
+
+const [NEAR_SIGN, FAR_SIGN] = LIFTING_BRIDGE_SIGNS;
 
 /** Level track with the bridge third in the row, as `p2`. */
 function crossing(raised = true): Layout {
@@ -130,10 +136,10 @@ describe('trains at a raised bridge', () => {
   });
 
   it.each([
-    ['a', 'p1', 1, NEAR_MM - BRIDGE_STOP_MM],
-    ['b', 'p3', -1, FAR_MM + BRIDGE_STOP_MM],
+    ['a', 'p1', 1, 108 + NEAR_SIGN.x - SIGN_STOP_MM],
+    ['b', 'p3', -1, 108 + FAR_SIGN.x + SIGN_STOP_MM],
   ] as const)(
-    'wait with safe running at end %s, and go on when it is down',
+    'wait at the stop sign with safe running at end %s, and go on when it is down',
     (_end, from, direction, stopMm) => {
       const safe = { ...crossing(), safeRunning: true };
       const table = new Table(safe, [trainAt('t', from, 108, { direction })]);

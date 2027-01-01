@@ -3,11 +3,18 @@
 import * as z from 'zod/v4';
 import { tryGetPieceType } from '../catalog/catalog';
 import { CATALOG_REVISION, geometryFromTypeId } from '../catalog/geometry';
+import { upgradeLiftingBridges } from './bridgeUpgrade';
 import { defaultCollection, emptyCollection } from './collection';
 import { rebuildConnections, validateConnections } from './connections';
 import { newId } from './ids';
 import { detachOrphans } from './objects';
-import type { Collection, Layout, PlacedPiece, WorkspaceDocument } from './types';
+import type {
+  Collection,
+  Layout,
+  PieceGeometry,
+  PlacedPiece,
+  WorkspaceDocument,
+} from './types';
 
 export const MAX_IMPORT_BYTES = 1_500_000;
 export const MAX_PIECES = 400;
@@ -394,7 +401,12 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
     throw new Error('activeLayoutId does not match a layout');
   }
   const workspace = parsed as WorkspaceDocument;
-  return { ...workspace, layouts: workspace.layouts.map(detachOrphans) };
+  return {
+    ...workspace,
+    layouts: workspace.layouts.map((layout) =>
+      upgradeLiftingBridges(detachOrphans(layout)),
+    ),
+  };
 }
 
 function hydrateGeometry(raw: unknown): unknown {
@@ -415,6 +427,12 @@ function hydrateGeometry(raw: unknown): unknown {
   };
 }
 
+function sameTracks(a: PieceGeometry, b: PieceGeometry): boolean {
+  const ids = ({ connectors, routes }: PieceGeometry) =>
+    [...connectors, ...routes].map(({ id }) => id).join();
+  return a === b || ids(a) === ids(b);
+}
+
 export function serializeWorkspace(doc: WorkspaceDocument): string {
   const catalogPieces: Record<string, PlacedPiece['geometry']> = {};
   for (const layout of doc.layouts) {
@@ -427,7 +445,12 @@ export function serializeWorkspace(doc: WorkspaceDocument): string {
     catalog: { revision: doc.catalogRevision, pieces: catalogPieces },
     layouts: doc.layouts.map((layout) => ({
       ...layout,
-      pieces: layout.pieces.map(({ geometry: _geometry, ...piece }) => piece),
+      pieces: layout.pieces.map(({ geometry, ...piece }) =>
+        // Pieces of one type share a snapshot, except one placed with other ends or tracks.
+        !geometry || sameTracks(geometry, catalogPieces[piece.typeId]!)
+          ? piece
+          : { ...piece, geometry },
+      ),
     })),
   };
   return `${JSON.stringify(slim, null, 2)}\n`;

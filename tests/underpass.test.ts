@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LIFTING_BRIDGE_OPENING_MM } from '../src/catalog/dimensions';
 import { underpassOf } from '../src/catalog/geometry';
 import { rebuildConnections } from '../src/layout/connections';
 import {
@@ -13,6 +14,7 @@ import type { Layout, PlacedPiece } from '../src/layout/types';
 import { runsThroughWood } from '../src/layout/underpass';
 import { validateLayout } from '../src/layout/validate';
 import { validateSuggestedLayout } from '../src/suggest/validate';
+import { oldLiftingBridge } from './train-layouts';
 
 const ACROSS = Math.PI / 2;
 
@@ -49,7 +51,7 @@ describe('track under solid pieces', () => {
     ['the middle of the stone bridge', 'bridge_stone', 0, CLEAR],
     ['the foot of the stone bridge', 'bridge_stone', 60, BLOCKED],
     ['the middle of the lifting bridge', 'bridge_lifting', 0, BLOCKED],
-    ['the opening of the lifting bridge', 'bridge_lifting', 21, CLEAR],
+    ['the opening of the lifting bridge', 'bridge_lifting', 21, BLOCKED],
     ['the gap in a riser', 'riser_64', 0, CLEAR],
     ['a block of a riser', 'riser_64', 30, BLOCKED],
     ['an open bridge deck', 'bridge_arch', 0, CLEAR],
@@ -59,12 +61,14 @@ describe('track under solid pieces', () => {
   });
 
   it('follows the opening of a turned or flipped bridge', () => {
-    const turned = crossing('bridge_lifting', -21, { rotation: Math.PI });
-    expect(overlaps(turned)).toEqual(CLEAR);
-    expect(overlaps(crossing('bridge_lifting', 21, { rotation: Math.PI }))).toEqual(
-      BLOCKED,
-    );
-    expect(overlaps(crossing('bridge_lifting', 21, { flipped: true }))).toEqual(CLEAR);
+    // Bridges saved without a lower track of their own let other track through.
+    const { geometry } = oldLiftingBridge();
+    const old = (x: number, pose: Partial<PlacedPiece> = {}) =>
+      overlaps(crossing('bridge_lifting', x, { geometry, ...pose }));
+    expect(old(21)).toEqual(CLEAR);
+    expect(old(-21, { rotation: Math.PI })).toEqual(CLEAR);
+    expect(old(21, { rotation: Math.PI })).toEqual(BLOCKED);
+    expect(old(21, { flipped: true })).toEqual(CLEAR);
   });
 
   it('allows track beside, past the end of, over, and far below a hill', () => {
@@ -97,5 +101,8 @@ describe('track under solid pieces', () => {
       expect(underpassOf(loaded)).toEqual(solid.geometry.underpass);
     }
     expect(underpassOf(makePlacedPiece('straight_long'))).toBeUndefined();
+    const old = oldLiftingBridge();
+    delete old.geometry.underpass;
+    expect(underpassOf(old)).toEqual(LIFTING_BRIDGE_OPENING_MM);
   });
 });

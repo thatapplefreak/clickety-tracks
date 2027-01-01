@@ -19,7 +19,7 @@ import {
   poseOnTrain,
   type PathHistory,
 } from './follower';
-import { BRIDGE_STOP_MM, gapAhead, overGap, type OpenTest } from './gap';
+import { gapAhead, overGap, type OpenTest } from './gap';
 import { approachSpeed, BRAKE_MM_S2 } from './roster';
 import { pickBranch, routingOf, usableBranches } from './routing';
 import { clearAhead, occupancyOf, WAIT_GAP_MM, type Clearance } from './safe';
@@ -354,7 +354,7 @@ function driveTrain(
 
   // Safe running also waits at a raised bridge. Without it, the train runs off the edge.
   const gap = others ? gapAhead(ahead.steps, isOpen) : null;
-  const bridgeMm = gap ? Math.max(0, gap.edgeMm - BRIDGE_STOP_MM) : Infinity;
+  const bridgeMm = gap?.stopMm ?? Infinity;
   const heldMm = Math.min(clear.limitMm, bridgeMm);
   const stop = Math.min(stationMm ?? Infinity, heldMm);
   const atBuffer = ahead.endMm !== null && endsAtBuffer(layout, ahead);
