@@ -111,12 +111,12 @@ const HINT_2D =
 const HINT_3D =
   'Drag to look around · right-drag to pan · scroll to zoom · ? all shortcuts';
 
-/** What is being placed and how to stop. Null when nothing is. */
-function placingHint(state: ShellState): string | null {
-  const name = state.placingTypeId
-    ? tryGetPieceType(state.placingTypeId)?.name
-    : OBJECT_PRESETS.find((preset) => preset.id === state.placingObjectId)?.name;
-  return name ? `Placing ${name}. Click to place. Esc or Done to stop.` : null;
+/** Name of the item being placed. Null when nothing is. */
+function placingName(state: ShellState): string | null {
+  return state.placingTypeId
+    ? (tryGetPieceType(state.placingTypeId)?.name ?? null)
+    : (OBJECT_PRESETS.find((preset) => preset.id === state.placingObjectId)?.name ??
+        null);
 }
 
 /** Matches the one-panel layout in style.css. */
@@ -317,7 +317,10 @@ export function mountShell(root: HTMLElement): EditorDom {
   const hint = el('div', { class: 'hint', 'data-hint': '' });
   const doneButton = button('done-placing', 'Done placing', { class: 'primary hidden' });
   const hintBar = el('div', { class: 'hint-bar' });
-  hintBar.append(hint, doneButton);
+  const compactHint = el('span', { class: 'compact-hint' });
+  doneButton.setAttribute('aria-label', 'Done placing');
+  doneButton.replaceChildren('Done', el('span', {}, ' placing'));
+  hintBar.append(hint, compactHint, doneButton);
   const dock = el('div', {
     class: 'train-dock',
     role: 'group',
@@ -350,17 +353,9 @@ export function mountShell(root: HTMLElement): EditorDom {
     'aria-hidden': 'true',
   });
   const toastRoot = el('div', { class: 'toasts', 'aria-live': 'polite' });
-  stage.append(
-    canvas,
-    overlay,
-    view3dSlot,
-    empty,
-    hintBar,
-    dock,
-    wreckBadge,
-    status,
-    toastRoot,
-  );
+  const notices = el('div', { class: 'stage-notices' });
+  notices.append(status, wreckBadge);
+  stage.append(canvas, overlay, view3dSlot, empty, hintBar, dock, notices, toastRoot);
 
   const right = el('aside', {
     class: 'panel inspect',
@@ -643,7 +638,13 @@ export function mountShell(root: HTMLElement): EditorDom {
       state.layout.pieces.length > 0 || placing || state.view3d,
     );
     hint.classList.toggle('hidden', !state.prefs.showHints);
-    hint.textContent = placingHint(state) ?? (state.view3d ? HINT_3D : HINT_2D);
+    const name = placingName(state);
+    compactHint.textContent = name ? `Placing ${name}` : '';
+    hint.textContent = name
+      ? `Placing ${name}. Click to place. Esc or Done to stop.`
+      : state.view3d
+        ? HINT_3D
+        : HINT_2D;
     const panels = visiblePanels(state.prefs, isNarrow());
     left.classList.toggle('collapsed', !panels.left);
     right.classList.toggle('collapsed', !panels.right);
