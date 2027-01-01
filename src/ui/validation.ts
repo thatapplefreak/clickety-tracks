@@ -35,6 +35,23 @@ export function validateEditorLayout(
   }));
 }
 
+/**
+ * Validator that reuses its last result until the layout or collection changes.
+ * Both are replaced rather than edited in place, so identity is enough.
+ */
+export function createLayoutValidator(
+  validate: typeof validateEditorLayout = validateEditorLayout,
+): typeof validateEditorLayout {
+  let last: { layout: Layout; collection: Collection; issues: EditorIssue[] } | null =
+    null;
+  return (layout, collection) => {
+    if (last?.layout !== layout || last.collection !== collection) {
+      last = { layout, collection, issues: validate(layout, collection) };
+    }
+    return last.issues;
+  };
+}
+
 export function issueLabel(code: IssueCode): string {
   switch (code) {
     case 'open':

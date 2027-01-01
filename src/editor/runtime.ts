@@ -21,7 +21,7 @@ import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
 import { mountShell, setStatus, type EditorDom, type ShellState } from '../ui/shell';
 import { drawIssueOverlay } from '../ui/overlay';
-import { validateEditorLayout } from '../ui/validation';
+import { createLayoutValidator } from '../ui/validation';
 import { wreckAlert } from '../ui/wreck-alerts';
 import { ghostPose } from './ghost';
 import { EditorPanels } from './panels';
@@ -62,6 +62,7 @@ export class EditorRuntime {
   productSearch = '';
   histories: PathHistory[];
   savesEnabled: boolean;
+  private readonly validate = createLayoutValidator();
   private lastFrame = performance.now();
 
   private constructor(
@@ -323,7 +324,7 @@ export class EditorRuntime {
       prefs: this.prefs,
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
-      issues: validateEditorLayout(this.layout(), this.workspace.collection),
+      issues: this.validate(this.layout(), this.workspace.collection),
       productSearch: this.productSearch,
     };
   }
@@ -371,7 +372,7 @@ export class EditorRuntime {
         this.ui.overlay,
         this.scene,
         this.ui.canvas,
-        validateEditorLayout(this.layout(), this.workspace.collection),
+        this.validate(this.layout(), this.workspace.collection),
       );
     }
     requestAnimationFrame((next) => this.frame(next));
