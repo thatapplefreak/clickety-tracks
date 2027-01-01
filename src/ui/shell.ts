@@ -353,6 +353,12 @@ export function mountShell(root: HTMLElement): EditorDom {
   };
 }
 
+function publicLabel(piece: { aka?: string; shortName: string }): string {
+  const aka = piece.aka ?? '';
+  if (!aka || /ikea|brio|thomas/i.test(aka)) return piece.shortName;
+  return aka;
+}
+
 function labeled(text: string, control: HTMLElement): HTMLLabelElement {
   const label = el('label', { class: 'stack' });
   label.append(el('span', {}, text), control);
@@ -401,8 +407,8 @@ function renderPalette(host: HTMLElement, state: ShellState): void {
     });
     const meta = el('span', { class: 'piece-meta' });
     meta.append(
-      el('strong', {}, row.piece.shortName),
-      el('span', { class: 'muted' }, row.piece.aka ?? row.piece.name),
+      el('strong', {}, row.piece.name),
+      el('span', { class: 'muted' }, publicLabel(row.piece)),
       el(
         'span',
         { class: row.over ? 'count over' : 'count' },

@@ -12,6 +12,10 @@ export const PALETTE_CATEGORIES: { id: PieceCategory | 'all'; label: string }[] 
   { id: 'ramp', label: 'Ramps' },
   { id: 'adapter', label: 'Adapters' },
   { id: 'buffer', label: 'Buffers' },
+  { id: 'bridge', label: 'Bridges' },
+  { id: 'riser', label: 'Risers' },
+  { id: 'turntable', label: 'Turntables' },
+  { id: 'station', label: 'Stations' },
 ];
 
 export interface PaletteQuery {
