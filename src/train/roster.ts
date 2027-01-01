@@ -80,7 +80,7 @@ export function setTrainOptions(
   options: { speed?: TrainSpeedName | undefined; routing?: TrainRouting | undefined },
 ): Layout {
   if (!layout.trains.some((train) => train.id === trainId)) {
-    throw new Error(`Train not found: ${trainId}`);
+    throw new Error('That train was not found.');
   }
   return {
     ...layout,
