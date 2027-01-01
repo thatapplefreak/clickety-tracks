@@ -29,6 +29,7 @@ Open the URL Vite prints (usually `http://localhost:5173`).
 | `npm test`             | Run unit tests                             |
 | `npm run test:watch`   | Run unit tests in watch mode               |
 | `npm run test:e2e`     | Run browser tests (see below)              |
+| `npm run measure:load` | Compare load times (see `PERFORMANCE.md`)  |
 | `npm run typecheck`    | Typecheck only                             |
 | `npm run lint`         | ESLint                                     |
 | `npm run format`       | Prettier                                   |
