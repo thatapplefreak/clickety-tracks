@@ -1,0 +1,27 @@
+import { CATALOG } from './catalog';
+import { validateProductFile } from './products';
+import raw from './products.json';
+
+export function validateCatalog(): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (const piece of CATALOG.pieceTypes) {
+    if (ids.has(piece.id)) errors.push(`Duplicate piece type ${piece.id}`);
+    ids.add(piece.id);
+    if (piece.connectors.length === 0) {
+      errors.push(`${piece.id} has no connectors`);
+    }
+    const connectorIds = new Set(piece.connectors.map((connector) => connector.id));
+    for (const route of piece.routes) {
+      const deadEnd = piece.category === 'buffer' && route.to === 'b';
+      if (!connectorIds.has(route.from) || (!deadEnd && !connectorIds.has(route.to))) {
+        errors.push(`${piece.id} route ${route.id} names a missing connector`);
+      }
+    }
+    if (piece.switchable && !piece.defaultSwitch) {
+      errors.push(`${piece.id} is switchable without a default`);
+    }
+  }
+  errors.push(...validateProductFile(raw));
+  return errors;
+}

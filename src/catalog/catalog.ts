@@ -1,16 +1,33 @@
 import { buildPieceTypes } from './build';
-import type { Catalog, PieceType } from './types';
+import { loadProductFile } from './products';
+import type { BrandMapping, Catalog, CatalogProduct, PieceType } from './types';
+
+function brandMappingsFrom(products: CatalogProduct[]): BrandMapping[] {
+  return products.map((product) => {
+    const mapping: BrandMapping = {
+      brand: product.maker,
+      sku: product.itemNumber,
+      typeId: product.typeId,
+    };
+    if (product.notes) mapping.notes = product.notes;
+    return mapping;
+  });
+}
+
+const products = loadProductFile().products;
 
 /**
- * Data-driven catalog of generic 40 mm wooden track types.
- * Branded SKUs can be added later through `brandMappings` without changing
- * geometry or the editor.
+ * Data-driven catalog of generic 40 mm wooden track types plus a product
+ * layer that maps real maker names and item numbers onto those types.
+ * Brand names and item numbers are plain text. Wiki links are optional
+ * references; the catalog stores no logos or images.
  */
 export const CATALOG: Catalog = {
   version: 1,
   trackFamily: '40mm-wooden',
   pieceTypes: buildPieceTypes(),
-  brandMappings: [],
+  brandMappings: brandMappingsFrom(products),
+  products,
 };
 
 const byId = new Map(CATALOG.pieceTypes.map((piece) => [piece.id, piece]));
@@ -29,4 +46,8 @@ export function tryGetPieceType(typeId: string): PieceType | undefined {
 
 export function listPieceTypes(): PieceType[] {
   return CATALOG.pieceTypes;
+}
+
+export function listCatalogProducts(): CatalogProduct[] {
+  return CATALOG.products;
 }

@@ -1,15 +1,47 @@
 import {
+  ADAPTER_2IN_MM,
+  BRIDGE_EXTRA_LONG_MM,
+  BRIDGE_LONG_MM,
+  BRIDGE_MEDIUM_MM,
+  BRIDGE_SHORT_MM,
+  BUFFER_LENGTH_MM,
+  BUFFER_LEGACY_LENGTH_MM,
+  CROSSING_45_ARM_MM,
   CROSSING_ARM_MM,
+  CROSSING_H1_ARM_MM,
   CURVE_ANGLE_RAD,
+  CURVE_HALF_ANGLE_RAD,
+  CURVE_IKEA_HALF_CENTERLINE_RADIUS_MM,
+  CURVE_IKEA_LARGE_CENTERLINE_RADIUS_MM,
   CURVE_LARGE_CENTERLINE_RADIUS_MM,
   CURVE_SMALL_CENTERLINE_RADIUS_MM,
+  ENGINE_SHED_TRACK_MM,
+  RAMP_END_LENGTH_MM,
+  RAMP_END_RISE_MM,
   RAMP_LENGTH_MM,
   RAMP_RISE_MM,
+  RISER_HEIGHT_MM,
+  RISER_LENGTH_MM,
+  STATION_TRACK_MM,
+  STRAIGHT_2IN_MM,
+  STRAIGHT_4IN_MM,
+  STRAIGHT_5_75IN_MM,
+  STRAIGHT_6IN_MM,
+  STRAIGHT_8IN_MM,
+  STRAIGHT_8_5IN_MM,
+  STRAIGHT_HALF_MM,
+  STRAIGHT_IKEA_50_MM,
+  STRAIGHT_IKEA_100_MM,
+  STRAIGHT_IKEA_146_MM,
+  STRAIGHT_IKEA_205_MM,
+  STRAIGHT_IKEA_240_MM,
   STRAIGHT_LONG_MM,
   STRAIGHT_MEDIUM_MM,
   STRAIGHT_MINI_MM,
   STRAIGHT_SHORT_MM,
+  SWITCH_SHORT_STRAIGHT_MM,
   SWITCH_STRAIGHT_MM,
+  TURNTABLE_SIZE_MM,
 } from './dimensions';
 import type { ConnectorDef, PathSeg, PieceType, RouteDef } from './types';
 
@@ -57,13 +89,14 @@ function makeStraight(
   shortName: string,
   aka: string,
   lengthMm: number,
+  category: PieceType['category'] = 'straight',
 ): PieceType {
   return {
     id,
     name,
     shortName,
     aka,
-    category: 'straight',
+    category,
     connectors: straightConnectors(lengthMm),
     routes: [straightRoute(lengthMm)],
     switchable: false,
@@ -71,7 +104,7 @@ function makeStraight(
 }
 
 /**
- * Build a 45° curve whose local origin is the midpoint of the two connectors.
+ * Build a curve whose local origin is the midpoint of the two connectors.
  * `turn` is the direction of travel when going from connector `a` to `b`.
  */
 function makeCurve(
@@ -80,9 +113,10 @@ function makeCurve(
   shortName: string,
   radius: number,
   turn: 'left' | 'right',
+  sweepAbs = CURVE_ANGLE_RAD,
+  aka?: string,
 ): PieceType {
-  const sweep = turn === 'left' ? CURVE_ANGLE_RAD : -CURVE_ANGLE_RAD;
-  // Start at the bottom of the circle so a left curve sits above the x axis.
+  const sweep = turn === 'left' ? sweepAbs : -sweepAbs;
   const startAngle = turn === 'left' ? -Math.PI / 2 : Math.PI / 2;
   const cx = 0;
   const cy = turn === 'left' ? radius : -radius;
@@ -127,7 +161,7 @@ function makeCurve(
     },
   ];
 
-  return {
+  const piece: PieceType = {
     id,
     name,
     shortName,
@@ -136,16 +170,26 @@ function makeCurve(
     routes: [{ id: 'through', from: 'a', to: 'b', via: 'through', segments }],
     switchable: false,
   };
+  if (aka) piece.aka = aka;
+  return piece;
 }
 
 /**
- * Left curved switch: 144 mm straight with a large curve grafted on at the
- * female (`stem`) end. Right switch is the same geometry mirrored in y.
+ * Curved switch: a straight with a curve grafted on at the female (`stem`) end.
+ * Right switch is the same geometry mirrored in y.
  */
-function makeCurvedSwitch(side: 'left' | 'right'): PieceType {
-  const length = SWITCH_STRAIGHT_MM;
+function makeCurvedSwitch(
+  side: 'left' | 'right',
+  options: {
+    id: string;
+    name: string;
+    shortName: string;
+    length: number;
+    radius: number;
+  },
+): PieceType {
+  const { length, radius } = options;
   const half = length / 2;
-  const radius = CURVE_LARGE_CENTERLINE_RADIUS_MM;
   const sign = side === 'left' ? 1 : -1;
   const sweep = side === 'left' ? CURVE_ANGLE_RAD : -CURVE_ANGLE_RAD;
 
@@ -192,9 +236,9 @@ function makeCurvedSwitch(side: 'left' | 'right'): PieceType {
   };
 
   return {
-    id: side === 'left' ? 'switch_left' : 'switch_right',
-    name: side === 'left' ? 'Left switch' : 'Right switch',
-    shortName: side === 'left' ? 'Switch L' : 'Switch R',
+    id: options.id,
+    name: options.name,
+    shortName: options.shortName,
     category: 'switch',
     connectors,
     routes: [mainRoute, divergeRoute],
@@ -267,8 +311,6 @@ function makeCrossing(
     connectors: [
       connectorEnd('w', -half, 0, Math.PI, 'female'),
       connectorEnd('e', half, 0, 0, 'male'),
-      // Adjacent arms use opposite genders so a figure-8 lobe can leave one
-      // arm and return on the neighbour with a normal male/female chain.
       connectorEnd('s', 0, -half, -Math.PI / 2, 'male'),
       connectorEnd('n', 0, half, Math.PI / 2, 'female'),
     ],
@@ -292,32 +334,189 @@ function makeCrossing(
   };
 }
 
+/** 45° criss-cross, 144 mm arms. Source: woodenrailway.info track H2. */
+function makeCrossing45(): PieceType {
+  const half = CROSSING_45_ARM_MM / 2;
+  const diag = half * Math.SQRT1_2;
+  return {
+    id: 'crossing_45',
+    name: '45° criss-cross (144 mm)',
+    shortName: 'Cross 45',
+    aka: '144 mm',
+    category: 'crossing',
+    connectors: [
+      connectorEnd('w', -half, 0, Math.PI, 'female'),
+      connectorEnd('e', half, 0, 0, 'male'),
+      connectorEnd('sw', -diag, -diag, Math.PI + Math.PI / 4, 'male'),
+      connectorEnd('ne', diag, diag, Math.PI / 4, 'female'),
+    ],
+    routes: [
+      {
+        id: 'we',
+        from: 'w',
+        to: 'e',
+        via: 'through',
+        segments: [{ kind: 'line', x1: -half, y1: 0, x2: half, y2: 0 }],
+      },
+      {
+        id: 'diag',
+        from: 'sw',
+        to: 'ne',
+        via: 'through',
+        segments: [{ kind: 'line', x1: -diag, y1: -diag, x2: diag, y2: diag }],
+      },
+    ],
+    switchable: false,
+  };
+}
+
 function makeAdapter(
   id: string,
   name: string,
   shortName: string,
   gender: ConnectorDef['gender'],
+  lengthMm = STRAIGHT_MINI_MM,
+  aka = '54 mm',
 ): PieceType {
   return {
     id,
     name,
     shortName,
-    aka: '54 mm',
+    aka,
     category: 'adapter',
-    connectors: straightConnectors(STRAIGHT_MINI_MM, gender, gender),
-    routes: [straightRoute(STRAIGHT_MINI_MM)],
+    connectors: straightConnectors(lengthMm, gender, gender),
+    routes: [straightRoute(lengthMm)],
     switchable: false,
   };
 }
 
-function makeBuffer(): PieceType {
-  const lengthMm = STRAIGHT_MINI_MM;
+function makeBuffer(
+  id: string,
+  name: string,
+  shortName: string,
+  lengthMm: number,
+  gender: ConnectorDef['gender'] = 'female',
+): PieceType {
+  const half = lengthMm / 2;
+  const heading = gender === 'female' ? Math.PI : 0;
+  const x = gender === 'female' ? -half : half;
+  return {
+    id,
+    name,
+    shortName,
+    aka: 'bumper',
+    category: 'buffer',
+    connectors: [connectorEnd('a', x, 0, heading, gender)],
+    routes: [
+      {
+        id: 'through',
+        from: 'a',
+        to: 'b',
+        via: 'through',
+        segments: [{ kind: 'line', x1: -half, y1: 0, x2: half - 6, y2: 0 }],
+      },
+    ],
+    switchable: false,
+  };
+}
+
+function makeRamp(
+  id: string,
+  name: string,
+  shortName: string,
+  lengthMm: number,
+  riseMm: number,
+  aka: string,
+): PieceType {
+  const half = lengthMm / 2;
+  const pitch = Math.atan2(riseMm, lengthMm);
+  return {
+    id,
+    name,
+    shortName,
+    aka,
+    category: 'ramp',
+    connectors: straightConnectors(lengthMm, 'female', 'male', 0, riseMm, pitch),
+    routes: [
+      {
+        id: 'through',
+        from: 'a',
+        to: 'b',
+        via: 'through',
+        segments: [{ kind: 'line', x1: -half, y1: 0, x2: half, y2: 0 }],
+      },
+    ],
+    switchable: false,
+    riseMm,
+  };
+}
+
+function makeRiser(): PieceType {
+  return {
+    id: 'riser_64',
+    name: 'Elevated straight on 64 mm risers',
+    shortName: 'Riser 64',
+    aka: '64 mm',
+    category: 'riser',
+    connectors: straightConnectors(
+      RISER_LENGTH_MM,
+      'female',
+      'male',
+      RISER_HEIGHT_MM,
+      RISER_HEIGHT_MM,
+    ),
+    routes: [straightRoute(RISER_LENGTH_MM)],
+    switchable: false,
+  };
+}
+
+/**
+ * 4-way turntable. Deck is 162 mm, matching the published mechanical
+ * turntable size. `main` aligns east-west; `diverge` aligns north-south.
+ */
+function makeTurntable(): PieceType {
+  const half = TURNTABLE_SIZE_MM / 2;
+  return {
+    id: 'turntable_4way',
+    name: '4-way turntable',
+    shortName: 'Turntable',
+    aka: '162 mm',
+    category: 'turntable',
+    connectors: [
+      connectorEnd('w', -half, 0, Math.PI, 'female'),
+      connectorEnd('e', half, 0, 0, 'male'),
+      connectorEnd('s', 0, -half, -Math.PI / 2, 'male'),
+      connectorEnd('n', 0, half, Math.PI / 2, 'female'),
+    ],
+    routes: [
+      {
+        id: 'we',
+        from: 'w',
+        to: 'e',
+        via: 'main',
+        segments: [{ kind: 'line', x1: -half, y1: 0, x2: half, y2: 0 }],
+      },
+      {
+        id: 'ns',
+        from: 's',
+        to: 'n',
+        via: 'diverge',
+        segments: [{ kind: 'line', x1: 0, y1: -half, x2: 0, y2: half }],
+      },
+    ],
+    switchable: true,
+    defaultSwitch: 'main',
+  };
+}
+
+function makeEngineShedTrack(): PieceType {
+  const lengthMm = ENGINE_SHED_TRACK_MM;
   const half = lengthMm / 2;
   return {
-    id: 'buffer_stop',
-    name: 'Buffer stop',
-    shortName: 'Buffer',
-    aka: 'bumper',
+    id: 'engine_shed_track',
+    name: 'Engine shed track',
+    shortName: 'Shed track',
+    aka: '144 mm dead end',
     category: 'buffer',
     connectors: [connectorEnd('a', -half, 0, Math.PI, 'female')],
     routes: [
@@ -333,55 +532,107 @@ function makeBuffer(): PieceType {
   };
 }
 
-function makeRamp(): PieceType {
-  const half = RAMP_LENGTH_MM / 2;
-  const pitch = Math.atan2(RAMP_RISE_MM, RAMP_LENGTH_MM);
-  return {
-    id: 'ramp_ascending',
-    name: 'Ascending ramp',
-    shortName: 'Ramp',
-    aka: `rises ${RAMP_RISE_MM} mm`,
-    category: 'ramp',
-    connectors: straightConnectors(
-      RAMP_LENGTH_MM,
-      'female',
-      'male',
-      0,
-      RAMP_RISE_MM,
-      pitch,
-    ),
-    routes: [
-      {
-        id: 'through',
-        from: 'a',
-        to: 'b',
-        via: 'through',
-        segments: [{ kind: 'line', x1: -half, y1: 0, x2: half, y2: 0 }],
-      },
-    ],
-    switchable: false,
-    riseMm: RAMP_RISE_MM,
-  };
-}
-
 export function buildPieceTypes(): PieceType[] {
   return [
-    makeStraight('straight_long', 'Long straight', 'Long', '~8 in', STRAIGHT_LONG_MM),
+    makeStraight(
+      'straight_long',
+      'Long straight',
+      'Long',
+      '216 mm / ~8.5 in',
+      STRAIGHT_LONG_MM,
+    ),
     makeStraight(
       'straight_medium',
       'Medium straight',
       'Medium',
-      '~6 in',
+      '144 mm / ~5.5 in',
       STRAIGHT_MEDIUM_MM,
     ),
-    makeStraight('straight_short', 'Short straight', 'Short', '~4 in', STRAIGHT_SHORT_MM),
-    makeStraight('straight_mini', 'Mini straight', 'Mini', '~2 in', STRAIGHT_MINI_MM),
+    makeStraight(
+      'straight_short',
+      'Short straight',
+      'Short',
+      '108 mm / ~4.25 in',
+      STRAIGHT_SHORT_MM,
+    ),
+    makeStraight(
+      'straight_mini',
+      'Mini straight',
+      'Mini',
+      '54 mm / ~2 in',
+      STRAIGHT_MINI_MM,
+    ),
+    makeStraight('straight_half', 'Half straight', 'Half', '72 mm', STRAIGHT_HALF_MM),
+    makeStraight('straight_2in', '2 inch straight', '2 in', '50.8 mm', STRAIGHT_2IN_MM),
+    makeStraight('straight_4in', '4 inch straight', '4 in', '101.6 mm', STRAIGHT_4IN_MM),
+    makeStraight(
+      'straight_5_75in',
+      '5 3/4 inch straight',
+      '5.75 in',
+      '146.05 mm',
+      STRAIGHT_5_75IN_MM,
+    ),
+    makeStraight('straight_6in', '6 inch straight', '6 in', '152.4 mm', STRAIGHT_6IN_MM),
+    makeStraight('straight_8in', '8 inch straight', '8 in', '203.2 mm', STRAIGHT_8IN_MM),
+    makeStraight(
+      'straight_8_5in',
+      '8.5 inch straight',
+      '8.5 in',
+      '215.9 mm',
+      STRAIGHT_8_5IN_MM,
+    ),
+    makeStraight(
+      'straight_ikea_50',
+      '50 mm straight',
+      '50 mm',
+      'IKEA family',
+      STRAIGHT_IKEA_50_MM,
+    ),
+    makeStraight(
+      'straight_ikea_100',
+      '100 mm straight',
+      '100 mm',
+      'IKEA family',
+      STRAIGHT_IKEA_100_MM,
+    ),
+    makeStraight(
+      'straight_ikea_146',
+      '146 mm straight',
+      '146 mm',
+      'IKEA family',
+      STRAIGHT_IKEA_146_MM,
+    ),
+    makeStraight(
+      'straight_ikea_205',
+      '205 mm straight',
+      '205 mm',
+      'IKEA family',
+      STRAIGHT_IKEA_205_MM,
+    ),
+    makeStraight(
+      'straight_ikea_240',
+      '240 mm straight',
+      '240 mm',
+      'IKEA family',
+      STRAIGHT_IKEA_240_MM,
+    ),
     makeCurve(
       'curve_large',
       'Large curve',
       'Large curve',
       CURVE_LARGE_CENTERLINE_RADIUS_MM,
       'left',
+      CURVE_ANGLE_RAD,
+      'R 202 mm',
+    ),
+    makeCurve(
+      'curve_large_right',
+      'Large curve right',
+      'Large R',
+      CURVE_LARGE_CENTERLINE_RADIUS_MM,
+      'right',
+      CURVE_ANGLE_RAD,
+      'R 202 mm',
     ),
     makeCurve(
       'curve_small',
@@ -389,12 +640,105 @@ export function buildPieceTypes(): PieceType[] {
       'Small curve',
       CURVE_SMALL_CENTERLINE_RADIUS_MM,
       'left',
+      CURVE_ANGLE_RAD,
+      'R 110 mm',
     ),
-    makeCurvedSwitch('left'),
-    makeCurvedSwitch('right'),
+    makeCurve(
+      'curve_small_right',
+      'Small curve right',
+      'Small R',
+      CURVE_SMALL_CENTERLINE_RADIUS_MM,
+      'right',
+      CURVE_ANGLE_RAD,
+      'R 110 mm',
+    ),
+    makeCurve(
+      'curve_ikea_large',
+      'Large curve, 185 mm inner',
+      'IKEA large',
+      CURVE_IKEA_LARGE_CENTERLINE_RADIUS_MM,
+      'left',
+      CURVE_ANGLE_RAD,
+      'R 205 mm',
+    ),
+    makeCurve(
+      'curve_half_22',
+      'Half curve 22.5°',
+      'Half curve',
+      CURVE_IKEA_HALF_CENTERLINE_RADIUS_MM,
+      'left',
+      CURVE_HALF_ANGLE_RAD,
+      '22.5° / R 200 mm',
+    ),
+    makeCurvedSwitch('left', {
+      id: 'switch_left',
+      name: 'Left switch',
+      shortName: 'Switch L',
+      length: SWITCH_STRAIGHT_MM,
+      radius: CURVE_LARGE_CENTERLINE_RADIUS_MM,
+    }),
+    makeCurvedSwitch('right', {
+      id: 'switch_right',
+      name: 'Right switch',
+      shortName: 'Switch R',
+      length: SWITCH_STRAIGHT_MM,
+      radius: CURVE_LARGE_CENTERLINE_RADIUS_MM,
+    }),
+    makeCurvedSwitch('left', {
+      id: 'switch_left_short',
+      name: 'Short left switch',
+      shortName: 'Short sw L',
+      length: SWITCH_SHORT_STRAIGHT_MM,
+      radius: CURVE_SMALL_CENTERLINE_RADIUS_MM,
+    }),
+    makeCurvedSwitch('right', {
+      id: 'switch_right_short',
+      name: 'Short right switch',
+      shortName: 'Short sw R',
+      length: SWITCH_SHORT_STRAIGHT_MM,
+      radius: CURVE_SMALL_CENTERLINE_RADIUS_MM,
+    }),
     makeYSwitch(),
     makeCrossing('crossing', '4-way crossing (108 mm)', 'Crossing', CROSSING_ARM_MM),
-    makeCrossing('crossing_116', '4-way crossing (116 mm)', 'Cross 116', 116),
+    makeCrossing(
+      'crossing_116',
+      '4-way crossing (116 mm)',
+      'Cross 116',
+      CROSSING_H1_ARM_MM,
+    ),
+    makeCrossing45(),
+    makeStraight(
+      'bridge_tied_arch',
+      'Tied-arch bridge deck',
+      'Bridge 144',
+      '144 mm span',
+      BRIDGE_SHORT_MM,
+      'bridge',
+    ),
+    makeStraight(
+      'bridge_arch',
+      'Arch bridge deck',
+      'Bridge 216',
+      '216 mm span',
+      BRIDGE_MEDIUM_MM,
+      'bridge',
+    ),
+    makeStraight(
+      'bridge_double_suspension',
+      'Double suspension bridge deck',
+      'Bridge 324',
+      '324 mm span',
+      BRIDGE_LONG_MM,
+      'bridge',
+    ),
+    makeStraight(
+      'bridge_suspension',
+      'Suspension bridge deck',
+      'Bridge 360',
+      '360 mm span',
+      BRIDGE_EXTRA_LONG_MM,
+      'bridge',
+    ),
     makeAdapter('adapter_male_male', 'Male-male adapter', 'M-M adapter', 'male'),
     makeAdapter(
       'adapter_female_female',
@@ -402,7 +746,65 @@ export function buildPieceTypes(): PieceType[] {
       'F-F adapter',
       'female',
     ),
-    makeRamp(),
-    makeBuffer(),
+    makeAdapter(
+      'adapter_male_male_2in',
+      '2 inch male-male adapter',
+      'M-M 2 in',
+      'male',
+      ADAPTER_2IN_MM,
+      '50.8 mm',
+    ),
+    makeAdapter(
+      'adapter_female_female_2in',
+      '2 inch female-female adapter',
+      'F-F 2 in',
+      'female',
+      ADAPTER_2IN_MM,
+      '50.8 mm',
+    ),
+    makeAdapter(
+      'adapter_lionel_2in',
+      '2 inch system adapter',
+      'Lionel 2 in',
+      'female',
+      ADAPTER_2IN_MM,
+      '50.8 mm',
+    ),
+    makeRamp(
+      'ramp_ascending',
+      'Ascending ramp',
+      'Ramp',
+      RAMP_LENGTH_MM,
+      RAMP_RISE_MM,
+      `rises ${RAMP_RISE_MM} mm`,
+    ),
+    makeRamp(
+      'ramp_end',
+      'Track-to-surface ramp',
+      'End ramp',
+      RAMP_END_LENGTH_MM,
+      RAMP_END_RISE_MM,
+      '54 mm, assumed 12 mm rise',
+    ),
+    makeRiser(),
+    makeBuffer('buffer_stop', 'Buffer stop', 'Buffer', BUFFER_LEGACY_LENGTH_MM),
+    makeBuffer('buffer_40', 'Buffer stop 40 mm', 'Buffer 40', BUFFER_LENGTH_MM),
+    makeBuffer(
+      'buffer_40_male',
+      'Male buffer stop 40 mm',
+      'Buffer M',
+      BUFFER_LENGTH_MM,
+      'male',
+    ),
+    makeTurntable(),
+    makeStraight(
+      'station_track',
+      'Station track',
+      'Station',
+      '144 mm',
+      STATION_TRACK_MM,
+      'station',
+    ),
+    makeEngineShedTrack(),
   ];
 }

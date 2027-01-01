@@ -52,15 +52,17 @@ npm run mcp
 
 The stdio server reads and writes `data/workspace.json` (override with `TRAIN_TABLE_DATA_DIR`). Importing `mcp/server.ts` does not start stdio.
 
-Tools: `list_catalog`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `place_piece`, `attach_piece`, `remove_piece`, `toggle_switch`, `close_loop`, `get_usage`, `validate_workspace`, `import_workspace`, `export_workspace`.
+Tools include `list_catalog`, `list_products`, `match_products`, `import_collection`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `switch_layout`, `list_open_connectors`, `place_piece`, `attach_piece`, `remove_piece`, `toggle_switch`, `close_loop`, `get_usage`, `validate_layout`, `validate_workspace`, `run_trains`, `stop_trains`, `import_workspace`, and `export_workspace`.
 
-To bring MCP edits into the editor, click **Reload MCP file** or import the exported JSON.
+`import_collection` fuzzy-matches messy product names and returns unmatched rows. `attach_piece` joins by connector id, so coordinates are optional.
+
+During `npm run dev`, MCP writes to `data/workspace.json` and `data/playback.json` reach the open editor automatically. **Reload MCP file** remains available.
 
 ## Track geometry
 
-Dimensions are millimetres from the public 40 mm wooden-track module. Peg and socket drawing sizes, sources, and assumptions are in `src/catalog/dimensions.ts` and `ARCHITECTURE.md`.
+Dimensions are millimetres from the public 40 mm wooden-track module. Peg and socket drawing sizes, sources, and assumptions are in `src/catalog/dimensions.ts` and `ARCHITECTURE.md`. Real maker names and item numbers live in `src/catalog/products.json` as plain text with wiki links.
 
-The default crossing is the 108 mm short-straight cross. A 116 mm crossing variant is also in the catalog.
+The default crossing is the 108 mm short-straight cross. 116 mm and 45° crossings are also in the catalog, along with inch lengths, bridges, risers, and a 4-way turntable.
 
 ## License
 

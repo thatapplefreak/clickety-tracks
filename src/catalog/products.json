@@ -1,0 +1,486 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "brio.33341",
+      "maker": "BRIO",
+      "name": "Long Straight Track",
+      "itemNumber": "33341",
+      "typeId": "straight_long",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["D track", "long straight", "216 mm straight"],
+      "measured": { "lengthMm": 216 }
+    },
+    {
+      "id": "brio.33335",
+      "maker": "BRIO",
+      "name": "Medium Straight Track",
+      "itemNumber": "33335",
+      "typeId": "straight_medium",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["A track", "medium straight", "5.5 inch straight"],
+      "measured": { "lengthMm": 144 }
+    },
+    {
+      "id": "brio.33334",
+      "maker": "BRIO",
+      "name": "Short Straight Track",
+      "itemNumber": "33334",
+      "typeId": "straight_short",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["A1 track", "short straight"],
+      "measured": { "lengthMm": 108 }
+    },
+    {
+      "id": "brio.33333",
+      "maker": "BRIO",
+      "name": "Mini Straight Track",
+      "itemNumber": "33333",
+      "typeId": "straight_mini",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["A2 track", "mini straight", "gender changer pack"],
+      "measured": { "lengthMm": 54 }
+    },
+    {
+      "id": "brio.33323",
+      "maker": "BRIO",
+      "name": "Middle Straight Track",
+      "itemNumber": "33323",
+      "typeId": "straight_half",
+      "wikiUrl": "https://trackplanner.io/en/track-systems/brio",
+      "aliases": ["A3 track", "72 mm straight"],
+      "measured": { "lengthMm": 72 },
+      "notes": "Limited-distribution 72 mm straight."
+    },
+    {
+      "id": "brio.33342",
+      "maker": "BRIO",
+      "name": "Large Curved Track",
+      "itemNumber": "33342",
+      "typeId": "curve_large",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["E track", "large curve", "6.5 inch curve"],
+      "measured": {
+        "radiusMm": 202,
+        "notes": "Centreline radius; inner edge about 182 mm."
+      }
+    },
+    {
+      "id": "brio.33337",
+      "maker": "BRIO",
+      "name": "Short Curved Track",
+      "itemNumber": "33337",
+      "typeId": "curve_small",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["E1 track", "short curve", "3.5 inch curve"],
+      "measured": {
+        "radiusMm": 110,
+        "notes": "Centreline radius; inner edge about 90 mm."
+      }
+    },
+    {
+      "id": "brio.33346",
+      "maker": "BRIO",
+      "name": "Curved Switching Tracks",
+      "itemNumber": "33346",
+      "typeId": "switch_left",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["L switch", "M switch", "curved switch pack"],
+      "notes": "Pack contains left and right. Map a lone right-hand piece to switch_right."
+    },
+    {
+      "id": "brio.33346.right",
+      "maker": "BRIO",
+      "name": "Curved Switch Right",
+      "itemNumber": "33346-M",
+      "typeId": "switch_right",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["M track", "right curved switch"]
+    },
+    {
+      "id": "brio.33439",
+      "maker": "BRIO",
+      "name": "Short Curved Switch",
+      "itemNumber": "33439",
+      "typeId": "switch_left_short",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["O1 switch", "P1 switch", "short curved switch"]
+    },
+    {
+      "id": "brio.33350",
+      "maker": "BRIO",
+      "name": "Short Curved Switch Y",
+      "itemNumber": "33350",
+      "typeId": "switch_y",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["O track", "P track", "Y switch"]
+    },
+    {
+      "id": "brio.33387",
+      "maker": "BRIO",
+      "name": "Crossing Track",
+      "itemNumber": "33387",
+      "typeId": "crossing",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["H track", "108 mm crossing"],
+      "measured": { "lengthMm": 108 }
+    },
+    {
+      "id": "brio.33464",
+      "maker": "BRIO",
+      "name": "Crossing Track 116 mm",
+      "itemNumber": "33464",
+      "typeId": "crossing_116",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["H1 track", "116 mm crossing"],
+      "measured": { "lengthMm": 116 }
+    },
+    {
+      "id": "brio.33384",
+      "maker": "BRIO",
+      "name": "Criss Cross Track",
+      "itemNumber": "33384",
+      "typeId": "crossing_45",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["H2 track", "45 degree crossing"],
+      "measured": { "lengthMm": 144 }
+    },
+    {
+      "id": "brio.33332",
+      "maker": "BRIO",
+      "name": "Ascending Track",
+      "itemNumber": "33332",
+      "typeId": "ramp_ascending",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["N track", "ascending ramp"],
+      "measured": { "lengthMm": 216, "notes": "Rise 64 mm." }
+    },
+    {
+      "id": "brio.33385",
+      "maker": "BRIO",
+      "name": "Ramp and Stop Track Pack",
+      "itemNumber": "33385",
+      "typeId": "buffer_40",
+      "wikiUrl": "https://trackplanner.io/en/track-systems/brio",
+      "aliases": ["buffer stop", "R track", "S track", "U ramp", "V ramp"],
+      "notes": "Pack includes 40 mm buffers and 54 mm end ramps. Resolve a named ramp to ramp_end."
+    },
+    {
+      "id": "brio.33351",
+      "maker": "BRIO",
+      "name": "Viaduct Suspension Bridge",
+      "itemNumber": "33351",
+      "typeId": "bridge_suspension",
+      "wikiUrl": "https://woodenrailway.info/track/track-math",
+      "aliases": ["suspension bridge", "360 mm bridge"],
+      "measured": {
+        "lengthMm": 360,
+        "notes": "Deck span only; ascending track is extra."
+      }
+    },
+    {
+      "id": "brio.33364",
+      "maker": "BRIO",
+      "name": "Draw Bridge",
+      "itemNumber": "33364",
+      "typeId": "bridge_tied_arch",
+      "wikiUrl": "https://woodenrailway.info/track/track-math",
+      "aliases": ["drawbridge", "tied arch", "144 mm bridge"],
+      "measured": { "lengthMm": 144 }
+    },
+    {
+      "id": "brio.33361",
+      "maker": "BRIO",
+      "name": "Mechanical Turntable",
+      "itemNumber": "33361",
+      "typeId": "turntable_4way",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["turntable", "mechanical turntable"],
+      "measured": { "lengthMm": 162, "notes": "Published size 162 x 162 mm." }
+    },
+    {
+      "id": "thomas.lc99203",
+      "maker": "Thomas Wooden Railway",
+      "name": "8 inch Straight Track",
+      "itemNumber": "LC99203",
+      "typeId": "straight_8in",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["8 inch straight", "8\" straight", "Thomas 8 inch"],
+      "measured": {
+        "lengthMm": 203.2,
+        "notes": "Named 8 in; Mattel measures between flat ends."
+      }
+    },
+    {
+      "id": "thomas.lc99202",
+      "maker": "Thomas Wooden Railway",
+      "name": "6 inch Straight Track",
+      "itemNumber": "LC99202",
+      "typeId": "straight_6in",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["6 inch straight", "6\" straight", "Thomas 6 inch"],
+      "measured": { "lengthMm": 152.4 }
+    },
+    {
+      "id": "thomas.lc99201",
+      "maker": "Thomas Wooden Railway",
+      "name": "4 inch Straight Track",
+      "itemNumber": "LC99201",
+      "typeId": "straight_4in",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["4 inch straight", "4\" straight"],
+      "measured": { "lengthMm": 101.6 }
+    },
+    {
+      "id": "thomas.lc99200",
+      "maker": "Thomas Wooden Railway",
+      "name": "2 inch Straight Track",
+      "itemNumber": "LC99200",
+      "typeId": "straight_2in",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["2 inch straight", "2\" straight"],
+      "measured": { "lengthMm": 50.8 }
+    },
+    {
+      "id": "thomas.lc99205",
+      "maker": "Thomas Wooden Railway",
+      "name": "6.5 inch Curved Track",
+      "itemNumber": "LC99205",
+      "typeId": "curve_large",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["6 1/2 curved", "6.5 curve", "large curve Thomas"]
+    },
+    {
+      "id": "thomas.lc99204",
+      "maker": "Thomas Wooden Railway",
+      "name": "3.5 inch Curved Track",
+      "itemNumber": "LC99204",
+      "typeId": "curve_small",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["3 1/2 curved", "3.5 curve", "small curve Thomas"]
+    },
+    {
+      "id": "thomas.lc99210",
+      "maker": "Thomas Wooden Railway",
+      "name": "Single Curved Switch Track",
+      "itemNumber": "LC99210",
+      "typeId": "switch_left",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["switch track pack", "6.5 curved switch"]
+    },
+    {
+      "id": "thomas.lc99206",
+      "maker": "Thomas Wooden Railway",
+      "name": "Special Engine Shed Switch Track",
+      "itemNumber": "LC99206",
+      "typeId": "engine_shed_track",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["engine shed switch", "engine shed track"]
+    },
+    {
+      "id": "thomas.lc99212",
+      "maker": "Thomas Wooden Railway",
+      "name": "Ascending Track",
+      "itemNumber": "LC99212",
+      "typeId": "ramp_ascending",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["Thomas ascending", "ascending track risers pack"]
+    },
+    {
+      "id": "thomas.lc99213",
+      "maker": "Thomas Wooden Railway",
+      "name": "Ascending Track Risers",
+      "itemNumber": "LC99213",
+      "typeId": "riser_64",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["bridge supports", "track risers", "2 piece bridge support"]
+    },
+    {
+      "id": "thomas.lc99211",
+      "maker": "Thomas Wooden Railway",
+      "name": "8 inch Turntable",
+      "itemNumber": "LC99211",
+      "typeId": "turntable_4way",
+      "wikiUrl": "https://ttte.fandom.com/wiki/Wooden_Railway_(1992)",
+      "aliases": ["Thomas turntable", "8 inch turntable", "round-about turntable"]
+    },
+    {
+      "id": "thomas.fisher.ycl",
+      "maker": "Fisher-Price",
+      "name": "Wooden Railway Switch Track Pack",
+      "itemNumber": "Y4473",
+      "typeId": "switch_left",
+      "wikiUrl": "https://ttte.fandom.com/wiki/Wooden_Railway_(1992)",
+      "aliases": ["Fisher-Price switch", "Thomas switch pack"]
+    },
+    {
+      "id": "ikea.lillabo.50",
+      "maker": "IKEA LILLABO",
+      "name": "50 mm straight",
+      "itemNumber": "LILLABO-50",
+      "typeId": "straight_ikea_50",
+      "wikiUrl": "https://trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio/",
+      "aliases": ["LILLABO 50", "IKEA mini straight"],
+      "measured": { "lengthMm": 50 }
+    },
+    {
+      "id": "ikea.lillabo.100",
+      "maker": "IKEA LILLABO",
+      "name": "100 mm straight",
+      "itemNumber": "LILLABO-100",
+      "typeId": "straight_ikea_100",
+      "wikiUrl": "https://trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio/",
+      "aliases": ["LILLABO 100", "IKEA short straight"],
+      "measured": { "lengthMm": 100 }
+    },
+    {
+      "id": "ikea.lillabo.146",
+      "maker": "IKEA LILLABO",
+      "name": "146 mm straight",
+      "itemNumber": "LILLABO-146",
+      "typeId": "straight_ikea_146",
+      "wikiUrl": "https://trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio/",
+      "aliases": ["LILLABO 146", "IKEA medium straight"],
+      "measured": { "lengthMm": 146 }
+    },
+    {
+      "id": "ikea.lillabo.205",
+      "maker": "IKEA LILLABO",
+      "name": "205 mm straight",
+      "itemNumber": "LILLABO-205",
+      "typeId": "straight_ikea_205",
+      "wikiUrl": "https://trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio/",
+      "aliases": ["LILLABO 205"],
+      "measured": { "lengthMm": 205 }
+    },
+    {
+      "id": "ikea.lillabo.240",
+      "maker": "IKEA LILLABO",
+      "name": "240 mm straight",
+      "itemNumber": "LILLABO-240",
+      "typeId": "straight_ikea_240",
+      "wikiUrl": "https://trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio/",
+      "aliases": ["LILLABO 240", "IKEA long straight"],
+      "measured": { "lengthMm": 240 }
+    },
+    {
+      "id": "ikea.lillabo.curve45",
+      "maker": "IKEA LILLABO",
+      "name": "45 degree large curve",
+      "itemNumber": "LILLABO-CURVE-45",
+      "typeId": "curve_ikea_large",
+      "wikiUrl": "https://trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio/",
+      "aliases": ["LILLABO large curve"],
+      "measured": { "radiusMm": 205, "notes": "Inner radius about 185 mm." }
+    },
+    {
+      "id": "ikea.lillabo.curve22",
+      "maker": "IKEA LILLABO",
+      "name": "22.5 degree curve",
+      "itemNumber": "LILLABO-CURVE-22",
+      "typeId": "curve_half_22",
+      "wikiUrl": "https://trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio/",
+      "aliases": ["LILLABO short curve", "half curve"],
+      "measured": { "radiusMm": 200, "notes": "Inner radius about 180 mm; 22.5 degrees." }
+    },
+    {
+      "id": "melissa.8_5",
+      "maker": "Melissa & Doug",
+      "name": "8.5 inch Straight Track",
+      "itemNumber": "MD-8.5-STRAIGHT",
+      "typeId": "straight_8_5in",
+      "wikiUrl": "https://trackengineer.com/guides/is-melissa-and-doug-compatible-with-brio/",
+      "aliases": ["Melissa Doug 8.5", "8.5 inch straight"],
+      "measured": { "lengthMm": 215.9 }
+    },
+    {
+      "id": "maple.10504",
+      "maker": "Maple Landmark",
+      "name": "4 inch Straight",
+      "itemNumber": "10504",
+      "typeId": "straight_4in",
+      "wikiUrl": "https://www.maplelandmark.com/products/track-4-straight",
+      "aliases": ["NameTrains 4 inch", "Maple Landmark 4\""],
+      "measured": {
+        "lengthMm": 101.6,
+        "overallMm": 120.1,
+        "notes": "Maker lists overall 4.73 x 1.59 x 0.5 in, including connectors."
+      }
+    },
+    {
+      "id": "maple.10506",
+      "maker": "Maple Landmark",
+      "name": "6 inch Straight",
+      "itemNumber": "10506",
+      "typeId": "straight_6in",
+      "wikiUrl": "https://greenmountaintaps.maplelandmark.com/products/track-6-straight",
+      "aliases": ["NameTrains 6 inch", "Maple Landmark 6\""],
+      "measured": {
+        "lengthMm": 152.4,
+        "overallMm": 170.9,
+        "notes": "Maker lists overall 6.73 x 1.59 x 0.5 in, including connectors."
+      }
+    },
+    {
+      "id": "maple.10520",
+      "maker": "Maple Landmark",
+      "name": "Adapter Pair",
+      "itemNumber": "10520",
+      "typeId": "adapter_male_male_2in",
+      "wikiUrl": "https://nametrains.maplelandmark.com/products/track-adapter-pair",
+      "aliases": ["NameTrains adapter pair", "2 inch adapter pair"],
+      "measured": {
+        "overallMm": 84.1,
+        "notes": "Pair overall about 3.31 in; each adapter is a 2 in gender changer."
+      },
+      "notes": "Pack has male-male and female-female. Resolve a named female piece to adapter_female_female_2in."
+    },
+    {
+      "id": "lionel.92714",
+      "maker": "Lionel",
+      "name": "2 inch Adapter Track",
+      "itemNumber": "92714",
+      "typeId": "adapter_lionel_2in",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": [
+        "Lionel 2 inch adapter",
+        "Great Railway adapter",
+        "Learning Curve 92714"
+      ],
+      "measured": { "lengthMm": 50.8 },
+      "notes": "Joins Lionel Great Railway track to 40 mm wooden track."
+    },
+    {
+      "id": "bigjigs.003819",
+      "maker": "Bigjigs",
+      "name": "5 3/4 inch Straight Connecting Track",
+      "itemNumber": "003819",
+      "typeId": "straight_5_75in",
+      "wikiUrl": "https://www.trainz.com/products/big-jig-rails-003819-wooden-5-3-4-straight-connecting-track",
+      "aliases": ["5 3/4 straight", "5.75 inch straight", "Big Jig 5 3/4"],
+      "measured": { "lengthMm": 146.05 }
+    },
+    {
+      "id": "bigjigs.bjt101",
+      "maker": "Bigjigs",
+      "name": "Medium Straight",
+      "itemNumber": "BJT101",
+      "typeId": "straight_medium",
+      "wikiUrl": "https://trackengineer.com/guides/wooden-track-brands-that-fit-brio/",
+      "aliases": ["Bigjigs medium straight", "5.5 inch Bigjigs"],
+      "measured": {
+        "lengthMm": 140,
+        "notes": "Sold as 5.5 in / 5.51 in; mapped to the 144 mm medium family."
+      }
+    },
+    {
+      "id": "generic.station",
+      "maker": "Generic",
+      "name": "Station platform track",
+      "itemNumber": "GENERIC-STATION",
+      "typeId": "station_track",
+      "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
+      "aliases": ["station track", "platform track"]
+    }
+  ]
+}
