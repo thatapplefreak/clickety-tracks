@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { carryPiece, dragPiece, withMovedPiece } from '../src/editor/drag';
-import { rebuildConnections } from '../src/layout/connections';
-import { emptyLayout } from '../src/layout/document';
 import { placeObject } from '../src/layout/objects';
-import type { Layout, PlacedPiece } from '../src/layout/types';
-import { piece } from './helpers';
-
-const layoutOf = (pieces: PlacedPiece[]): Layout => ({
-  ...emptyLayout('Test'),
-  pieces,
-  connections: rebuildConnections(pieces),
-});
+import { layoutOf, piece } from './helpers';
 
 describe('carryPiece and dragPiece', () => {
   it('carryPiece keeps startZ in an empty spot while dragPiece drops to the table', () => {

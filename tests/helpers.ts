@@ -1,5 +1,7 @@
+import { rebuildConnections } from '../src/layout/connections';
+import { createWorkspace, emptyLayout } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
-import type { PlacedPiece } from '../src/layout/types';
+import type { Layout, PlacedPiece, WorkspaceDocument } from '../src/layout/types';
 
 export function piece(
   partial: Partial<PlacedPiece> & Pick<PlacedPiece, 'id' | 'typeId'>,
@@ -9,4 +11,16 @@ export function piece(
     y: partial.y ?? 0,
     ...partial,
   });
+}
+
+export function layoutOf(pieces: PlacedPiece[], name = 'Test'): Layout {
+  return {
+    ...emptyLayout(name),
+    pieces,
+    connections: rebuildConnections(pieces),
+  };
+}
+
+export function workspaceOf(pieces: PlacedPiece[], name = 'Test'): WorkspaceDocument {
+  return createWorkspace(layoutOf(pieces, name));
 }

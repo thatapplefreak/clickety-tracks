@@ -12,7 +12,6 @@ import { geometryOf } from '../src/catalog/geometry';
 import { worldConnectors } from '../src/geometry/pose';
 import { profileHeight, profilePitch } from '../src/geometry/profile';
 import { emptyCollection, usageRows } from '../src/layout/collection';
-import { rebuildConnections } from '../src/layout/connections';
 import {
   createWorkspace,
   emptyLayout,
@@ -23,13 +22,14 @@ import { isSupported, pieceHeightMm } from '../src/layout/elevation';
 import { unusedConnectors } from '../src/layout/graph';
 import { makePlacedPiece } from '../src/layout/piece';
 import { findSnap } from '../src/layout/snap';
-import type { Layout, PlacedPiece, WorkspaceDocument } from '../src/layout/types';
+import type { PlacedPiece, WorkspaceDocument } from '../src/layout/types';
 import { validateLayout } from '../src/layout/validate';
 import { pieceSamples } from '../src/suggest/validate';
 import { localHeightAt, pitchAt } from '../src/geometry/elevatedRoute';
 import { advanceTrain, createTrainOnLayout, poseOnTrain } from '../src/train/follower';
 import { atOpenEnd } from '../src/train/wreck';
 import { overuseWarnings, paletteRows } from '../src/ui/palette-model';
+import { layoutOf } from './helpers';
 
 const ramp = { startMm: 0, endMm: 64 };
 const hill = { startMm: 0, endMm: 0, peakMm: 36 };
@@ -87,11 +87,6 @@ describe('hill pieces', () => {
     place('straight_long', 'after', bumpEnd + 108),
   ];
   const top = HILL_RAMP_RISE_MM + HILL_ARCH_RISE_MM;
-  const layoutOf = (pieces: PlacedPiece[]): Layout => ({
-    ...emptyLayout('Hill'),
-    pieces,
-    connections: rebuildConnections(pieces),
-  });
 
   it('has a hill with two sockets, and ramps with a peg for them', () => {
     const endsOf = (piece: PlacedPiece) =>
@@ -251,12 +246,7 @@ describe('hill pieces', () => {
   it('has room for track under a stone bridge', () => {
     const bridge = makePlacedPiece('bridge_stone', { id: 'bridge', x: 0, y: 0 });
     const under = makePlacedPiece('straight_long', { x: 0, y: 0, rotation: Math.PI / 2 });
-    const pieces = [bridge, under];
-    const issues = validateLayout({
-      ...emptyLayout('Under'),
-      pieces,
-      connections: rebuildConnections(pieces),
-    });
+    const issues = validateLayout(layoutOf([bridge, under], 'Under'));
     expect(pieceHeightMm(bridge)).toBe(STONE_BRIDGE_RISE_MM);
     expect(issues.filter((issue) => issue.code === 'overlap')).toEqual([]);
   });

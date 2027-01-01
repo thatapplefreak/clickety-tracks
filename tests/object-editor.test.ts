@@ -8,26 +8,14 @@ import { makePlacedPiece } from '../src/layout/piece';
 import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
 
 // WebGL is not available here. One screen pixel is one millimetre.
-vi.mock('../src/editor/scene', () => ({
-  TrackScene: class {
-    fitLayout(): void {}
-    refitOnResize(): void {}
-    resize(): void {}
-    render(): void {}
-    panByPixels(): void {}
-    zoomAt(): void {}
-    screenToWorld(x: number, y: number) {
-      return { x, y };
-    }
-  },
-}));
-vi.mock('../src/editor/scene3d', () => ({
-  TrackScene3D: class {
-    fitLayout(): void {}
-    resize(): void {}
-    render(): void {}
-  },
-}));
+vi.mock('../src/editor/scene', async () => {
+  const { createFakeEditorScene } = await import('./fakes/editor-scene');
+  return { TrackScene: createFakeEditorScene().TrackScene };
+});
+vi.mock('../src/editor/scene3d', async () => {
+  const { createFakeEditorScene } = await import('./fakes/editor-scene');
+  return { TrackScene3D: createFakeEditorScene().TrackScene3D };
+});
 
 let app: EditorRuntime;
 let station: string;

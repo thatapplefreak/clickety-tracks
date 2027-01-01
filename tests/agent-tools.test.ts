@@ -21,14 +21,10 @@ import type { Layout } from '../src/layout/types';
 import { MemoryStore } from '../src/persist/store';
 
 // WebGL is not available here. Everything else is the real editor.
-vi.mock('../src/editor/scene', () => ({
-  TrackScene: class {
-    fitLayout(): void {}
-    refitOnResize(): void {}
-    resize(): void {}
-    render(): void {}
-  },
-}));
+vi.mock('../src/editor/scene', async () => {
+  const { createFakeEditorScene } = await import('./fakes/editor-scene');
+  return { TrackScene: createFakeEditorScene().TrackScene };
+});
 
 let app: EditorRuntime;
 let tools: AgentTool[];
