@@ -1,4 +1,4 @@
-import { expect, test } from './app';
+import { activeLayout, expect, test } from './app';
 
 test('a first visit opens a running train beside the welcome card', async ({ page }) => {
   await page.goto('/');
@@ -139,3 +139,28 @@ for (const [width, height] of [
     });
   });
 }
+
+test('opens a ready-made layout from the Layout menu and runs it', async ({
+  page,
+  table,
+}) => {
+  await table.layoutCommand('Ready-made layouts');
+  const dialog = page.getByRole('dialog', { name: 'Ready-made layouts' });
+  for (const [name, count] of [
+    ['Official set layouts', 16],
+    ['Destination layouts', 12],
+  ] as const) {
+    const group = dialog.getByRole('region', { name });
+    await expect(group.getByRole('article')).toHaveCount(count);
+  }
+  const sideways = await dialog.evaluate((node) => node.scrollWidth - node.clientWidth);
+  expect(sideways).toBeLessThanOrEqual(0);
+  await dialog.getByRole('button', { name: 'Load Classic Sodor logging line' }).click();
+  await expect(dialog).toBeHidden();
+  const { workspace } = await table.exportWorkspace();
+  expect(activeLayout(workspace).name).toBe('Classic Sodor logging line');
+  expect(workspace.layouts.length).toBe(2);
+  const before = await table.train();
+  await expect.poll(async () => (await table.train()).x).not.toBe(before.x);
+  await expect(table.motionLabels).toHaveText(['running']);
+});

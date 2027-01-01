@@ -8,6 +8,7 @@ import type {
   TrainState,
   WorkspaceDocument,
 } from '../layout/types';
+import type { OfficialCredit } from '../suggest';
 import { clear, el } from '../editor/dom';
 import { confirmDialog, promptDialog } from './dialogs';
 import { PALETTE_CATEGORIES, paletteRows, type PaletteQuery } from './palette-model';
@@ -189,6 +190,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   const layoutTools = el('div', { class: 'tool-group layout-tools' });
   const layoutItems = [
     button('add-layout', 'New'),
+    button('open-ready-layouts', 'Ready-made layouts'),
     button('rename-layout', 'Rename'),
     button('dup-layout', 'Duplicate'),
     button('import', 'Import'),
@@ -197,7 +199,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('delete-layout', 'Delete layout', { class: 'danger' }),
   ];
   if (import.meta.env.DEV) {
-    layoutItems.splice(5, 0, button('reload-mcp', 'Reload MCP'));
+    layoutItems.splice(-2, 0, button('reload-mcp', 'Reload MCP'));
   }
   layoutTools.append(layoutSelect, menu('layout-menu', 'Layout', 'chevron', layoutItems));
   const editTools = el('div', { class: 'tool-group' });
@@ -287,6 +289,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('bridge', 'Ramp to bridge'),
     button('overunder', 'Over and under'),
     button('tunnel', 'Tunnel under bridge'),
+    button('open-ready-layouts', 'More layouts'),
   );
   const hint = el('div', { class: 'hint', 'data-hint': '' });
   const dock = el('div', { class: 'train-dock', 'aria-label': 'Train controls' });
@@ -986,6 +989,19 @@ function setCard(row: SetRow): HTMLElement {
 export function unconfirmedLine(note: string): HTMLElement {
   const line = el('span', { class: 'unconfirmed' });
   line.append(el('span', { class: 'badge' }, 'Unconfirmed'), ` ${note}`);
+  return line;
+}
+
+/** Names the boxed set a layout copies and links to the page that shows it. */
+export function officialLine(official: OfficialCredit): HTMLElement {
+  const line = el('p', { class: 'muted' });
+  const link = el(
+    'a',
+    { href: official.url, target: '_blank', rel: 'noreferrer' },
+    'Source',
+  );
+  line.append(`As pictured for ${official.setName}. `, link);
+  if (official.unconfirmed) line.append(unconfirmedLine(official.unconfirmed));
   return line;
 }
 

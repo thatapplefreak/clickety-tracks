@@ -1119,6 +1119,20 @@ input[type='checkbox'] {
   background: #eee4d2;
 }
 
+.ready-layouts {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+
+/* Puts the buttons of a row of cards on one line. */
+.ready-layouts .suggest-card {
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+}
+
+.ready-layouts p {
+  margin: 4px 0 0;
+}
+
 .suggest-misfit {
   color: var(--warn);
   font-size: 0.8125rem;

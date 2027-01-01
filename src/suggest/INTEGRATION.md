@@ -46,7 +46,7 @@ Hills now prefer a flipped descending ramp and no longer need adapters. Core sna
 
 ## Official set layouts
 
-`OFFICIAL_LAYOUTS` in `official-layouts.ts` lists layouts that the maker pictured for one boxed set: on the box, on the instruction sheet, or in its product photo. They are part of `CLASSIC_SETS`, so **Load a set** then **Suggest layouts** offers them, and so does MCP.
+`OFFICIAL_LAYOUTS` in `official-layouts.ts` lists layouts that the maker pictured for one boxed set: on the box, on the instruction sheet, or in its product photo. They are part of `CLASSIC_SETS`, so **Load a set** then **Suggest layouts** offers them, and so does MCP. **Ready-made layouts** and the MCP tool `list_ready_layouts` also list them, whatever is in the collection.
 
 - `first` and `runs` spell out the track in order. `official.ts` lays it and closes each loop with the least play per joint. The normal 3 mm / 5° limits still apply.
 - `setIds` are the catalog sets that hold every piece. `source` is the page it was read from and the date. Link to a page, never to an image, and never copy box art into the repo.
