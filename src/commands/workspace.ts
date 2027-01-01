@@ -42,10 +42,11 @@ export function placePiece(
   y: number,
   rotation = 0,
   flipped = false,
+  z = 0,
 ): WorkspaceDocument {
   if (!tryGetPieceType(typeId)) throw new CommandError(`Unknown piece type ${typeId}`);
   const layout = activeLayout(doc);
-  const piece = makePlacedPiece(typeId, { x, y, rotation, flipped });
+  const piece = makePlacedPiece(typeId, { x, y, z, rotation, flipped });
   const snap = findSnap(piece, layout.pieces, layout.connections);
   const placed = snap ? applySnap(piece, snap) : piece;
   return replaceActiveLayout(doc, touch(layout, [...layout.pieces, placed]));
