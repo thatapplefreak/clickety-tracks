@@ -5,6 +5,7 @@ import {
   setCollectionQuantity,
   toggleSwitch,
   updatePiece,
+  upsertCollectionProduct,
 } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
 import {
@@ -17,7 +18,6 @@ import {
 } from '../layout/samples';
 import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
 import { PathHistory } from '../train/follower';
-import { resetTrains } from '../train/sim';
 import {
   addLayout,
   deleteLayout,
@@ -26,6 +26,8 @@ import {
   setTableSize,
 } from '../ui/layout-ops';
 import { addTrain, removeTrain, setTrainDirection, setTrainSpeed } from '../train/roster';
+import type { GoalWeights } from '../suggest';
+import { catalogProductRow, setCatalogQuantity } from '../ui/collection-model';
 import { clampTrainSpeed } from '../ui/train-speed';
 import { setStatus } from '../ui/shell';
 import type { PieceCategory } from '../catalog/types';
@@ -54,6 +56,12 @@ export function bindToolbar(app: EditorRuntime): void {
       app.placingObjectId = objectButton.dataset.object ?? null;
       app.placingTypeId = null;
       app.ghost = null;
+      app.drawUi();
+      return;
+    }
+    const issueButton = target.closest<HTMLElement>('[data-issue-piece]');
+    if (issueButton?.dataset.issuePiece) {
+      app.selectedId = issueButton.dataset.issuePiece;
       app.drawUi();
       return;
     }
@@ -133,13 +141,8 @@ export function bindToolbar(app: EditorRuntime): void {
         app.playing = !app.playing;
         app.drawUi();
       } else if (action === 'rerail') {
-        app.trains = resetTrains(app.layout(), app.trains);
-        app.histories = app.trains.map((item) => {
-          const historyItem = new PathHistory();
-          historyItem.seed(app.layout(), item);
-          return historyItem;
-        });
-        app.ui.toast.show('Trains re-railed');
+        app.rerailAll();
+        app.ui.toast.show('All trains re-railed');
       } else if (action === 'add-train') {
         app.pushUndo();
         const added = addTrain(app.layout(), app.trains, { speedMmS: app.speedMmS });
@@ -228,6 +231,27 @@ export function bindToolbar(app: EditorRuntime): void {
         app.drawUi();
         app.scene.resize();
         app.scene3d.resize();
+      } else if (action === 'open-collection') {
+        app.ui.collectionDialog.showModal();
+        app.drawUi();
+      } else if (action === 'close-collection') {
+        app.ui.collectionDialog.close();
+      } else if (action === 'open-suggest') {
+        app.panels.openSuggest();
+      } else if (action === 'close-suggest') {
+        app.ui.suggestDialog.close();
+      } else if (action === 'import-paste') {
+        app.panels.applyPaste();
+      } else if (action === 'run-suggest') {
+        app.panels.runSuggest();
+      } else if (action === 'load-suggestion') {
+        await app.panels.loadSuggestion(
+          target.closest<HTMLElement>('[data-suggestion]')?.dataset.suggestion,
+        );
+      } else if (action === 'add-unlock') {
+        await app.panels.addUnlock(
+          Number(target.closest<HTMLElement>('[data-unlock]')?.dataset.unlock ?? '-1'),
+        );
       } else if (action === 'help') {
         app.root.querySelector<HTMLDialogElement>('[data-help]')?.showModal();
       } else if (action === 'close-help') {
@@ -274,6 +298,34 @@ export function bindToolbar(app: EditorRuntime): void {
       app.prefs = { ...app.prefs, showHints: input.checked };
       app.persistPrefs();
       app.drawUi();
+      return;
+    }
+    if (input instanceof HTMLInputElement && input.dataset.productQty) {
+      try {
+        const row = catalogProductRow(input.dataset.productQty, Number(input.value));
+        if (!row) throw new Error('Unknown product');
+        app.history.pushCollection(app.workspace.collection);
+        const existing = app.workspace.collection.products.some(
+          (product) => product.id === row.id,
+        );
+        app.workspace = existing
+          ? {
+              ...app.workspace,
+              revision: app.workspace.revision + 1,
+              collection: setCatalogQuantity(
+                app.workspace.collection,
+                row.id,
+                Number(input.value),
+              ),
+            }
+          : upsertCollectionProduct(app.workspace, row);
+        app.drawUi();
+        await app.persist();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Invalid quantity';
+        setStatus(app.ui.status, message, 'error');
+        app.ui.toast.show(message, 'error');
+      }
       return;
     }
     if (!(input instanceof HTMLInputElement) || !input.dataset.qty) return;
@@ -325,6 +377,15 @@ export function bindToolbar(app: EditorRuntime): void {
 
   app.root.addEventListener('input', (event) => {
     const input = event.target as HTMLInputElement;
+    if (input.dataset.productSearch !== undefined) {
+      app.productSearch = input.value;
+      app.drawUi();
+      return;
+    }
+    if (input.dataset.goal) {
+      app.panels.setGoal(input.dataset.goal as keyof GoalWeights, Number(input.value));
+      return;
+    }
     if (!input.dataset.trainSpeed) return;
     const speed = clampTrainSpeed(Number(input.value));
     app.trains = setTrainSpeed(app.trains, input.dataset.trainSpeed, speed);

@@ -44,7 +44,7 @@ export type {
 } from './types';
 export { DEFAULT_GOALS, DEFAULT_TABLE } from './types';
 export { inventoryFromCollection, collectionFromInventory } from './inventory';
-export { layoutIsValid, validateSuggestedLayout } from './validate';
+export { layoutExtent, layoutIsValid, validateSuggestedLayout } from './validate';
 
 export { layoutToSvg } from './svg';
 export { TEMPLATES } from './templates';

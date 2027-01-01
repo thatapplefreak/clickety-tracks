@@ -62,6 +62,8 @@ export function bindInput(app: EditorRuntime): void {
         app.trains[wreckHit] = restored;
         app.histories[wreckHit] = new PathHistory();
         app.histories[wreckHit]!.seed(app.layout(), restored);
+        app.lastWreckAlert = '';
+        app.drawUi();
       }
       return;
     }
@@ -238,8 +240,14 @@ export function bindInput(app: EditorRuntime): void {
     }
   });
 
-  window.addEventListener('resize', () => {
+  // The stage also changes size when a panel opens or the toolbar wraps.
+  const resize = (): void => {
     app.scene.resize();
     app.scene3d.resize();
-  });
+  };
+  if (typeof ResizeObserver === 'undefined') {
+    window.addEventListener('resize', resize);
+  } else {
+    new ResizeObserver(resize).observe(app.ui.canvas.parentElement!);
+  }
 }
