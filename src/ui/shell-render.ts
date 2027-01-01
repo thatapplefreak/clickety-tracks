@@ -96,30 +96,35 @@ export function renderInspector(host: HTMLElement, state: ShellState): void {
     host.append(
       el('p', {}, state.selectedObject.name),
       button('rotate', 'Rotate 45°'),
-      button('duplicate-object', 'Duplicate object'),
-      button('delete', 'Delete object', { class: 'danger' }),
+      button('duplicate-object', 'Duplicate', { 'aria-label': 'Duplicate object' }),
+      button('delete', 'Remove', { class: 'danger', 'aria-label': 'Delete object' }),
     );
     return;
   }
   if (state.selectedCount > 1) {
     host.append(
       el('p', {}, `${state.selectedCount} pieces selected`),
-      button('duplicate-piece', 'Duplicate pieces'),
-      button('delete', 'Delete pieces', { class: 'danger' }),
+      button('duplicate-piece', 'Duplicate', { 'aria-label': 'Duplicate pieces' }),
+      button('delete', 'Remove', { class: 'danger', 'aria-label': 'Delete pieces' }),
     );
     return;
   }
   if (!state.selected) {
-    host.append(el('p', { class: 'muted' }, 'Select a piece or an object on the table.'));
+    host.append(
+      el(
+        'p',
+        { class: 'muted' },
+        'Click a track piece or table object to inspect, rotate (R), or flip (F).',
+      ),
+    );
     return;
   }
   host.append(
     el('p', {}, state.selected.geometry.name),
     button('rotate', 'Rotate 45°'),
-    button('reverse', 'Reverse ends'),
     button('flip', state.selected.geometry.category === 'ramp' ? 'Flip ramp' : 'Flip'),
-    button('duplicate-piece', 'Duplicate piece'),
-    button('delete', 'Delete piece', { class: 'danger' }),
+    button('reverse', 'Reverse ends'),
+    button('duplicate-piece', 'Duplicate', { 'aria-label': 'Duplicate piece' }),
   );
   if (liftSpan(state.selected)) {
     host.append(
@@ -134,6 +139,9 @@ export function renderInspector(host: HTMLElement, state: ShellState): void {
       }),
     );
   }
+  host.append(
+    button('delete', 'Remove', { class: 'danger', 'aria-label': 'Delete piece' }),
+  );
 }
 
 export function renderTrains(host: HTMLElement, state: ShellState): void {
@@ -170,6 +178,7 @@ export function renderTrains(host: HTMLElement, state: ShellState): void {
     });
     const remove = button('remove-train', 'Remove', {
       'data-train': def.id,
+      class: 'danger',
       'aria-label': `Remove ${def.name}`,
     });
     const actions = el('div', { class: 'train-actions' });
@@ -185,7 +194,7 @@ export function renderTrains(host: HTMLElement, state: ShellState): void {
       'aria-controls': options.id,
       'aria-expanded': String(open.has(def.id)),
     });
-    actions.append(reverse, remove, toggle);
+    actions.append(reverse, toggle, remove);
     const head = el('div', { class: 'train-head' });
     head.append(
       el('strong', {}, def.name),
@@ -195,7 +204,13 @@ export function renderTrains(host: HTMLElement, state: ShellState): void {
         motion,
       ),
     );
-    item.append(head, slider, actions, options);
+    const speedRow = el('div', { class: 'train-speed' });
+    speedRow.append(
+      el('span', {}, 'Speed'),
+      slider,
+      el('span', { 'data-train-speed-value': def.id }, `${speed} mm/s`),
+    );
+    item.append(head, speedRow, actions, options);
     list.append(item);
   }
   host.append(list);
