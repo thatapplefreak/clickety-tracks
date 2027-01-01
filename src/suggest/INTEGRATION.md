@@ -5,7 +5,7 @@
 ## Call from the UI or MCP
 
 ```ts
-import { suggest, suggestLayouts, layoutToSvg } from '../suggest';
+import { suggest, suggestLayouts, handleSuggestRequest, layoutToSvg } from '../suggest';
 
 const result = suggest(workspace.collection, {
   table: layout.table,
@@ -38,4 +38,13 @@ A large figure-eight needs roughly 860 mm on the short side. On the default 1200
 
 Each `LayoutSuggestion` has `layout` (app `Layout`), `workspace` (v2 document), `score`, `breakdown`, `used` counts, and `features`.
 
-Joints use the same peg/socket genders and 3 mm / 5° flex as the editor. Adapters are consumed as owned pieces. Open connectors are rejected; spurs end in buffer stops.
+Joints use the same peg/socket genders and 3 mm / 5° flex as the editor. Adapters are consumed as owned pieces. Open connectors are rejected; spurs end in buffer stops or shed track.
+
+## Worker
+
+`handleSuggestRequest({ id, collection, constraints })` returns `{ id, result }` or `{ id, error }`.
+`src/suggest/worker.ts` is an optional Worker entry that posts that response. The UI owns spawning the worker.
+
+## MCP
+
+Call `suggest(collection, { table, seed, goals })` and write `result.layouts[0].workspace` through the existing workspace import path. Unlock adds are type ids and counts the catalog already knows.
