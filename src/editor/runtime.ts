@@ -23,7 +23,7 @@ import type { TrackScene3D } from './scene3d';
 import type { TrainState } from '../layout/types';
 import { createFirstRunWorkspace } from '../ui/first-run';
 import { EditorHistory } from '../ui/history';
-import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
+import { loadPrefs, savePrefs, watchSystemTheme, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
 import {
   clearStatus,
@@ -169,6 +169,7 @@ export class EditorRuntime {
     bindToolbar(this);
     bindInput(this);
     bindTrainControls(this);
+    this.followSystemTheme();
     this.drawUi();
     this.scene.fitLayout(this.layout());
     requestAnimationFrame((now) => this.frame(now));
@@ -177,6 +178,17 @@ export class EditorRuntime {
 
   layout(): Layout {
     return currentLayout(this.workspace);
+  }
+
+  /** Until a theme is picked in Settings, switch with the device's light or dark mode. */
+  private followSystemTheme(): void {
+    watchSystemTheme((theme) => {
+      if (this.prefs.themeChosen || this.prefs.theme === theme) return;
+      // Not saved: this is not a pick, and the next load reads the device again.
+      this.prefs = { ...this.prefs, theme };
+      applyTheme(theme, this.prefs.reducedMotion);
+      this.drawUi();
+    });
   }
 
   persistPrefs(): void {

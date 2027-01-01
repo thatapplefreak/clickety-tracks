@@ -3,7 +3,10 @@
 export type ThemeName = 'warm' | 'dusk';
 
 export interface UiPrefs {
+  /** The theme in use: the one picked in Settings, or else the device's. */
   theme: ThemeName;
+  /** True once a theme is picked in Settings. Until then the theme follows the device. */
+  themeChosen: boolean;
   reducedMotion: boolean;
   showHints: boolean;
   leftOpen: boolean;
@@ -16,6 +19,7 @@ const KEY = 'train-table.ui-prefs';
 
 export const DEFAULT_PREFS: UiPrefs = {
   theme: 'warm',
+  themeChosen: false,
   reducedMotion: false,
   showHints: true,
   leftOpen: true,
@@ -23,14 +27,57 @@ export const DEFAULT_PREFS: UiPrefs = {
   dismissedOnboarding: false,
 };
 
-export function loadPrefs(storage?: Pick<Storage, 'getItem'>): UiPrefs {
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+/** The device's color scheme as a theme: dark is dusk, anything else is warm. */
+export function systemTheme(): ThemeName {
+  try {
+    return globalThis.matchMedia?.(DARK_QUERY).matches ? 'dusk' : 'warm';
+  } catch {
+    return 'warm';
+  }
+}
+
+/**
+ * Call `onChange` with the new theme whenever the device's color scheme changes.
+ * Returns a function that stops listening.
+ */
+export function watchSystemTheme(onChange: (theme: ThemeName) => void): () => void {
+  let query: MediaQueryList | undefined;
+  try {
+    query = globalThis.matchMedia?.(DARK_QUERY);
+  } catch {
+    query = undefined;
+  }
+  if (!query) return () => {};
+  const listener = (event: MediaQueryListEvent) =>
+    onChange(event.matches ? 'dusk' : 'warm');
+  query.addEventListener?.('change', listener);
+  return () => query.removeEventListener?.('change', listener);
+}
+
+/** Whether saved prefs hold a theme picked in Settings. */
+function savedThemeChosen(parsed: Partial<UiPrefs>): boolean {
+  if (typeof parsed.themeChosen === 'boolean') return parsed.themeChosen;
+  // Saved before `themeChosen` existed. Warm was the default and was saved with
+  // every other setting, so only dusk shows a pick.
+  return parsed.theme === 'dusk';
+}
+
+export function loadPrefs(
+  storage?: Pick<Storage, 'getItem'>,
+  system: ThemeName = systemTheme(),
+): UiPrefs {
   try {
     // Some browsers throw on reading localStorage itself, so read it in here.
     const raw = (storage ?? globalThis.localStorage).getItem(KEY);
-    if (!raw) return { ...DEFAULT_PREFS };
+    if (!raw) return { ...DEFAULT_PREFS, theme: system };
     const parsed = JSON.parse(raw) as Partial<UiPrefs>;
+    const themeChosen = savedThemeChosen(parsed);
+    const saved: ThemeName = parsed.theme === 'dusk' ? 'dusk' : 'warm';
     return {
-      theme: parsed.theme === 'dusk' ? 'dusk' : 'warm',
+      theme: themeChosen ? saved : system,
+      themeChosen,
       reducedMotion: Boolean(parsed.reducedMotion),
       showHints: parsed.showHints !== false,
       leftOpen: parsed.leftOpen !== false,
@@ -38,7 +85,7 @@ export function loadPrefs(storage?: Pick<Storage, 'getItem'>): UiPrefs {
       dismissedOnboarding: Boolean(parsed.dismissedOnboarding),
     };
   } catch {
-    return { ...DEFAULT_PREFS };
+    return { ...DEFAULT_PREFS, theme: system };
   }
 }
 
