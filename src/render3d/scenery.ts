@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { presetOf, type ObjectModel } from '../layout/objects';
 import type { SceneObject } from '../layout/types';
 import { layoutToThree } from './coords';
+import { BUILDING_MODELS } from './buildings';
 import { contactMaterial, paintMaterial } from './materials';
 import { ball, block, board, carve, ModelCache, turned, type Part } from './model';
 import { PAINT } from './paint';
@@ -205,6 +206,7 @@ const MODELS: Record<ObjectModel, () => Part[]> = {
   tree: () => treeParts(1.1),
   pine: () => pineParts(1.1),
   hill: hillParts,
+  ...BUILDING_MODELS,
 };
 
 const models = new ModelCache();

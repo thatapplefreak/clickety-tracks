@@ -56,3 +56,28 @@ test('places scenery in 3D and fits the view to the window shape', async ({
   await expect.poll(async () => (await box()).width).not.toBe(start);
   await expect.poll(allInView).toBe(true);
 });
+
+test('runs a train over a hill next to a water tower in 3D', async ({ page, table }) => {
+  // CI runners have no GPU, so 3D frames are slow.
+  test.slow();
+  await table.clearTable();
+  await table.pickPiece('Hill');
+  await table.clickTable(0, 0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Water tower', exact: true }).click();
+  await table.clickTable(0, 90);
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await expect(table.canvas3d).toBeVisible();
+
+  const layout = await page.evaluate(() => window.__trainTable!.layout());
+  expect(layout.pieces.map((piece) => piece.typeId)).toEqual(['ramp_hill']);
+  expect(layout.objects.map((object) => object.name)).toEqual(['Water tower']);
+  // The train starts somewhere on the slope, above the table.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Math.max(...window.__trainTable!.trains().map((train) => train.position?.z ?? 0)),
+      ),
+    )
+    .toBeGreaterThan(3);
+});

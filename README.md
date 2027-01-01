@@ -42,7 +42,7 @@ The browser tests need Chromium. Install it once with `npx playwright install ch
    - With **Safe running** off, nothing keeps trains apart. A train that stops at a station can be hit from behind by the next one, so turn **Safe running** on, or leave plenty of room, when you use station track.
    - **Safe running** holds whole pieces of track: a train waits until the next piece is clear. With too many trains for the track, or two that meet head-on with no siding, every train can end up waiting for good. Six trains on the 12-piece oval do this; five keep moving. The editor shows a message when it happens. Remove or reverse a train to free the others.
 7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`. Select, drag, snap-place, rotate, and delete pieces there; 2D and 3D stay in sync.
-8. Place a station, shed, or stop from **Table objects**. Placement outside the table is refused.
+8. Place buildings, signs, and trees from **Table objects**. The crane and the grain mill stand over a track. Placement outside the table is refused.
 9. The collection panel shows used versus owned counts and warns when the layout uses more than you own.
 10. **Load a set** adds the track from a boxed set to your collection. An **Unconfirmed** badge marks sets whose contents are not fully known; hover it for the reason.
 11. Create, rename, duplicate, clear, and delete layouts from the **Layout** menu. Table width and depth are in the inspector.
