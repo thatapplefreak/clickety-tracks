@@ -46,7 +46,7 @@ Bundle sizes and load times are in `PERFORMANCE.md`.
 7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`, and its code loads the first time you open it. Select, drag, snap-place, rotate, and delete pieces there; 2D and 3D stay in sync.
 8. Place buildings, signs, and trees from **Table objects**. The crane and the grain mill stand over a track. Placement outside the table is refused. In either view, click an object to select it, then drag it, rotate it 45°, duplicate it (`D`), or delete it.
 9. The collection panel shows used versus owned counts and warns when the layout uses more than you own.
-10. **Load a set** adds the track from a boxed set to your collection. An **Unconfirmed** badge marks sets whose contents are not fully known; hover it for the reason.
+10. **Load a set** adds the track from a boxed set to your collection. An **Unconfirmed** badge marks sets whose contents are not fully known; hover it for the reason. **Suggest layouts** then offers the layout pictured for that set when it is known, with a link to its source.
 11. Create, rename, duplicate, clear, and delete layouts from the **Layout** menu. Table width and depth are in the inspector.
 12. Work saves to IndexedDB. **Export** / **Import** in the **Layout** menu move a workspace. **Undo** and **Redo** are on the toolbar.
 13. **Reload MCP** in the **Layout** menu loads `data/workspace.json` while the dev server is running.
