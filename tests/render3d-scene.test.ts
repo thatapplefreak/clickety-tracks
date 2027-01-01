@@ -330,6 +330,7 @@ describe('3D view', () => {
       ghost: () => null,
       snapOk: () => false,
       select: log('select'),
+      toggleSelected: () => false,
       beginDrag: log('beginDrag'),
       dragTo: log('dragTo'),
       endDrag: log('endDrag'),
@@ -337,6 +338,7 @@ describe('3D view', () => {
       hoverPlace: log('hoverPlace'),
       placeAt: log('placeAt'),
       placeObjectAt: () => false,
+      stopPlacing: () => false,
       rerailAt: () => false,
     } satisfies TrackView3DEditor;
     const target = Object.assign(new FakeCanvas(), {

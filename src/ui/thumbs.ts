@@ -4,10 +4,13 @@ import {
   PEG_DIAMETER_MM,
   PEG_LENGTH_MM,
   PEG_NECK_MM,
+  SAWMILL_UPPER_Y_MM,
   SOCKET_DIAMETER_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
-import type { ConnectorDef, PathSeg, PieceType } from '../catalog/types';
+import { destinationPlan, type PlanRect } from '../catalog/destinations';
+import { SAWMILL_PLAN, TRAY } from '../layout/sawmill';
+import type { ConnectorDef, RouteDef, PathSeg, PieceType } from '../catalog/types';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -68,6 +71,20 @@ function bounds(piece: PieceType): {
       }
     }
   }
+  for (const { fromX, toX, fromY, toY } of destinationPlan(piece.id)?.bases ?? []) {
+    consider(fromX, -fromY, 2);
+    consider(toX, -toY, 2);
+  }
+  if (piece.footprint) {
+    const { widthMm, depthMm } = piece.footprint;
+    consider(-widthMm / 2, -depthMm / 2, 2);
+    consider(widthMm / 2, depthMm / 2, 2);
+    const { annex } = piece.footprint;
+    if (annex) {
+      consider(annex.fromX, -annex.fromY, 2);
+      consider(annex.toX, -annex.toY, 2);
+    }
+  }
   for (const connector of piece.connectors) {
     const reach = connector.gender === 'male' ? PEG_LENGTH_MM + 4 : SOCKET_DIAMETER_MM;
     consider(
@@ -123,6 +140,27 @@ function drawConnector(svg: SVGSVGElement, connector: ConnectorDef): void {
   svg.append(hole);
 }
 
+function cssColor(color: number): string {
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
+function planRect(rect: PlanRect, fill: string): SVGRectElement {
+  return svgEl('rect', {
+    x: String(rect.fromX),
+    y: String(-rect.toY),
+    width: String(rect.toX - rect.fromX),
+    height: String(rect.toY - rect.fromY),
+    fill,
+  });
+}
+
+/** Routes in drawing order, so that track over other track is on top. */
+function lowestFirst({ routes, connectors }: PieceType): RouteDef[] {
+  const heightOf = (route: RouteDef) =>
+    connectors.find((item) => item.id === route.from)?.z ?? 0;
+  return [...routes].sort((a, b) => heightOf(a) - heightOf(b));
+}
+
 /** Draw a catalog piece as SVG, including peg and socket ends. */
 export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSVGElement {
   const box = bounds(piece);
@@ -136,8 +174,26 @@ export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSV
     'aria-hidden': 'true',
     class: 'piece-thumb',
   });
+  if (piece.footprint) {
+    const { widthMm, depthMm, color, annex } = piece.footprint;
+    if (annex)
+      svg.append(planRect(annex, `#${annex.color.toString(16).padStart(6, '0')}`));
+    svg.append(
+      svgEl('rect', {
+        x: String(-widthMm / 2),
+        y: String(-depthMm / 2),
+        width: String(widthMm),
+        height: String(depthMm),
+        rx: '3',
+        fill: cssColor(color),
+        stroke: '#3a2a1c',
+        'stroke-width': '2',
+        class: 'piece-footprint',
+      }),
+    );
+  }
   const seen = new Set<string>();
-  for (const route of piece.routes) {
+  for (const route of lowestFirst(piece)) {
     for (const segment of route.segments) {
       const d = pathD(segment);
       if (seen.has(d)) continue;
@@ -159,6 +215,23 @@ export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSV
         }),
       );
     }
+  }
+  const plan = destinationPlan(piece.id);
+  for (const base of plan?.bases ?? []) svg.append(planRect(base, '#c9955a'));
+  for (const building of plan?.buildings ?? []) {
+    const fill = cssColor(building.color);
+    svg.append(planRect(building, fill));
+  }
+  if (piece.id === 'dest_sawmill') {
+    for (const part of SAWMILL_PLAN) svg.append(planRect(part, cssColor(part.color)));
+    const { fromMm: fromX, toMm: toX } = TRAY;
+    const middle = {
+      fromX,
+      toX,
+      fromY: SAWMILL_UPPER_Y_MM - 20,
+      toY: SAWMILL_UPPER_Y_MM + 20,
+    };
+    svg.append(planRect(middle, '#17704c'));
   }
   if (piece.category === 'buffer') {
     svg.append(

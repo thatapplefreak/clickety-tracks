@@ -1,14 +1,15 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { FLEX_DISTANCE_MM, FLEX_HEADING_RAD } from '../catalog/dimensions';
-import { worldConnector, type WorldConnector } from '../geometry/pose';
+import type { WorldConnector } from '../geometry/pose';
 import { angleDelta, rotate, vec, type Vec2 } from '../geometry/vec';
 import type { Layout, PlacedPiece, TableSize } from '../layout/types';
-import { TrackBuilder, connectorDef, rekeyConnections, type BuilderIds } from './builder';
+import { TrackBuilder, rekeyConnections, type BuilderIds } from './builder';
 import { countOf } from './inventory';
 import { finishMotif, type BuiltMotif } from './motifs';
 import { OFFICIAL_LAYOUTS, type OfficialLayout } from './official-layouts';
 import { createIdFactory } from './rng';
+import { settleJoints, worldEnd, type End, type Joint } from './settle';
 import type { Inventory, OfficialCredit } from './types';
 import { layoutExtent } from './validate';
 
@@ -29,13 +30,6 @@ export function officialCredit(id: string | undefined): OfficialCredit | undefin
     ...(entry.unconfirmed && entry.notes ? { unconfirmed: entry.notes } : {}),
   };
 }
-
-interface End {
-  piece: PlacedPiece;
-  connectorId: string;
-}
-
-type Joint = [End, End];
 
 /** Build one official layout, or null when the pieces or the table fall short. */
 export function buildOfficialLayout(
@@ -95,11 +89,27 @@ function solve(entry: OfficialLayout): BuiltMotif | null {
     entry.required.map((item) => [item.typeId, item.quantity]),
   );
   const builder = new TrackBuilder(inventory, { next: createIdFactory(1) });
-  const first = builder.placeFirst(entry.first.typeId);
+  const first = builder.placeFirst(entry.first.typeId, {
+    x: 0,
+    y: 0,
+    rotation: ((entry.turnDeg ?? 0) * Math.PI) / 180,
+  });
   if (!first) return null;
+  const named = new Map<string, PlacedPiece>();
+  /** An end of the first piece, or of a named one when written `name.end`. */
+  const endAt = (ref: string): End => {
+    const [name, connectorId] = ref.split('.') as [string, string?];
+    if (!connectorId) return { piece: first, connectorId: name };
+    const piece = named.get(name);
+    if (!piece) throw new Error(`No piece named ${name} in ${entry.id}`);
+    return { piece, connectorId };
+  };
+  // Loops that share track have to settle together, once all of it is laid.
+  const branched = entry.runs.some((run) => run.steps.some((step) => step.name));
+  const all: Joint[] = [];
   for (const run of entry.runs) {
     const joints: Joint[] = [];
-    let end: End = { piece: first, connectorId: run.from };
+    let end = endAt(run.from);
     for (const step of run.steps) {
       const enter = step.enter ?? 'a';
       const piece = builder.attach(
@@ -110,16 +120,26 @@ function solve(entry: OfficialLayout): BuiltMotif | null {
         step.flipped,
       );
       if (!piece) return null;
+      if (step.name) named.set(step.name, piece);
       joints.push([end, { piece, connectorId: enter }]);
       end = { piece, connectorId: step.exit ?? 'b' };
     }
     if (run.closes) {
-      joints.push([end, { piece: first, connectorId: run.closes }]);
-      closeLoop(joints);
+      joints.push([end, endAt(run.closes)]);
+      if (!branched) closeLoop(joints);
     }
     for (const [, { piece }] of run.closes ? joints.slice(0, -1) : joints) {
       piece.y += run.shiftMm ?? 0;
     }
+    all.push(...joints);
+  }
+  if (branched) {
+    const { under } = entry;
+    settleJoints(
+      builder.pieces,
+      all,
+      under && { bridge: named.get(under.bridge)!, track: endAt(under.track) },
+    );
   }
   return finishMotif(builder, inventory, ROOMY, entry.name, entry.id);
 }
@@ -201,10 +221,4 @@ function determinant(m: number[][]): number {
     a[1] * (b[0] * c[2] - b[2] * c[0]) +
     a[2] * (b[0] * c[1] - b[1] * c[0])
   );
-}
-
-function worldEnd(end: End): WorldConnector {
-  const connector = connectorDef(end.piece, end.connectorId);
-  if (!connector) throw new Error(`No connector ${end.connectorId}`);
-  return worldConnector(end.piece, connector);
 }

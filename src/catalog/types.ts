@@ -56,6 +56,9 @@ export interface ArcPath {
 
 export type PathSeg = LinePath | ArcPath;
 
+/** Stands for the end of a route that stops inside the piece, where there is no connector. */
+export const DEAD_END = 'dead_end';
+
 /**
  * One way a train can travel through a piece, from one connector to another.
  * Routes are stored in the travel direction `from` → `to`. The reverse is
@@ -77,6 +80,16 @@ export interface RouteDef {
 export interface Underpass {
   fromMm: number;
   toMm: number;
+}
+
+/** Ground that a building on a piece covers, centred on the piece's origin. */
+export interface PieceFootprint {
+  widthMm: number;
+  depthMm: number;
+  /** Flat colour for views that draw only the footprint. */
+  color: number;
+  /** A part that stands beside that ground. It stays on its side when the piece is flipped. */
+  annex?: { fromX: number; toX: number; fromY: number; toY: number; color: number };
 }
 
 export interface PieceType {
@@ -105,6 +118,8 @@ export interface PieceType {
    * none a train fits through. Left out for pieces that are open underneath.
    */
   underpass?: Underpass | null;
+  /** Set when a building reaches well past the piece's track. Not stored in layouts. */
+  footprint?: PieceFootprint;
 }
 
 export interface BrandMapping {

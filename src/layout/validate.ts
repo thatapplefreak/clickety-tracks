@@ -1,11 +1,12 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
+import { tryGetPieceType } from '../catalog/catalog';
 import { geometryOf } from '../catalog/geometry';
 import { worldConnectors } from '../geometry/pose';
 import { quantityOf, usedCounts } from './collection';
 import { gendersMate, nearbyLikeGenderPairs } from './connections';
 import { tunnelsOverTrack } from './cover';
-import { isSupported, gradeSeparated, pieceHeightMm } from './elevation';
+import { isSupported, pieceHeightMm, stackedTracks } from './elevation';
 import { unusedConnectors } from './graph';
 import { insideTable } from './objects';
 import { runsThroughWood } from './underpass';
@@ -100,9 +101,7 @@ export function validateLayout(layout: Layout, collection?: Collection): LayoutI
       const b = layout.pieces[j]!;
       // A tunnel goes over track, but two tunnels in one place still overlap.
       if (covers.has(a.id) !== covers.has(b.id)) continue;
-      const stacked =
-        !gradeSeparated(a, b) && Math.hypot(a.x - b.x, a.y - b.y) < STACKED_MM;
-      if (!stacked && !runsThroughWood(a, b)) continue;
+      if (!stackedTracks(a, b, STACKED_MM) && !runsThroughWood(a, b)) continue;
       if (!joined(a, b)) {
         issues.push({
           code: 'overlap',
@@ -124,7 +123,7 @@ export function validateLayout(layout: Layout, collection?: Collection): LayoutI
         const piece = layout.pieces.find((item) => item.typeId === typeId);
         issues.push({
           code: 'shortfall',
-          message: `${typeId} uses ${count} but owns ${owned}`,
+          message: `${tryGetPieceType(typeId)?.name ?? typeId} uses ${count} but owns ${owned}`,
           x: piece?.x ?? 0,
           y: piece?.y ?? 0,
           z: piece ? pieceHeightMm(piece) : 0,

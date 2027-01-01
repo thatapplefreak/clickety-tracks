@@ -14,6 +14,8 @@ export interface Part {
   color: number;
   /** Moves the grain along, so equal planks look different. */
   grainShift?: number;
+  /** Leaves out the shade at the foot, to match the wood of the track. */
+  unshaded?: boolean;
 }
 
 export interface Placement {
@@ -176,6 +178,25 @@ export function place(parts: Part[], at: Placement): Part[] {
   return parts;
 }
 
+/** Finished parts as seen in a mirror along the X axis, so front and back change places. */
+export function mirrored(parts: Part[]): Part[] {
+  return parts.map((part) => {
+    const plain = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
+    if (plain !== part.geometry) part.geometry.dispose();
+    plain.scale(1, 1, -1);
+    // Triangles have to be wound the other way to keep facing out.
+    for (const attribute of Object.values(plain.attributes)) {
+      const { array, itemSize } = attribute as THREE.BufferAttribute;
+      for (let at = 0; at < array.length; at += itemSize * 3) {
+        for (let i = at + itemSize; i < at + itemSize * 2; i += 1) {
+          [array[i], array[i + itemSize]] = [array[i + itemSize]!, array[i]!];
+        }
+      }
+    }
+    return { ...part, geometry: plain };
+  });
+}
+
 /** Lay the grain over a geometry, along its longest side. */
 function addGrainUv(geometry: THREE.BufferGeometry, shift: number): void {
   geometry.computeBoundingBox();
@@ -201,7 +222,7 @@ function addGrainUv(geometry: THREE.BufferGeometry, shift: number): void {
 
 /** Merge parts into one geometry with colour, grain, and a little shade at the foot. */
 export function carve(parts: Part[], footShade = true): THREE.BufferGeometry {
-  const ready = parts.map(({ geometry, color, grainShift = 0 }) => {
+  const ready = parts.map(({ geometry, color, grainShift = 0, unshaded }) => {
     const plain = geometry.index ? geometry.toNonIndexed() : geometry;
     if (plain !== geometry) geometry.dispose();
     addGrainUv(plain, grainShift);
@@ -210,7 +231,7 @@ export function carve(parts: Part[], footShade = true): THREE.BufferGeometry {
     const colors = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i += 1) {
       const up = Math.min(1, Math.max(0, position.getY(i) / SHADE_HEIGHT_MM));
-      const shade = footShade ? SHADE_AT_FOOT + (1 - SHADE_AT_FOOT) * up : 1;
+      const shade = footShade && !unshaded ? SHADE_AT_FOOT + (1 - SHADE_AT_FOOT) * up : 1;
       colors[i * 3] = paint.r * shade;
       colors[i * 3 + 1] = paint.g * shade;
       colors[i * 3 + 2] = paint.b * shade;

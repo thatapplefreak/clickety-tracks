@@ -1,12 +1,13 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { geometryOf } from '../catalog/geometry';
+import { geometryOf, hasSeparateTracks, isDeadEnd, routeAt } from '../catalog/geometry';
 import { sampleCenterline } from '../geometry/paths';
 import { transformSegments } from '../geometry/pose';
 import { findRoute, nextHop, orientedRouteSegments } from '../layout/graph';
 import { findConnection } from '../layout/connections';
+import { fallsThrough, type OpenTest } from './gap';
 import { LEVEL_CLEARANCE_MM } from './traffic';
-import type { Layout, TrainState, WreckPose } from '../layout/types';
+import type { Layout, PlacedPiece, TrainState, WreckPose } from '../layout/types';
 import {
   consistPoses,
   createTrainOnLayout,
@@ -26,11 +27,19 @@ export const TOPPLED_ROLL_RAD = (Math.PI / 2) * 0.96;
 
 export function isBufferStop(
   layout: Layout,
-  train: Pick<TrainState, 'pieceId'>,
+  train: Pick<TrainState, 'pieceId' | 'routeId' | 'direction'>,
 ): boolean {
   const piece = layout.pieces.find((item) => item.id === train.pieceId);
   if (!piece) return false;
-  return geometryOf(piece).category === 'buffer' || piece.typeId === 'buffer_stop';
+  const route = findRoute(piece, train.routeId);
+  return stopsAtEnd(piece, train.direction > 0 ? route.to : route.from);
+}
+
+/** True when a train can stop safely at this end of a piece with no track beyond it. */
+export function stopsAtEnd(piece: PlacedPiece, exitConnectorId: string): boolean {
+  const buffer =
+    geometryOf(piece).category === 'buffer' || piece.typeId === 'buffer_stop';
+  return buffer || isDeadEnd(piece, exitConnectorId);
 }
 
 export function atOpenEnd(layout: Layout, train: TrainState): boolean {
@@ -139,13 +148,26 @@ export function detectCrash(
 }
 
 function onJoinedPieces(layout: Layout, left: TrainState, right: TrainState): boolean {
-  const ids = [left.pieceId, right.pieceId];
-  return (
-    left.pieceId === right.pieceId ||
-    layout.connections.some(
-      (joint) => ids.includes(joint.aPieceId) && ids.includes(joint.bPieceId),
-    )
+  if (left.pieceId === right.pieceId) {
+    return left.routeId === right.routeId || !onSeparateTrack(layout, left);
+  }
+  const reaches = (train: TrainState, pieceId: string, connectorId: string): boolean => {
+    if (train.pieceId !== pieceId) return false;
+    if (!onSeparateTrack(layout, train)) return true;
+    const piece = layout.pieces.find((item) => item.id === pieceId)!;
+    return routeAt(piece, connectorId)?.id === train.routeId;
+  };
+  return layout.connections.some(
+    ({ aPieceId, aConnectorId, bPieceId, bConnectorId }) =>
+      (reaches(left, aPieceId, aConnectorId) && reaches(right, bPieceId, bConnectorId)) ||
+      (reaches(right, aPieceId, aConnectorId) && reaches(left, bPieceId, bConnectorId)),
   );
+}
+
+/** True when the other tracks of the piece a train is on do not meet its own. */
+function onSeparateTrack(layout: Layout, train: TrainState): boolean {
+  const piece = layout.pieces.find((item) => item.id === train.pieceId);
+  return Boolean(piece && hasSeparateTracks(geometryOf(piece)));
 }
 
 /**
@@ -274,6 +296,25 @@ export function stepWreck(train: TrainState, dt: number): TrainState {
     wreckT,
     wreck,
     motion: wreckT >= 1 ? 'toppled' : train.motion,
+  };
+}
+
+/** Mark the wrecked vehicles whose middle is over an open bridge, as they fall through. */
+export function dropThroughGaps(
+  layout: Layout,
+  train: TrainState,
+  isOpen?: OpenTest,
+): TrainState {
+  const { wreck } = train;
+  if (!wreck) return train;
+  const falls = fallsThrough(layout, wreck, isOpen);
+  if (!wreck.some((pose, index) => falls[index] && !pose.fell)) return train;
+  const mark = (poses: WreckPose[]): WreckPose[] =>
+    poses.map((pose, index) => (falls[index] ? { ...pose, fell: true } : pose));
+  return {
+    ...train,
+    wreck: mark(wreck),
+    ...(train.wreckOrigin ? { wreckOrigin: mark(train.wreckOrigin) } : {}),
   };
 }
 

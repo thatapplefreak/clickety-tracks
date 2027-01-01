@@ -30,6 +30,15 @@ export interface ShortcutRow {
 
 const MOD = 'Ctrl/Cmd';
 
+/** A key held with Ctrl or Cmd alone. */
+const withMod =
+  (key: string) =>
+  (event: KeyPress): boolean =>
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === key;
+
 /** A key on its own. Shift is allowed, so Caps Lock and `?` still work. */
 const plain =
   (...keys: string[]) =>
@@ -71,22 +80,22 @@ export const SHORTCUTS: ShortcutRow[] = [
     id: 'switch',
     group: 'Build',
     keys: [['T']],
-    action: 'Toggle the selected switch',
+    action: 'Work the selected switch, lifting bridge, or sawmill',
     matches: plain('t'),
   },
   {
     id: 'delete',
     group: 'Build',
     keys: [['Delete'], ['Backspace']],
-    action: 'Remove the selected piece or object',
+    action: 'Remove the selected pieces or object',
     matches: plain('delete', 'backspace'),
   },
   {
     id: 'duplicate',
     group: 'Build',
-    keys: [['D']],
-    action: 'Duplicate the selected table object',
-    matches: plain('d'),
+    keys: [['D'], [MOD, 'D']],
+    action: 'Duplicate the selected pieces or object',
+    matches: (event) => plain('d')(event) || withMod('d')(event),
   },
   {
     id: 'cancel',
@@ -145,9 +154,19 @@ export const SHORTCUTS: ShortcutRow[] = [
 /** Pointer controls on the 2D table, listed under the keys in the help panel. */
 export const POINTER_HELP: { input: string; action: string }[] = [
   { input: 'Drag a piece', action: 'Move it and snap it to a neighbour' },
+  { input: 'Ctrl/Cmd+click a piece', action: 'Add it to the selection or take it out' },
   { input: 'Drag a table object', action: 'Move it' },
   { input: 'Double-click a switch', action: 'Toggle it' },
+  {
+    input: 'Double-click a lifting bridge',
+    action: 'Raise or lower it (one click in 3D)',
+  },
+  {
+    input: 'Double-click the sawmill',
+    action: 'Tip a log for the saw to cut (one click in 3D)',
+  },
   { input: 'Drag empty table', action: 'Pan (or Shift+drag anywhere)' },
+  { input: 'Right-click while placing', action: 'Stop placing a piece or object' },
   { input: 'Wheel or pinch', action: 'Zoom' },
   { input: 'Two-finger twist', action: 'Rotate the selected piece or object' },
   { input: 'Click a toppled train', action: 'Put it back on the track' },

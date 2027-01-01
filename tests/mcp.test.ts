@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { createServer } from '../mcp/server';
 import { MemoryPlaybackStore } from '../mcp/playback';
 import { MemoryStore } from '../src/persist/store';
-import { createWorkspace, emptyLayout } from '../src/layout/document';
+import { activeLayout, createWorkspace, emptyLayout } from '../src/layout/document';
 import { OBJECT_PRESETS, placeObject } from '../src/layout/objects';
+import { makePlacedPiece } from '../src/layout/piece';
 import { buildOvalLayout } from '../src/layout/samples';
 import { defaultCollection } from '../src/layout/collection';
 
@@ -71,6 +72,29 @@ function parseTool(result: unknown) {
 }
 
 describe('MCP tools', () => {
+  it('attaches the yellow water tower to track and takes it off when turned', async () => {
+    await withClient(async (client, store) => {
+      const track = makePlacedPiece('straight_long', { id: 'host', x: 0, y: 0 });
+      await store.save(createWorkspace({ ...emptyLayout('Test'), pieces: [track] }));
+      const call = async (name: string, args: Record<string, unknown>) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+      const placed = await call('place_object', {
+        model: 'water_tower_yellow',
+        x: 0,
+        y: 50,
+        rotationDeg: 90,
+      });
+      expect(placed.isError).toBe(false);
+      const stored = async () => activeLayout((await store.load()).document!).objects[0]!;
+      const tower = await stored();
+      expect(tower.attachedTo).toMatchObject({ pieceId: 'host', side: 1 });
+      expect(tower.rotation).toBeCloseTo(0);
+      expect(JSON.stringify(placed.data)).toContain('"attachedToPieceId":"host"');
+      await call('rotate_object', { objectId: tower.id, rotationDeg: 90 });
+      expect((await stored()).attachedTo).toBeUndefined();
+    });
+  });
+
   it('creates a server without starting stdio', async () => {
     const store = new MemoryStore();
     const server = createServer(store);
@@ -333,13 +357,14 @@ describe('MCP tools', () => {
         await call('create_layout', { name: typeId });
         const placed = last((await call('place_piece', { typeId })).data);
         expect(placed).toMatchObject({ typeId, z: 0 });
+        // The lifting bridge has its peg at the hut's end, so the ramp up is turned over.
         const joiner = {
-          bridge_lifting: 'ramp_ascending',
-          bridge_stone: 'straight_long',
-          ramp_hill_arch: 'ramp_hill_end',
-        }[typeId];
+          bridge_lifting: { typeId: 'ramp_ascending', flipped: true },
+          bridge_stone: { typeId: 'straight_long' },
+          ramp_hill_arch: { typeId: 'ramp_hill_end' },
+        }[typeId]!;
         const joined = await call('attach_piece', {
-          typeId: joiner,
+          ...joiner,
           targetPieceId: placed.id,
           targetConnectorId: 'a',
         });
@@ -456,7 +481,7 @@ describe('MCP tools', () => {
       const listed = (await call('list_objects')).data;
       expect(listed.objects).toMatchObject([
         { id: station, name: 'Station', x: 0, y: 0, rotationDeg: 0, coversTrack: false },
-        { id: tree, name: 'Tree', widthMm: 46 },
+        { id: tree, name: 'Tree', widthMm: 36 },
       ]);
       expect((await call('list_objects', { layoutId: 'gone' })).isError).toBe(true);
 
@@ -491,6 +516,58 @@ describe('MCP tools', () => {
       const saved = (await store.load()).document!.layouts[0]!;
       expect(saved.objects.map((item) => item.id)).toEqual([tree]);
       expect(saved.pieces).toHaveLength(layout.pieces.length);
+    });
+  });
+
+  it('places table objects', async () => {
+    await withClient(async (client, store) => {
+      const layout = { ...buildOvalLayout(), objects: [] };
+      await store.save(createWorkspace(layout, defaultCollection()));
+      const call = async (args: Record<string, unknown>) =>
+        parseTool(await client.callTool({ name: 'place_object', arguments: args }));
+      const saved = async () => (await store.load()).document!.layouts[0]!;
+
+      const barn = await call({ model: 'barn', x: 10, y: -20, rotationDeg: -90 });
+      expect(barn.data).toMatchObject({
+        name: 'Barn',
+        kind: 'building',
+        x: 10,
+        y: -20,
+        rotationDeg: 270,
+        coversTrack: false,
+      });
+      const tree = await call({ model: 'tree', x: 0, y: 202 });
+      expect(tree.data).toMatchObject({
+        name: 'Tree',
+        rotationDeg: 0,
+        coversTrack: true,
+      });
+      expect((await saved()).objects.map((item) => item.id)).toEqual([
+        barn.data.id,
+        tree.data.id,
+      ]);
+
+      const before = await saved();
+      expect((await call({ model: 'barn', x: 9000, y: 0 })).data.error).toMatch(
+        /outside the table/,
+      );
+      for (const args of [
+        { model: 'castle', x: 0, y: 0 },
+        { model: 'barn', x: 0 },
+        { model: 'barn', x: 0, y: 0, rotationDeg: 400 },
+      ]) {
+        const result = await client.callTool({ name: 'place_object', arguments: args });
+        expect(result.isError, JSON.stringify(args)).toBe(true);
+      }
+      expect(await saved()).toEqual(before);
+      expect(before.pieces).toEqual(layout.pieces);
+
+      const { tools } = await client.listTools();
+      const tool = tools.find((item) => item.name === 'place_object');
+      expect(tool?.annotations).toMatchObject({
+        destructiveHint: false,
+        idempotentHint: false,
+      });
     });
   });
 

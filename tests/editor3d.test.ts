@@ -149,7 +149,7 @@ describe('3D editor hooks', () => {
 
     expect(editor.placeObjectAt(1e6, 0)).toBe(true);
     expect(app.ui.status).toMatchObject({
-      textContent: 'Object is outside the table',
+      textContent: 'Object is outside the table.',
       dataset: { kind: 'error' },
     });
     expect(app).toMatchObject({ undos: 1, commits: 1 });
@@ -208,5 +208,21 @@ describe('3D editor hooks', () => {
     expect(editor.rerailAt(at.x, at.y)).toBe(true);
     expect(app.trains[0]!.motion).not.toBe('derailing');
     expect(app.draws).toBe(1);
+  });
+});
+
+describe('3D tap', () => {
+  it('raises and lowers a lifting bridge, and leaves other pieces alone', () => {
+    const { app, piece, editor } = fakeApp([
+      makePlacedPiece('bridge_lifting', { id: 'bridge', x: 0, y: 0 }),
+      makePlacedPiece('straight_short', { id: 'low', x: 0, y: 400 }),
+    ]);
+    editor.tap!('bridge');
+    expect(piece('bridge').raised).toBe(true);
+    editor.tap!('bridge');
+    expect(piece('bridge').raised).toBeUndefined();
+    expect(app).toMatchObject({ undos: 2, commits: 2 });
+    editor.tap!('low');
+    expect(app).toMatchObject({ undos: 2, commits: 2 });
   });
 });

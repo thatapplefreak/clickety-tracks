@@ -763,10 +763,14 @@ input[type='checkbox'] {
   pointer-events: none;
 }
 
-.hint,
 .status,
 .wreck-badge {
   position: absolute;
+}
+
+.hint,
+.status,
+.wreck-badge {
   border-radius: var(--radius);
   background: rgb(43 36 28 / 82%);
   color: #f7f1e6;
@@ -774,10 +778,24 @@ input[type='checkbox'] {
   pointer-events: none;
 }
 
-.hint {
+.hint-bar {
+  position: absolute;
   left: 12px;
   top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   max-width: calc(54% - 24px);
+  pointer-events: none;
+}
+
+.hint-bar button {
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+.hint {
   padding: 6px 10px;
 }
 
@@ -804,6 +822,51 @@ input[type='checkbox'] {
   background: #7f4410;
 }
 
+.status[data-kind='overuse'] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  /* Leaves a gap beside the hint, and room for the train controls below. */
+  max-width: calc(46% - 8px);
+  max-height: min(140px, 40%);
+}
+
+/* A long list wraps, then scrolls beside the button. */
+.status[data-kind='overuse'] > span {
+  align-self: stretch;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.status[data-kind='overuse'] > span[tabindex] {
+  pointer-events: auto;
+}
+
+.status[data-kind='overuse'] > span:focus-visible {
+  outline-color: #fff;
+  outline-offset: -3px;
+}
+
+.status[data-kind='overuse'][data-minimized] {
+  padding: 0;
+}
+
+.status button {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 8px;
+  background: rgb(255 255 255 / 16%);
+  color: inherit;
+  pointer-events: auto;
+}
+
+.status button:hover,
+.status button:active {
+  background: rgb(255 255 255 / 28%);
+}
+
 .wreck-badge {
   left: 12px;
   top: 56px;
@@ -811,6 +874,11 @@ input[type='checkbox'] {
   padding: 8px 12px;
   background: #9b2c2c;
   color: #fff8f4;
+}
+
+/* Below the hint and the Done button, which can take two rows. */
+.hint-bar.placing ~ .wreck-badge {
+  top: 116px;
 }
 
 .train-dock {
@@ -893,6 +961,8 @@ input[type='checkbox'] {
   border-radius: 10px;
   background: var(--panel);
   box-shadow: var(--shadow);
+  cursor: pointer;
+  pointer-events: auto; /* The list lets clicks through; a toast takes them to close. */
 }
 
 .toast-error {
@@ -1026,6 +1096,18 @@ input[type='checkbox'] {
 
 .modal textarea {
   margin-bottom: 8px;
+}
+
+.modal .muted + textarea {
+  margin-top: 8px;
+}
+
+.form-error {
+  color: var(--danger);
+}
+
+.form-error:empty {
+  display: none;
 }
 
 .modal input[type='search'] {
@@ -1287,6 +1369,16 @@ kbd {
     display: none;
   }
 
+  /* The hint is hidden here, so the warning can use the full width. */
+  .status[data-kind='overuse'] {
+    max-width: calc(100% - 24px);
+  }
+
+  /* Below the Done button, which stays when the hint is hidden. */
+  .hint-bar.placing ~ .status {
+    top: calc(var(--control) + 20px);
+  }
+
   .layout-tools {
     flex: 1 1 180px;
     min-width: 0;
@@ -1368,7 +1460,8 @@ kbd {
   }
 
   .chip,
-  .seg button {
+  .seg button,
+  .status button {
     min-height: 40px;
   }
 }
@@ -1382,4 +1475,31 @@ kbd {
 :root[data-reduced-motion='true'] * {
   transition: none !important;
   animation: none !important;
+}
+
+/* Printing --------------------------------------------------------------- */
+
+/* Only the table prints. Its canvas keeps the shape it has on screen. */
+@media print {
+  :root,
+  body,
+  .stage {
+    background: #fff;
+  }
+
+  .skip,
+  .welcome,
+  .topbar,
+  .panel,
+  .modal,
+  .stage > :not(canvas, .view3d-slot),
+  .issue-overlay,
+  .view3d-loading {
+    display: none !important;
+  }
+
+  .stage canvas {
+    object-fit: contain;
+    outline: none;
+  }
 }

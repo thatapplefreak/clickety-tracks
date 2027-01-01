@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { geometryOf } from '../catalog/geometry';
+import { geometryOf, isYSwitch } from '../catalog/geometry';
 import type { RouteDef } from '../catalog/types';
 import { reverseSegments, routeLength } from '../geometry/paths';
 import { transformSegments } from '../geometry/pose';
@@ -56,7 +56,7 @@ function switchAllows(
   if (fromConnectorId !== 'stem') {
     return true;
   }
-  if (typeId === 'switch_y') {
+  if (isYSwitch(typeId)) {
     return route.via === (state === 'right' ? 'right' : 'left');
   }
   return route.via === (state === 'diverge' ? 'diverge' : 'main');
@@ -77,14 +77,14 @@ export function trailingSwitchState(
 ): PlacedPiece['switchState'] | null {
   if (!piece.geometry.switchable) return null;
   if (fromConnectorId === 'stem') return null;
-  if (piece.typeId === 'switch_y') {
+  if (isYSwitch(piece.typeId)) {
     return fromConnectorId === 'right' ? 'right' : 'left';
   }
   return fromConnectorId === 'diverge' ? 'diverge' : 'main';
 }
 
 export function nextAlternateState(piece: PlacedPiece): PlacedPiece['switchState'] {
-  if (piece.typeId === 'switch_y') {
+  if (isYSwitch(piece.typeId)) {
     return piece.switchState === 'right' ? 'left' : 'right';
   }
   return piece.switchState === 'diverge' ? 'main' : 'diverge';

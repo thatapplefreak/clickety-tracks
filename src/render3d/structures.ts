@@ -2,24 +2,27 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import * as THREE from 'three';
 import {
-  LIFTING_BRIDGE_OPENING_MM,
   RISER_OPENING_MM,
   STONE_BRIDGE_OPENING_MM,
   TRACK_HEIGHT_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
-import { geometryOf, underpassOf } from '../catalog/geometry';
+import { destinationPlan, type DestinationPlan } from '../catalog/destinations';
+import { geometryOf, hasSeparateTracks, underpassOf } from '../catalog/geometry';
 import { routeLength } from '../geometry/paths';
 import type { PlacedPiece } from '../layout/types';
 import { localHeightAt } from '../geometry/elevatedRoute';
-import { paintMaterial } from './materials';
+import { DESTINATION_MODELS, doubleCraneParts } from './buildings';
+import { liftingBridgeParts } from './liftingBridge';
+import { spanHeadroomMm } from './liftSpan';
+import { paintMaterial, WOOD } from './materials';
 import {
   ball,
   block,
   board,
   carve,
-  dowel,
   flat,
+  mirrored,
   ModelCache,
   place,
   spot,
@@ -27,7 +30,8 @@ import {
   type Part,
 } from './model';
 import { PAINT } from './paint';
-import { bricks, paneWindow, rect, rubble } from './parts';
+import { rect, rubble } from './parts';
+import { sawmillBuildingParts } from './sawmill';
 import { engineShedParts } from './scenery';
 
 /**
@@ -196,102 +200,6 @@ function stoneBridgeParts(length: number, heightAt: (x: number) => number): Part
 
 function copyOf(part: Part): Part {
   return { ...part, geometry: part.geometry.clone() };
-}
-
-/** Brick piers, a green lattice deck between them, a hut, and a hand wheel. */
-function liftingBridgeParts(length: number, deck: number): Part[] {
-  const end = length / 2 - 2;
-  const { fromMm, toMm } = LIFTING_BRIDGE_OPENING_MM;
-  const gap: [number, number] = [fromMm, toMm];
-  const side = DECK_HALF_MM + 2;
-  const parts: Part[] = [];
-  for (const [from, to] of [
-    [-end, gap[0]],
-    [gap[1], end],
-  ] as const) {
-    const wide = to - from;
-    const x = (from + to) / 2;
-    const tall = deck - 12;
-    parts.push(
-      block([wide, 10, 58], PAINT.beech, { x, y: 5 }),
-      block([wide - 2, tall, side * 2], PAINT.brickRed, { x, y: 10 + tall / 2 }),
-      block([wide, 4, side * 2 + 3], PAINT.beech, { x, y: deck - 1 }),
-    );
-    for (const turn of [0, Math.PI]) {
-      parts.push(
-        ...place(bricks(wide - 4, tall - 2, PAINT.brickRed), {
-          ry: turn,
-          x,
-          y: 10,
-          z: (turn === 0 ? 1 : -1) * (side + 0.25),
-        }),
-      );
-    }
-    for (const turn of [-1, 1]) {
-      parts.push(
-        ...place(bricks(side * 2 - 3, tall - 2, PAINT.brickRed), {
-          ry: turn * QUARTER,
-          x: x + turn * (wide / 2 - 0.75),
-          y: 10,
-        }),
-      );
-    }
-  }
-  // Lattice sides of the part that lifts.
-  const [from, to] = [gap[0] - 4, gap[1] + 4];
-  const low = deck + 2;
-  const high = deck + 34;
-  const bays = 4;
-  const bay = (to - from) / bays;
-  for (const z of [-side - 1.5, side + 1.5]) {
-    parts.push(
-      block([to - from, 5, 4], PAINT.roofGreen, { x: (from + to) / 2, y: low, z }),
-      block([to - from - 14, 4, 4], PAINT.roofGreen, { x: (from + to) / 2, y: high, z }),
-      dowel([from + 1, low, z], [from + 8, high, z], 2.2, PAINT.roofGreen),
-      dowel([to - 1, low, z], [to - 8, high, z], 2.2, PAINT.roofGreen),
-    );
-    for (let i = 0; i < bays; i += 1) {
-      const left = from + i * bay + (i === 0 ? 7 : 0);
-      const right = from + (i + 1) * bay - (i === bays - 1 ? 7 : 0);
-      const up = i % 2 === 0;
-      parts.push(
-        dowel(
-          [left, up ? low : high, z],
-          [right, up ? high : low, z],
-          1.5,
-          PAINT.roofGreen,
-        ),
-      );
-      if (i > 0) parts.push(dowel([left, low, z], [left, high, z], 1.5, PAINT.roofGreen));
-    }
-  }
-  const hut = -end + 15;
-  const back = -side - 17;
-  parts.push(
-    block([32, 10, 34], PAINT.beech, { x: hut, y: 5, z: back }),
-    block([28, 96, 28], PAINT.cream, { x: hut, y: 58, z: back }),
-    block([36, 7, 36], PAINT.roofGreen, { x: hut, y: 108, z: back }, 2),
-    ...[0, QUARTER, Math.PI, -QUARTER].flatMap((ry) =>
-      place(paneWindow(20, 15, PAINT.dark, 0, 90, 14.25), { ry, x: hut, z: back }),
-    ),
-    // Hand wheel on the near side.
-    turned(17, 7, PAINT.beech, { rx: QUARTER, x: hut + 28, y: 32, z: side + 4 }, 28),
-    turned(3, 9, PAINT.beechDark, { rx: QUARTER, x: hut + 20, y: 34, z: side + 11 }, 12),
-  );
-  // White gates with plain red discs, swung clear of the track.
-  for (const [x, z] of [
-    [gap[0] - 10, side + 3],
-    [gap[1] + 14, -side - 3],
-  ] as const) {
-    parts.push(
-      turned(4.5, 4, PAINT.white, { x, y: deck + 3, z }, 14),
-      turned(2, 34, PAINT.white, { x, y: deck + 20, z }, 10),
-      block([20, 9, 2], PAINT.white, { x: x - 8, y: deck + 30, z }, 0.6),
-      turned(7.5, 3, PAINT.white, { rx: QUARTER, x: x - 8, y: deck + 30, z }, 20),
-      turned(6.2, 3.6, PAINT.signRed, { rx: QUARTER, x: x - 8, y: deck + 30, z }, 20),
-    );
-  }
-  return parts;
 }
 
 /** Dark sleepers and a tapered plate, which carry moulded plastic track. */
@@ -474,6 +382,24 @@ function platformParts(length: number, side: number): Part[] {
   return parts;
 }
 
+/** Building on wood that carries on from the track, on local +Y unless flipped. */
+function destinationParts(
+  plan: DestinationPlan,
+  building: Part[],
+  flipped: boolean,
+): Part[] {
+  const bases = plan.bases.map(({ fromX, toX, fromY, toY }) => ({
+    ...block(
+      [toX - fromX, TRACK_HEIGHT_MM, toY - fromY],
+      WOOD,
+      { x: (fromX + toX) / 2, y: TRACK_HEIGHT_MM / 2, z: -(fromY + toY) / 2 },
+      0.5,
+    ),
+    unshaded: true,
+  }));
+  return place([...bases, ...building], flipped ? { ry: Math.PI } : {});
+}
+
 /** Solid wooden block with a sloping top, from `x` to the end of the line. */
 function bufferParts(x: number, long = 25): Part[] {
   const side = shapeOf([
@@ -506,6 +432,20 @@ function turntableParts(length: number): Part[] {
   ];
 }
 
+/**
+ * Building over or between separate tracks. A flip mirrors the tracks. The crane is alike
+ * at both ends, so it only turns round, but the sawmill has to be mirrored with them.
+ */
+function laneBuildingParts(piece: PlacedPiece): Part[] | null {
+  if (piece.typeId === 'dest_crane') {
+    return piece.flipped
+      ? place(doubleCraneParts(), { ry: Math.PI })
+      : doubleCraneParts();
+  }
+  if (piece.typeId !== 'dest_sawmill') return null;
+  return piece.flipped ? mirrored(sawmillBuildingParts()) : sawmillBuildingParts();
+}
+
 function buildParts(piece: PlacedPiece): Part[] | null {
   const geometry = geometryOf(piece);
   const route = geometry.routes[0];
@@ -524,7 +464,7 @@ function buildParts(piece: PlacedPiece): Part[] | null {
     case 'bridge':
       if (geometry.peakMm !== undefined) return stoneBridgeParts(length, heightAt);
       if (geometry.typeId === 'bridge_lifting') {
-        return liftingBridgeParts(length, geometry.connectors[0]?.z ?? 0);
+        return liftingBridgeParts(hasSeparateTracks(geometry));
       }
       if (geometry.typeId === 'bridge_grey') return greyBridgeParts(length);
       return geometry.typeId.includes('suspension')
@@ -534,8 +474,14 @@ function buildParts(piece: PlacedPiece): Part[] | null {
       const deck = geometry.connectors[0]?.z ?? 0;
       return deck > 20 ? riserParts(length, deck) : null;
     }
-    case 'station':
-      return platformParts(length, piece.flipped ? 1 : -1);
+    case 'station': {
+      if (hasSeparateTracks(geometry)) return laneBuildingParts(piece);
+      const plan = destinationPlan(geometry.typeId);
+      const building = DESTINATION_MODELS[geometry.typeId];
+      return plan && building
+        ? destinationParts(plan, building(), piece.flipped)
+        : platformParts(length, piece.flipped ? 1 : -1);
+    }
     case 'turntable':
       return turntableParts(length);
     case 'buffer': {
@@ -585,7 +531,7 @@ const STRUCTURED = new Set<string>([
 export function pieceHeadroomMm(piece: PlacedPiece): number {
   const mesh = createStructure(piece);
   const top = mesh?.geometry.boundingBox?.max.y ?? 0;
-  return Math.max(top, TRACK_HEIGHT_MM);
+  return Math.max(top, spanHeadroomMm(piece), TRACK_HEIGHT_MM);
 }
 
 /** Free the structure models that all views share. */

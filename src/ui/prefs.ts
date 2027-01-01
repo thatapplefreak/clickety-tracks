@@ -23,9 +23,10 @@ export const DEFAULT_PREFS: UiPrefs = {
   dismissedOnboarding: false,
 };
 
-export function loadPrefs(storage: Pick<Storage, 'getItem'> = localStorage): UiPrefs {
+export function loadPrefs(storage?: Pick<Storage, 'getItem'>): UiPrefs {
   try {
-    const raw = storage.getItem(KEY);
+    // Some browsers throw on reading localStorage itself, so read it in here.
+    const raw = (storage ?? globalThis.localStorage).getItem(KEY);
     if (!raw) return { ...DEFAULT_PREFS };
     const parsed = JSON.parse(raw) as Partial<UiPrefs>;
     return {
@@ -41,11 +42,12 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> = localStorage): UiP
   }
 }
 
-export function savePrefs(
-  prefs: UiPrefs,
-  storage: Pick<Storage, 'setItem'> = localStorage,
-): void {
-  storage.setItem(KEY, JSON.stringify(prefs));
+export function savePrefs(prefs: UiPrefs, storage?: Pick<Storage, 'setItem'>): void {
+  try {
+    (storage ?? globalThis.localStorage).setItem(KEY, JSON.stringify(prefs));
+  } catch {
+    // Storage is blocked or full: the settings last for this session only.
+  }
 }
 
 export type PanelSide = 'left' | 'right';

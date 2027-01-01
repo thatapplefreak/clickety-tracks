@@ -34,8 +34,10 @@ describe('editing a table object', () => {
       { id: tree, x: 200 },
     ]);
     expect(moved.revision).toBe(layout.revision + 1);
-    expect(() => moveObject(layout, station, 5000, 0)).toThrow('outside the table');
-    expect(() => moveObject(layout, 'gone', 0, 0)).toThrow('Object not found');
+    expect(() => moveObject(layout, station, 5000, 0)).toThrow(
+      'Object is outside the table.',
+    );
+    expect(() => moveObject(layout, 'gone', 0, 0)).toThrow('Object not found.');
     expect(clampToTable(layout, 5000, -5000)).toEqual({ x: 600, y: -400 });
   });
 
@@ -43,7 +45,7 @@ describe('editing a table object', () => {
     const turned = setObjectRotation(layout, station, -Math.PI / 2);
     expect(turned.objects[0]!.rotation).toBeCloseTo(Math.PI * 1.5);
     expect(removeObject(layout, station).objects.map((item) => item.id)).toEqual([tree]);
-    expect(() => removeObject(layout, 'gone')).toThrow('Object not found');
+    expect(() => removeObject(layout, 'gone')).toThrow('Object not found.');
   });
 
   it('puts a copy beside the object, off track and other objects', () => {
@@ -54,12 +56,12 @@ describe('editing a table object', () => {
     expect(objectsOverlap(copy, turned.objects[0]!)).toBe(false);
 
     const crowded = {
-      ...withObjects(['tree', 0, 0], ['tree', -50, 0]),
+      ...withObjects(['tree', 0, 0], ['tree', -40, 0]),
       pieces: [makePlacedPiece('straight_long', { x: 60, y: 0, rotation: Math.PI / 2 })],
     };
     const beside = duplicateObject(crowded, crowded.objects[0]!.id).objects.at(-1)!;
     expect(beside.x).toBeCloseTo(0);
-    expect(beside.y).toBeCloseTo(-56);
+    expect(beside.y).toBeCloseTo(-34);
   });
 
   it('keeps a copy on the table in a corner', () => {

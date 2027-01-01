@@ -75,31 +75,31 @@ function shifted(part: Part, x: number): Part {
 
 function stationParts(): Part[] {
   const parts: Part[] = [
-    block([96, 7, 56], PAINT.stone, { y: 3.5 }),
-    block([94, 2, 5], PAINT.white, { y: 7.2, z: 24 }),
-    block([62, 32, 28], PAINT.cream, { x: 12, y: 22, z: -10 }),
-    block([64, 5, 30], PAINT.brick, { x: 12, y: 9, z: -10 }),
-    ...gableRoof(70, 36, 17, PAINT.red, 37, -10).map((part) => shifted(part, 12)),
+    block([120, 8, 64], PAINT.stone, { y: 4 }),
+    block([118, 2, 5], PAINT.white, { y: 8.2, z: 28.5 }),
+    block([78, 38, 30], PAINT.cream, { x: 15, y: 26, z: -10 }),
+    block([80, 6, 32], PAINT.brick, { x: 15, y: 10.5, z: -10 }),
+    ...gableRoof(86, 37, 19, PAINT.red, 44, -10).map((part) => shifted(part, 15)),
     // Clock tower. The dial has no hands or numbers.
-    block([20, 58, 22], PAINT.cream, { x: -30, y: 35, z: -10 }),
-    block([22, 5, 24], PAINT.brick, { x: -30, y: 9, z: -10 }),
-    block([23, 3, 25], PAINT.white, { x: -30, y: 64, z: -10 }),
-    turned([0.5, 18], 20, PAINT.red, { x: -30, y: 75, z: -10, ry: Math.PI / 4 }, 4),
-    turned(7, 2, PAINT.dark, { rx: QUARTER, x: -30, y: 53, z: 1.4 }),
-    turned(5.6, 2, PAINT.white, { rx: QUARTER, x: -30, y: 53, z: 2 }),
+    block([25, 68, 25], PAINT.cream, { x: -38, y: 41, z: -10 }),
+    block([27, 6, 27], PAINT.brick, { x: -38, y: 10.5, z: -10 }),
+    block([28, 4, 28], PAINT.white, { x: -38, y: 76, z: -10 }),
+    turned([0.5, 21], 22, PAINT.red, { x: -38, y: 89, z: -10, ry: Math.PI / 4 }, 4),
+    turned(8.5, 2.4, PAINT.dark, { rx: QUARTER, x: -38, y: 63, z: 2.9 }),
+    turned(6.8, 2.4, PAINT.white, { rx: QUARTER, x: -38, y: 63, z: 3.5 }),
     // Canopy over the platform.
-    block([66, 3, 20], PAINT.slate, { x: 12, y: 35, z: 12, rx: 0.14 }),
-    block([10, 22, 2], PAINT.blue, { x: 12, y: 18, z: 4.6 }),
-    block([26, 4, 7], PAINT.woodDark, { x: 30, y: 12, z: 12 }),
-    block([14, 9, 2], PAINT.blue, { x: -30, y: 34, z: 1.6 }),
+    block([82, 3.5, 23], PAINT.slate, { x: 15, y: 42, z: 14, rx: 0.14 }),
+    block([12, 26, 2.4], PAINT.blue, { x: 15, y: 21, z: 5.4 }),
+    block([32, 6, 8], PAINT.woodDark, { x: 38, y: 11, z: 13 }),
+    block([17, 10, 2.4], PAINT.blue, { x: -38, y: 40, z: 3 }),
   ];
-  for (const x of [-15, 12, 39]) {
-    parts.push(turned(1.8, 27, PAINT.white, { x, y: 20, z: 19 }, 10));
+  for (const x of [-19, 15, 49]) {
+    parts.push(turned(2.2, 32, PAINT.white, { x, y: 24, z: 22 }, 10));
   }
-  for (const x of [-6, 30]) {
+  for (const x of [-8, 38]) {
     parts.push(
-      block([13, 15, 2], PAINT.white, { x, y: 22, z: 4.4 }),
-      block([10, 12, 2], PAINT.glass, { x, y: 22, z: 5 }),
+      block([16, 18, 2.4], PAINT.white, { x, y: 26, z: 5.2 }),
+      block([12.5, 14.5, 2.4], PAINT.glass, { x, y: 26, z: 5.8 }),
     );
   }
   return parts;
@@ -109,9 +109,9 @@ function stopParts(): Part[] {
   return [
     block([44, 6, 26], PAINT.stone, { y: 3 }),
     block([42, 2, 4], PAINT.white, { y: 6.2, z: 10 }),
-    turned(2.2, 48, PAINT.white, { x: -14, y: 28 }),
-    turned(11, 3, PAINT.white, { rx: QUARTER, x: -14, y: 48, z: 2 }, 24),
-    turned(8.6, 3, PAINT.blue, { rx: QUARTER, x: -14, y: 48, z: 2.8 }, 24),
+    turned(2.2, 48, PAINT.white, { x: -11, y: 28 }),
+    turned(11, 3, PAINT.white, { rx: QUARTER, x: -11, y: 48, z: 2 }, 24),
+    turned(8.6, 3, PAINT.blue, { rx: QUARTER, x: -11, y: 48, z: 2.8 }, 24),
     block([22, 3, 8], PAINT.wood, { x: 8, y: 14, z: -2 }),
     block([22, 8, 2], PAINT.wood, { x: 8, y: 20, z: -6, rx: -0.15 }),
     block([3, 8, 7], PAINT.woodDark, { x: 0, y: 10, z: -2 }),
@@ -119,22 +119,26 @@ function stopParts(): Part[] {
   ];
 }
 
+/** Board the table trees are cut from: thick enough to stand by itself. */
+const TREE_THICK_MM = 18;
+
 /** Toy tree cut from one thick board, standing on its own foot. */
 function boardTree(
   outline: [x: number, y: number][],
   color: number,
   scale: number,
   at: { x: number; y: number; z: number },
+  thickness = 15 * scale,
 ): Part[] {
   const shape = new THREE.Shape();
   const right = outline.map(([x, y]) => new THREE.Vector2(x * scale, y * scale));
   const left = [...right].reverse().map(({ x, y }) => new THREE.Vector2(-x, y));
   shape.setFromPoints([...right, ...left]);
-  return [board(shape, 15 * scale, color, at, 1.2 * scale)];
+  return [board(shape, thickness, color, at, 1.2 * scale)];
 }
 
 /** Smooth drop-shaped tree. Points run up the right side from the foot. */
-export function treeParts(scale = 1, x = 0, y = 0, z = 0): Part[] {
+export function treeParts(scale = 1, x = 0, y = 0, z = 0, thickness?: number): Part[] {
   const outline: [number, number][] = [
     [12, 0],
     [12, 3],
@@ -149,11 +153,11 @@ export function treeParts(scale = 1, x = 0, y = 0, z = 0): Part[] {
     [4.5, 79.5],
     [0.5, 80.5],
   ];
-  return boardTree(outline, PAINT.board, scale, { x, y, z });
+  return boardTree(outline, PAINT.board, scale, { x, y, z }, thickness);
 }
 
 /** Tree with scalloped edges. */
-export function pineParts(scale = 1, x = 0, y = 0, z = 0): Part[] {
+export function pineParts(scale = 1, x = 0, y = 0, z = 0, thickness?: number): Part[] {
   const outline: [number, number][] = [
     [11, 0],
     [11, 4],
@@ -172,7 +176,7 @@ export function pineParts(scale = 1, x = 0, y = 0, z = 0): Part[] {
     );
   }
   outline.push([0.5, 73]);
-  return boardTree(outline, PAINT.pine, scale, { x, y, z });
+  return boardTree(outline, PAINT.pine, scale, { x, y, z }, thickness);
 }
 
 /** Mound with a flat foot. */
@@ -190,7 +194,7 @@ function mound(size: [x: number, y: number, z: number], color: number, x = 0, z 
 
 function hillParts(): Part[] {
   return [
-    mound([82, 34, 57], PAINT.grassDark),
+    mound([85, 34, 60], PAINT.grassDark),
     mound([54, 52, 42], PAINT.grass, -12, -6),
     mound([34, 42, 30], PAINT.leafLight, 30, 6),
     ...pineParts(0.5, -16, 50, -8),
@@ -203,10 +207,10 @@ function hillParts(): Part[] {
 
 const MODELS: Record<ObjectModel, () => Part[]> = {
   station: stationParts,
-  shed: () => engineShedParts(92),
+  shed: () => engineShedParts(106),
   stop: stopParts,
-  tree: () => treeParts(1.1),
-  pine: () => pineParts(1.1),
+  tree: () => treeParts(0.94, 0, 0, 0, TREE_THICK_MM),
+  pine: () => pineParts(1.03, 0, 0, 0, TREE_THICK_MM),
   hill: hillParts,
   ...BUILDING_MODELS,
 };

@@ -15,7 +15,9 @@ export function legalLine(): HTMLElement {
   line.append(
     'Not affiliated with Mattel, BRIO, IKEA, or any other toy brand.',
     el('br'),
-    '© 2027 Byron Zaharako · Clickety Tracks · ',
+    '© 2027 ',
+    el('a', { href: 'https://byronzaharako.dev/', rel: 'author' }, 'Byron Zaharako'),
+    ' · Clickety Tracks · ',
     legalLink('Privacy', 'privacy/'),
     ' · ',
     legalLink('Terms', 'terms/'),

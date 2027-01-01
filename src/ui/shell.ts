@@ -1,5 +1,8 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
+import { isRaised, liftSpan } from '../layout/lifting';
+import { tryGetPieceType } from '../catalog/catalog';
+import { isSawmill } from '../layout/sawmill';
 import { OBJECT_PRESETS } from '../layout/objects';
 import { trainStatus } from '../train/roster';
 import { safeRunningToggle, trainOptionControls, uncoupleButton } from './train-options';
@@ -20,6 +23,7 @@ import { legalLine, legalLink } from './legal';
 import { menu } from './menu';
 import { visiblePanels, type UiPrefs } from './prefs';
 import { watchRoom } from './room';
+import { shortfallWarning } from './shortfall';
 import { POINTER_HELP, SHORTCUTS } from './shortcuts';
 import { pieceThumb } from './thumbs';
 import { ToastHost } from './toasts';
@@ -37,7 +41,10 @@ import { toppledCount } from './wreck-alerts';
 export interface ShellState {
   workspace: WorkspaceDocument;
   layout: Layout;
+  /** The selected piece of track, if it is the only one. */
   selected: PlacedPiece | null;
+  /** How many pieces of track are selected. */
+  selectedCount: number;
   selectedObject: SceneObject | null;
   placingTypeId: string | null;
   placingObjectId: string | null;
@@ -109,6 +116,14 @@ const HINT_2D =
 const HINT_3D =
   'Drag to look around · right-drag to pan · scroll to zoom · ? all shortcuts';
 
+/** What is being placed and how to stop. Null when nothing is. */
+function placingHint(state: ShellState): string | null {
+  const name = state.placingTypeId
+    ? tryGetPieceType(state.placingTypeId)?.name
+    : OBJECT_PRESETS.find((preset) => preset.id === state.placingObjectId)?.name;
+  return name ? `Placing ${name}. Click to place. Esc or Done to stop.` : null;
+}
+
 /** Matches the one-panel layout in style.css. */
 const NARROW = '(max-width: 600px)';
 
@@ -150,6 +165,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     'aria-label': 'Train speed',
   });
   const status = el('div', { class: 'status', role: 'status', 'aria-live': 'polite' });
+  const drawShortfall = shortfallWarning(status);
   const layoutSelect = el('select', {
     'data-layouts': '',
     'aria-label': 'Active layout',
@@ -221,6 +237,7 @@ export function mountShell(root: HTMLElement): EditorDom {
       button('open-sets', 'Load a set'),
       button('open-collection', 'Collection'),
       button('open-suggest', 'Suggest'),
+      button('open-agent', 'Use with AI'),
       button('help', 'Shortcuts'),
       button('settings', 'Settings'),
       legalLink('Privacy', 'privacy/'),
@@ -269,6 +286,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   const palette = el('div', { class: 'palette-grid', 'data-palette': '' });
   const objects = el('div', { class: 'object-row' });
   for (const preset of OBJECT_PRESETS) {
+    if (preset.retired) continue;
     objects.append(
       el('button', { type: 'button', 'data-object': preset.id }, preset.name),
     );
@@ -302,7 +320,14 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('open-ready-layouts', 'More layouts'),
   );
   const hint = el('div', { class: 'hint', 'data-hint': '' });
-  const dock = el('div', { class: 'train-dock', 'aria-label': 'Train controls' });
+  const doneButton = button('done-placing', 'Done placing', { class: 'primary hidden' });
+  const hintBar = el('div', { class: 'hint-bar' });
+  hintBar.append(hint, doneButton);
+  const dock = el('div', {
+    class: 'train-dock',
+    role: 'group',
+    'aria-label': 'Train controls',
+  });
   const speedLabel = el('label', { class: 'speed' });
   speedLabel.append(el('span', {}, 'Speed'), speedInput);
   dock.append(
@@ -335,7 +360,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     overlay,
     view3dSlot,
     empty,
-    hint,
+    hintBar,
     dock,
     wreckBadge,
     status,
@@ -414,6 +439,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     checkLabel('Show table hints', hints),
     modalActions(
       button('show-welcome', 'Show welcome card'),
+      button('open-agent', 'Use with AI'),
       button('close-settings', 'Done', { class: 'primary' }),
     ),
   );
@@ -614,12 +640,15 @@ export function mountShell(root: HTMLElement): EditorDom {
     const view3dBtn = top.querySelector<HTMLButtonElement>('[data-action="view3d"]');
     view2dBtn?.setAttribute('aria-pressed', state.view3d ? 'false' : 'true');
     view3dBtn?.setAttribute('aria-pressed', state.view3d ? 'true' : 'false');
+    const placing = Boolean(state.placingTypeId || state.placingObjectId);
+    hintBar.classList.toggle('placing', placing);
+    doneButton.classList.toggle('hidden', !placing);
     empty.classList.toggle(
       'hidden',
-      state.layout.pieces.length > 0 || Boolean(state.placingTypeId) || state.view3d,
+      state.layout.pieces.length > 0 || placing || state.view3d,
     );
     hint.classList.toggle('hidden', !state.prefs.showHints);
-    hint.textContent = state.view3d ? HINT_3D : HINT_2D;
+    hint.textContent = placingHint(state) ?? (state.view3d ? HINT_3D : HINT_2D);
     const panels = visiblePanels(state.prefs, isNarrow());
     left.classList.toggle('collapsed', !panels.left);
     right.classList.toggle('collapsed', !panels.right);
@@ -642,16 +671,15 @@ export function mountShell(root: HTMLElement): EditorDom {
       searchInput.value = state.palette.search;
     }
     for (const chip of filters.querySelectorAll<HTMLButtonElement>('[data-category]')) {
-      chip.classList.toggle('active', chip.dataset.category === state.palette.category);
+      const chosen = chip.dataset.category === state.palette.category;
+      chip.classList.toggle('active', chosen);
+      chip.setAttribute('aria-pressed', String(chosen));
     }
     const warnings = overuseWarnings(state.layout, state.workspace.collection);
     if (warnings.length === 0) {
       if (status.dataset.kind === 'overuse') clearStatus(status);
     } else if (!['warn', 'waiting'].includes(status.dataset.kind ?? '')) {
-      const list = warnings.map(
-        (row) => `${row.piece.shortName} ${row.used}/${row.owned}`,
-      );
-      setStatus(status, `Using more than you own: ${list.join(', ')}`, 'overuse');
+      drawShortfall(warnings);
     }
   }
 
@@ -773,6 +801,14 @@ function renderInspector(host: HTMLElement, state: ShellState): void {
     );
     return;
   }
+  if (state.selectedCount > 1) {
+    host.append(
+      el('p', {}, `${state.selectedCount} pieces selected`),
+      button('duplicate-piece', 'Duplicate pieces'),
+      button('delete', 'Delete pieces', { class: 'danger' }),
+    );
+    return;
+  }
   if (!state.selected) {
     host.append(el('p', { class: 'muted' }, 'Select a piece or an object on the table.'));
     return;
@@ -782,8 +818,15 @@ function renderInspector(host: HTMLElement, state: ShellState): void {
     button('rotate', 'Rotate 45°'),
     button('reverse', 'Reverse ends'),
     button('flip', state.selected.geometry.category === 'ramp' ? 'Flip ramp' : 'Flip'),
+    button('duplicate-piece', 'Duplicate piece'),
     button('delete', 'Delete piece', { class: 'danger' }),
   );
+  if (liftSpan(state.selected)) {
+    host.append(
+      button('toggle-bridge', isRaised(state.selected) ? 'Lower bridge' : 'Raise bridge'),
+    );
+  }
+  if (isSawmill(state.selected)) host.append(button('tip-log', 'Tip a log'));
   if (state.selected.geometry.switchable) {
     host.append(
       button('toggle-switch', `Toggle switch (${state.selected.switchState ?? 'main'})`, {
@@ -946,6 +989,7 @@ function renderProducts(host: HTMLElement, state: ShellState): void {
             href: row.wikiUrl,
             target: '_blank',
             rel: 'noopener noreferrer',
+            'aria-label': `Reference for ${row.maker} ${row.name} ${row.itemNumber}`,
           },
           'Reference',
         ),

@@ -16,7 +16,7 @@ import {
   listCatalogProducts,
   listCatalogSets,
 } from './products';
-import type { CatalogProduct, CatalogSet, CatalogSetPiece, PieceType } from './types';
+import type { CatalogProduct, CatalogSet, CatalogSetPiece } from './types';
 
 export type {
   CatalogProduct,
@@ -49,9 +49,9 @@ export interface ExpandedSetPiece {
 /** Expand a boxed set into generic piece counts, optionally multiplying copies. */
 export function expandCatalogSet(setId: string, copies = 1): ExpandedSetPiece[] {
   const set = getCatalogSet(setId);
-  if (!set) throw new Error(`Unknown catalog set ${setId}`);
+  if (!set) throw new Error(`Unknown catalog set ${setId}.`);
   if (!Number.isInteger(copies) || copies < 1) {
-    throw new Error('Set copies must be an integer >= 1');
+    throw new Error('Set copies must be a whole number of 1 or more.');
   }
   return set.pieces.map((piece) => expandPiece(piece, copies));
 }
@@ -66,10 +66,6 @@ export function productsForMaker(maker: string): CatalogProduct[] {
 export function setsForMaker(maker: string): CatalogSet[] {
   const needle = maker.trim().toLowerCase();
   return listCatalogSets().filter((set) => set.maker.toLowerCase().includes(needle));
-}
-
-export function pieceTypeOrThrow(typeId: string): PieceType {
-  return getPieceType(typeId);
 }
 
 function expandPiece(piece: CatalogSetPiece, copies: number): ExpandedSetPiece {

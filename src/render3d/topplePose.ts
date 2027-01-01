@@ -15,7 +15,8 @@ import { VEHICLE_SIZE } from './vehicleSize';
  *
  * On table-level track it rolls over its left side and comes to rest on the table
  * next to the track. On elevated track there is no table beside it, so it comes to
- * rest lying on top of the piece. The origin is the vehicle's upright bottom centre.
+ * rest lying on top of the piece, unless a raised bridge dropped it. The origin is the
+ * vehicle's upright bottom centre.
  */
 export interface TopplePose {
   position: THREE.Vector3;
@@ -24,6 +25,8 @@ export interface TopplePose {
 
 /** Gap left between a fallen body and the nearest track, millimetres. */
 const CLEARANCE_MM = 1;
+/** A bridge's piers and lattice are this much wider than its track on each side. */
+const PIER_OVERHANG_MM = 6;
 /** Farthest a body slides along its length while looking for clear table. */
 const MAX_MOVE_MM = 140;
 const SLIDE_STEP_MM = 2;
@@ -60,7 +63,7 @@ export function toppledVehiclePose(layout: Layout, pose: ConsistPose): TopplePos
   const size = VEHICLE_SIZE[pose.kind];
   const halfWidth = size.widthMm / 2;
   const samples = trackSamples(layout);
-  const surface = surfaceUnder(samples, pose);
+  const surface = pose.fell ? null : surfaceUnder(samples, pose);
 
   const trackHeading = surface?.heading ?? pose.heading;
   const elevated = surface !== null && surface.z > TRACK_HEIGHT_MM;
@@ -102,7 +105,7 @@ export function toppledVehiclePose(layout: Layout, pose: ConsistPose): TopplePos
   const clear = clearTable(samples, pose);
   const moved = Math.min(1, tip / SLIDE_END);
   const along = clear.along * moved;
-  const left = clear.left * moved;
+  const left = (clear.left + (pose.fell ? PIER_OVERHANG_MM : 0)) * moved;
   const fall = THREE.MathUtils.smoothstep(tip, SLIDE_END, 1);
   const railTop = pose.z + TRACK_HEIGHT_MM;
   const cos = Math.cos(pose.heading);
@@ -188,7 +191,9 @@ function clearTable(
   const nearby: { along: number; left: number }[] = [];
   for (const sample of samples) {
     // Track high enough for the lying body to fit underneath does not matter.
-    if (sample.z >= size.widthMm) continue;
+    // A body that fell through a bridge must also clear the piers it fell between.
+    const ownBridge = pose.fell && Math.abs(sample.z - pose.z) < SAME_HEIGHT_MM;
+    if (sample.z >= size.widthMm && !ownBridge) continue;
     const dx = sample.x - pose.x;
     const dy = sample.y - pose.y;
     if (Math.hypot(dx, dy) > reach) continue;

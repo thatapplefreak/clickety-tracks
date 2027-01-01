@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 /**
  * MCP tool factory. Importing this module does not start stdio.
  * The stdio entry point is mcp/stdio.ts.
@@ -38,6 +40,8 @@ import { usageRows } from '../src/layout/collection';
 import {
   coversTrack,
   moveObject,
+  OBJECT_PRESETS,
+  placeObject,
   presetOf,
   removeObject,
   setObjectRotation,
@@ -137,6 +141,7 @@ function objectRow(layout: Layout, objectId: string) {
     widthMm,
     depthMm,
     coversTrack: coversTrack(layout, object),
+    ...(object.attachedTo ? { attachedToPieceId: object.attachedTo.pieceId } : {}),
   };
 }
 
@@ -169,7 +174,6 @@ export function createServer(
   store: WorkspaceStore,
   options: ServerOptions = {},
 ): McpServer {
-  const playback = options.playback ?? new MemoryPlaybackStore();
   const server = new McpServer(
     {
       name: 'clickety-tracks',
@@ -179,6 +183,17 @@ export function createServer(
     },
     { maxToolInputElements: 8_000 },
   );
+  registerTools(server, store, options);
+  return server;
+}
+
+/** The tool definitions. The browser registers the same ones, see src/agent/tools.ts. */
+export function registerTools(
+  server: Pick<McpServer, 'registerTool'>,
+  store: WorkspaceStore,
+  options: ServerOptions = {},
+): void {
+  const playback = options.playback ?? new MemoryPlaybackStore();
 
   server.registerTool(
     'list_catalog',
@@ -637,7 +652,7 @@ export function createServer(
     {
       title: 'List table objects',
       description:
-        'List the buildings, stops, signs, trees, and hills on the active layout, or a named layout id. x and y are the middle in millimetres from the table centre. coversTrack is true when an object stands on track.',
+        'List the buildings, stops, signs, trees, and hills on the active layout, or a named layout id. x and y are the middle in millimetres from the table centre. coversTrack is true when an object stands on track. attachedToPieceId is the track that an object with magnets holds on to and moves with.',
       inputSchema: z.object({ layoutId: z.string().optional() }),
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
@@ -660,11 +675,43 @@ export function createServer(
   );
 
   server.registerTool(
+    'place_object',
+    {
+      title: 'Place table object',
+      description:
+        'Place a building, stop, sign, tree, or hill on the active layout with its middle at x, y, in millimetres from the table centre. rotationDeg is counter-clockwise and defaults to 0. A point off the table is refused. Standing on track is allowed and reported as coversTrack. The yellow water tower has magnets: within 70 mm of the middle of a track it moves to the side of that track, faces it, and stays attached, and rotationDeg is not used. Objects are not part of the collection. Returns the new object with its id.',
+      inputSchema: z.object({
+        model: z.enum(OBJECT_PRESETS.map((preset) => preset.id)),
+        x: z.number(),
+        y: z.number(),
+        rotationDeg: z.number().min(-360).max(360).optional(),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: false },
+    },
+    async ({ model, x, y, rotationDeg }) => {
+      try {
+        const rotation = ((rotationDeg ?? 0) * Math.PI) / 180;
+        const next = await mutate(store, (doc) => {
+          const placed = placeObject(activeLayout(doc), model, x, y);
+          const { id } = placed.objects.at(-1)!;
+          // Track decides the angle of an object that attached to it.
+          if (placed.objects.at(-1)!.attachedTo) return replaceActiveLayout(doc, placed);
+          return replaceActiveLayout(doc, setObjectRotation(placed, id, rotation));
+        });
+        const layout = activeLayout(next);
+        return text(objectRow(layout, layout.objects.at(-1)!.id));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not place object');
+      }
+    },
+  );
+
+  server.registerTool(
     'move_object',
     {
       title: 'Move table object',
       description:
-        'Move a table object on the active layout so that its middle is at x, y, in millimetres from the table centre. A point off the table is refused. Ids come from list_objects.',
+        'Move a table object on the active layout so that its middle is at x, y, in millimetres from the table centre. A point off the table is refused. The yellow water tower attaches to track within 70 mm and comes off when moved clear of it. Ids come from list_objects.',
       inputSchema: z.object({
         objectId: z.string(),
         x: z.number(),
@@ -689,7 +736,7 @@ export function createServer(
     {
       title: 'Rotate table object',
       description:
-        'Turn a table object on the active layout to an angle in degrees, counter-clockwise. The angle is absolute, not added to the current one.',
+        'Turn a table object on the active layout to an angle in degrees, counter-clockwise. The angle is absolute, not added to the current one. Turning an object that is attached to track takes it off.',
       inputSchema: z.object({
         objectId: z.string(),
         rotationDeg: z.number().min(-360).max(360),
@@ -1306,8 +1353,6 @@ export function createServer(
       }
     },
   );
-
-  return server;
 }
 
 function applyMatchedRow(

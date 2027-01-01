@@ -1,12 +1,25 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import * as z from 'zod/v4';
+import { z } from '../zod';
 import { tryGetPieceType } from '../catalog/catalog';
 import { CATALOG_REVISION, geometryFromTypeId } from '../catalog/geometry';
+import {
+  hadOldDeckEnds,
+  oldBridgeGeometry,
+  upgradeLiftingBridges,
+} from './bridgeUpgrade';
 import { defaultCollection, emptyCollection } from './collection';
 import { rebuildConnections, validateConnections } from './connections';
 import { newId } from './ids';
-import type { Collection, Layout, PlacedPiece, WorkspaceDocument } from './types';
+import { detachOrphans } from './objects';
+import { upgradeSawmills } from './upgrade';
+import type {
+  Collection,
+  Layout,
+  PieceGeometry,
+  PlacedPiece,
+  WorkspaceDocument,
+} from './types';
 
 export const MAX_IMPORT_BYTES = 1_500_000;
 export const MAX_PIECES = 400;
@@ -89,6 +102,7 @@ const pieceSchema = z.object({
   flipped: z.boolean(),
   switchState: z.enum(['main', 'diverge', 'left', 'right']).optional(),
   switchMode: z.enum(['manual', 'alternate']).optional(),
+  raised: z.boolean().optional(),
   geometry: geometrySchema.optional(),
 });
 
@@ -118,6 +132,13 @@ const layoutSchema = z.object({
       y: finite,
       z: finite,
       rotation: finite,
+      attachedTo: z
+        .object({
+          pieceId: z.string(),
+          side: z.union([z.literal(1), z.literal(-1)]),
+          alongMm: finite.optional(),
+        })
+        .optional(),
     }),
   ),
   trains: z.array(
@@ -249,21 +270,27 @@ export function replaceActiveLayout(
 function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
   const layoutRaw = raw.layout as Record<string, unknown> | undefined;
   if (!layoutRaw || !Array.isArray(layoutRaw.pieces)) {
-    throw new Error('v1 workspace is missing a layout');
+    throw new Error('This older saved file is missing its layout.');
   }
   const seenIds = new Set<string>();
   const pieces: PlacedPiece[] = layoutRaw.pieces.map((item) => {
     const piece = item as Record<string, unknown>;
     const typeId = String(piece.typeId ?? '');
     if (!tryGetPieceType(typeId)) {
-      throw new Error(`Unknown piece type in layout: ${typeId}`);
+      throw new Error(
+        typeId
+          ? `This older saved file has a piece with an unknown track type "${typeId}".`
+          : 'This older saved file has a piece with no track type.',
+      );
     }
     if (typeof piece.id === 'string') {
-      if (seenIds.has(piece.id)) throw new Error(`Duplicate piece id ${piece.id}`);
+      if (seenIds.has(piece.id)) {
+        throw new Error('Two pieces in this older saved file have the same identifier.');
+      }
       seenIds.add(piece.id);
     }
     if (![piece.x, piece.y, piece.rotation].every((value) => Number.isFinite(value))) {
-      throw new Error('v1 piece is missing finite coordinates');
+      throw new Error('This older saved file has a piece without a position.');
     }
     const placed: PlacedPiece = {
       id: typeof piece.id === 'string' ? piece.id : newId('p'),
@@ -274,7 +301,9 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
       rotation: Number(piece.rotation),
       pitch: 0,
       flipped: Boolean(piece.flipped),
-      geometry: geometryFromTypeId(typeId),
+      // A lifting bridge in a file this old has its socket at the hut's end.
+      geometry:
+        typeId === 'bridge_lifting' ? oldBridgeGeometry() : geometryFromTypeId(typeId),
     };
     if (
       piece.switchState === 'main' ||
@@ -293,7 +322,9 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
   if (collectionRaw?.items) {
     for (const item of collectionRaw.items) {
       if (!Number.isFinite(item.quantity) || item.quantity < 0) {
-        throw new Error('v1 collection quantity is invalid');
+        throw new Error(
+          'This older saved file has a collection count that is not valid.',
+        );
       }
       if (!tryGetPieceType(item.typeId)) {
         console.warn(`Skipping unknown v1 collection type ${item.typeId}`);
@@ -346,45 +377,94 @@ function keepV1Connections(raw: unknown, pieces: PlacedPiece[]): Layout['connect
 
 export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocument {
   if (byteLength !== undefined && byteLength > MAX_IMPORT_BYTES) {
-    throw new Error(`Import is larger than ${MAX_IMPORT_BYTES} bytes`);
+    throw new Error(`This file is larger than ${MAX_IMPORT_BYTES / 1_000_000} MB.`);
   }
   if (!raw || typeof raw !== 'object') {
-    throw new Error('Workspace JSON must be an object');
+    throw new Error('This file is not a Clickety Tracks workspace.');
   }
   const doc = raw as Record<string, unknown>;
   if (doc.format !== 'train-table-builder') {
-    throw new Error('Unsupported workspace format');
+    throw new Error('This file is not a Clickety Tracks workspace.');
   }
   if (doc.version === 1) {
     return migrateV1(doc);
   }
-  const parsed = workspaceSchemaV2.parse(hydrateGeometry(raw));
+  const result = workspaceSchemaV2.safeParse(hydrateGeometry(raw));
+  if (!result.success) {
+    throw new Error(
+      `This file is not a valid Clickety Tracks workspace: ${describeIssue(result.error)}.`,
+      { cause: result.error },
+    );
+  }
+  const parsed = result.data;
   const layoutIds = new Set<string>();
   const ids = new Set<string>();
   const productIds = new Set(parsed.collection.products.map((product) => product.id));
   for (const layout of parsed.layouts) {
-    if (layoutIds.has(layout.id)) throw new Error(`Duplicate layout id ${layout.id}`);
+    if (layoutIds.has(layout.id)) {
+      throw new Error('Two layouts have the same identifier.');
+    }
     layoutIds.add(layout.id);
     for (const piece of layout.pieces) {
-      if (ids.has(piece.id)) throw new Error(`Duplicate piece id ${piece.id}`);
-      ids.add(piece.id);
-      if (!piece.geometry) throw new Error(`Piece ${piece.id} is missing geometry`);
-      if (piece.productId && !productIds.has(piece.productId)) {
-        throw new Error(`Piece ${piece.id} refers to missing product ${piece.productId}`);
+      if (ids.has(piece.id)) {
+        throw new Error(
+          `Two pieces have the same identifier. Check the layout "${layout.name}".`,
+        );
       }
-      if (!tryGetPieceType(piece.typeId) && piece.geometry.typeId !== piece.typeId) {
-        throw new Error(`Unknown piece type ${piece.typeId}`);
+      ids.add(piece.id);
+      if (!tryGetPieceType(piece.typeId) && piece.geometry?.typeId !== piece.typeId) {
+        throw new Error(`A piece has an unknown track type "${piece.typeId}".`);
+      }
+      if (!piece.geometry) throw new Error('A piece is missing its track shape.');
+      if (piece.productId && !productIds.has(piece.productId)) {
+        throw new Error(
+          `A piece in the layout "${layout.name}" refers to a product that is not in the collection.`,
+        );
       }
     }
-    const errors = validateConnections(layout as Layout);
+  }
+  const layouts = (parsed.layouts as Layout[]).map(upgradeSawmills);
+  for (const layout of layouts) {
+    const errors = validateConnections(layout);
     if (errors.length > 0) {
       throw new Error(errors[0]);
     }
   }
   if (!parsed.layouts.some((layout) => layout.id === parsed.activeLayoutId)) {
-    throw new Error('activeLayoutId does not match a layout');
+    throw new Error('This file names an open layout that it does not contain.');
   }
-  return parsed as WorkspaceDocument;
+  const workspace = parsed as WorkspaceDocument;
+  return {
+    ...workspace,
+    layouts: layouts.map((layout) => upgradeLiftingBridges(detachOrphans(layout))),
+  };
+}
+
+/** The first schema problem in plain words, such as "layouts[0].pieces[0].x should be a number". */
+function describeIssue(error: z.ZodError): string {
+  const [issue] = error.issues;
+  if (!issue) return 'part of it could not be read';
+  const path = issue.path
+    .map((part) => (typeof part === 'number' ? `[${part}]` : `.${String(part)}`))
+    .join('')
+    .replace(/^\./, '');
+  const where = path || 'the file';
+  switch (issue.code) {
+    case 'invalid_type':
+      return /received undefined$/.test(issue.message)
+        ? `${where} is missing`
+        : `${where} should be ${/^[aeiou]/.test(issue.expected) ? 'an' : 'a'} ${issue.expected}`;
+    case 'too_small':
+      return issue.origin === 'number' || issue.origin === 'bigint'
+        ? `${where} should be ${issue.inclusive ? 'at least' : 'more than'} ${String(issue.minimum)}`
+        : `${where} is too short`;
+    case 'too_big':
+      return issue.origin === 'number' || issue.origin === 'bigint'
+        ? `${where} should be ${issue.inclusive ? 'at most' : 'less than'} ${String(issue.maximum)}`
+        : `${where} is too long`;
+    default:
+      return `${where} is not valid`;
+  }
 }
 
 function hydrateGeometry(raw: unknown): unknown {
@@ -392,17 +472,42 @@ function hydrateGeometry(raw: unknown): unknown {
   const doc = raw as WorkspaceDocument;
   if (!Array.isArray(doc.layouts)) return raw;
   const snapshot = doc.catalog?.pieces ?? {};
+  const oldBridges = hadOldDeckEnds(doc.catalogRevision);
   return {
     ...doc,
     layouts: doc.layouts.map((layout) => ({
       ...layout,
       pieces: layout.pieces.map((piece) => ({
         ...piece,
-        geometry:
-          piece.geometry ?? snapshot[piece.typeId] ?? geometryFromTypeId(piece.typeId),
+        geometry: piece.geometry ?? storedGeometry(piece.typeId, snapshot, oldBridges),
       })),
     })),
   };
+}
+
+function sameTracks(a: PieceGeometry, b: PieceGeometry): boolean {
+  // Lifting bridges placed before and after their deck ends were swapped differ in gender.
+  const ids = ({ connectors, routes }: PieceGeometry) =>
+    [
+      ...connectors.map(({ id, gender }) => `${id}:${gender}`),
+      ...routes.map(({ id }) => id),
+    ].join();
+  return a === b || ids(a) === ids(b);
+}
+
+/**
+ * Saved or catalog geometry for a type, or undefined so the checks report a bad type. A
+ * lifting bridge saved with neither, in a file of an older catalog, gets its old ends.
+ */
+function storedGeometry(
+  typeId: unknown,
+  snapshot: Record<string, PlacedPiece['geometry']>,
+  oldBridges: boolean,
+): PlacedPiece['geometry'] | undefined {
+  if (typeof typeId !== 'string' || typeId === '') return undefined;
+  if (snapshot[typeId]) return snapshot[typeId];
+  if (typeId === 'bridge_lifting' && oldBridges) return oldBridgeGeometry();
+  return tryGetPieceType(typeId) ? geometryFromTypeId(typeId) : undefined;
 }
 
 export function serializeWorkspace(doc: WorkspaceDocument): string {
@@ -417,7 +522,12 @@ export function serializeWorkspace(doc: WorkspaceDocument): string {
     catalog: { revision: doc.catalogRevision, pieces: catalogPieces },
     layouts: doc.layouts.map((layout) => ({
       ...layout,
-      pieces: layout.pieces.map(({ geometry: _geometry, ...piece }) => piece),
+      pieces: layout.pieces.map(({ geometry, ...piece }) =>
+        // Pieces of one type share a snapshot, except one placed with other ends or tracks.
+        !geometry || sameTracks(geometry, catalogPieces[piece.typeId]!)
+          ? piece
+          : { ...piece, geometry },
+      ),
     })),
   };
   return `${JSON.stringify(slim, null, 2)}\n`;

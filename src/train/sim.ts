@@ -1,7 +1,8 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { nextAlternateState, trailingSwitchState } from '../layout/graph';
-import type { Layout, SwitchState, TrainState } from '../layout/types';
+import { isRaised } from '../layout/lifting';
+import type { Layout, PlacedPiece, SwitchState, TrainState } from '../layout/types';
 import {
   onStation,
   stationStop,
@@ -11,18 +12,34 @@ import {
 } from './ahead';
 import { cannotCrash, coupleTrains, findContacts } from './couple';
 import { impactFromTrain, type SimEvent } from './events';
-import { advanceTrain, hasEngine, poseOnTrain, type PathHistory } from './follower';
+import {
+  advanceTrain,
+  consistPoses,
+  hasEngine,
+  poseOnTrain,
+  type PathHistory,
+} from './follower';
+import { gapAhead, overGap, type OpenTest } from './gap';
 import { approachSpeed, BRAKE_MM_S2 } from './roster';
 import { pickBranch, routingOf, usableBranches } from './routing';
 import { clearAhead, occupancyOf, WAIT_GAP_MM, type Clearance } from './safe';
 import { gradeFactor } from './traffic';
+import {
+  inTray,
+  trayEdgeAhead,
+  trayStops,
+  TRAY_STOP_NEAR_MM,
+  type TrayTest,
+} from './tray';
 import {
   atOpenEnd,
   beginCrash,
   beginDerail,
   bodiesTouch,
   detectCrash,
+  dropThroughGaps,
   isBufferStop,
+  stopsAtEnd,
   rerailAll,
   stepWreck,
 } from './wreck';
@@ -41,6 +58,10 @@ const LOOK_PAST_MM = 600;
 export interface SimOptions {
   /** Source of random branches, 0 up to 1. */
   random?: () => number;
+  /** Which lifting bridges are open. Left out, it is those the layout has raised. */
+  isOpen?: OpenTest;
+  /** Which sawmills have their tray tipped. Trains wait for it to come down. */
+  isTipping?: TrayTest;
 }
 
 export interface StepResult {
@@ -72,6 +93,9 @@ export function stepSimulation(
   options: SimOptions = {},
 ): StepResult {
   const random = options.random ?? Math.random;
+  const isOpen = options.isOpen ?? isRaised;
+  const anyOpen = layout.pieces.some(isOpen);
+  const tipping = layout.pieces.filter(options.isTipping ?? (() => false));
   const events: SimEvent[] = [];
   let nextLayout = layout;
   let next = trains.map((train) => {
@@ -136,6 +160,16 @@ export function stepSimulation(
   const moved: TrainState[] = [];
   const moveTrain = (train: TrainState, index: number): TrainState => {
     const motion = train.motion ?? 'running';
+    if (anyOpen && (motion === 'running' || motion === 'stopped')) {
+      const poses = consistPoses(nextLayout, train, histories[index]);
+      if (overGap(nextLayout, train.cars, poses, isOpen).includes(true)) {
+        events.push({
+          ...derailEvent(train, poseOnTrain(nextLayout, train)),
+          atBridge: true,
+        });
+        return beginDerail(nextLayout, train, histories[index]);
+      }
+    }
     if (motion !== 'running') return train;
     if (!nextLayout.pieces.some((piece) => piece.id === train.pieceId)) {
       const wrecked = beginDerail(nextLayout, train, histories[index]);
@@ -151,11 +185,27 @@ export function stepSimulation(
             : [occupancyOf(nextLayout, moved[at] ?? other, histories[at])],
         )
       : null;
-    const drive = driveTrain(nextLayout, train, current, dt, others, random);
-    const step = Math.min(
+    // A train with a vehicle in a tipped tray stands still, and can be told to go on.
+    const caught =
+      tipping.length > 0 &&
+      consistPoses(nextLayout, train, histories[index]).some((pose, at) =>
+        tipping.some((piece) => inTray(piece, pose, train.cars[at]?.lengthMm ?? 0)),
+      );
+    const drive = driveTrain(nextLayout, train, current, dt, others, random, {
+      isOpen,
+      tipping,
+    });
+    if (caught) Object.assign(drive, { speed: 0, limitMm: 0 });
+    if (drive.dumpAt) {
+      events.push({ type: 'dump', trainId: train.id, pieceId: drive.dumpAt });
+    }
+    const reach = Math.min(
       drive.speed * dt * gradeFactor(nextLayout, train),
       drive.limitMm,
     );
+    const edgeMm = anyOpen ? bridgeEdge(nextLayout, train, drive, reach, isOpen) : null;
+    const runsOff = edgeMm !== null && reach > 0 && reach >= edgeMm;
+    const step = runsOff ? edgeMm : reach;
     const beforePiece = train.pieceId;
     const thrown = throwSwitches(nextLayout, drive.train, drive.ahead, step);
     nextLayout = thrown.layout;
@@ -168,13 +218,16 @@ export function stepSimulation(
       events.push(derailEvent(advanced, poseOnTrain(nextLayout, train)));
       return beginDerail(nextLayout, advanced, histories[index]);
     }
-    if (atOpenEnd(nextLayout, advanced)) {
-      if (isBufferStop(nextLayout, advanced)) {
+    if (runsOff || atOpenEnd(nextLayout, advanced)) {
+      if (!runsOff && isBufferStop(nextLayout, advanced)) {
         return { ...advanced, motion: 'stopped', speedMmS: 0 };
       }
       const pose = poseOnTrain(nextLayout, advanced);
       if (pose) histories[index]?.push(pose, undefined, advanced);
-      events.push(derailEvent(advanced, pose));
+      events.push({
+        ...derailEvent(advanced, pose),
+        ...(runsOff ? { atBridge: true } : {}),
+      });
       return beginDerail(nextLayout, advanced, histories[index]);
     }
     const pose = poseOnTrain(nextLayout, advanced);
@@ -182,8 +235,27 @@ export function stepSimulation(
     return { ...advanced, motion: 'running' };
   };
   ready.forEach((train, index) => moved.push(moveTrain(train, index)));
+  const settled = anyOpen
+    ? moved.map((train) => dropThroughGaps(nextLayout, train, isOpen))
+    : moved;
 
-  return { layout: nextLayout, trains: moved, events };
+  return { layout: nextLayout, trains: settled, events };
+}
+
+/** Distance to the edge of an open bridge that is within reach in this frame, or null. */
+function bridgeEdge(
+  layout: Layout,
+  train: TrainState,
+  drive: Drive,
+  reachMm: number,
+  isOpen: OpenTest,
+): number | null {
+  // A train that is only rolling to a stop does not look ahead, and follows the switches.
+  const steps =
+    drive.ahead.steps.length > 0
+      ? drive.ahead.steps
+      : walkAhead(layout, train, reachMm, () => undefined).steps;
+  return gapAhead(steps, isOpen)?.edgeMm ?? null;
 }
 
 function findCrash(
@@ -220,6 +292,8 @@ interface Drive {
   /** The train must not go further than this in this frame. */
   limitMm: number;
   ahead: Ahead;
+  /** The sawmill where the train has just stopped with a car in the dumper. */
+  dumpAt?: string;
 }
 
 /** Choose a train's speed from the track ahead: stations, other trains, and buffers. */
@@ -230,21 +304,31 @@ function driveTrain(
   dt: number,
   others: ReturnType<typeof occupancyOf>[] | null,
   random: () => number,
+  { isOpen, tipping }: { isOpen: OpenTest; tipping: PlacedPiece[] },
 ): Drive {
   const train = { ...start };
   delete train.claims;
   delete train.waiting;
-  if (!onStation(layout, train)) delete train.station;
+  delete train.waitingForBridge;
+  const tips = hasEngine(train) && train.cars.some((car) => car.kind === 'car');
+  const atTray = () =>
+    tips &&
+    trayStops(layout, train, []).some(
+      ({ stopMm }) => Math.abs(stopMm) < TRAY_STOP_NEAR_MM,
+    );
+  if (train.station && !onStation(layout, train) && !atTray()) delete train.station;
 
   const dwell = train.station?.dwellS ?? 0;
   const idle = train.parked || !hasEngine(train);
   if (dwell > 0 || idle) {
     if (dwell > 0) train.station = { dwellS: Math.max(0, dwell - dt) };
     const speed = approachSpeed(current, 0, dt);
+    const near = tipping.length > 0 && speed > 0;
+    const steps = near ? walkAhead(layout, train, 100, () => undefined).steps : [];
     return {
       train,
       speed,
-      limitMm: Infinity,
+      limitMm: trayEdgeAhead(steps, tipping),
       ahead: { steps: [], endMm: null },
     };
   }
@@ -263,13 +347,27 @@ function driveTrain(
   };
   const look = () => walkAhead(layout, train, needMm + LOOK_PAST_MM, choose);
   let ahead = look();
-  const stationMm = stationStop(ahead.steps, train.station !== undefined);
+  const served = train.station !== undefined;
+  const tray = tips
+    ? trayStops(layout, train, ahead.steps).find(
+        ({ stopMm }) =>
+          stopMm >= (served ? TRAY_STOP_NEAR_MM : -0.5) &&
+          // The car cannot get there when the track ends first.
+          (ahead.endMm === null || stopMm < ahead.endMm - 1),
+      )
+    : undefined;
+  const platformMm = stationStop(ahead.steps, served, tips && tray !== undefined);
+  const stationMm =
+    tray && tray.stopMm < (platformMm ?? Infinity)
+      ? Math.max(0, tray.stopMm)
+      : platformMm;
 
   const check = (way: Ahead): Clearance =>
     clearAhead(
       layout,
       train,
-      way.steps,
+      // Track past a raised bridge is no use yet, so leave it for other trains.
+      way.steps.slice(0, (gapAhead(way.steps, isOpen)?.step ?? Infinity) + 1),
       Math.min(needMm, stationMm ?? Infinity),
       others!,
     );
@@ -301,8 +399,13 @@ function driveTrain(
   }
   train.plannedBranches = planned;
 
-  const stop = Math.min(stationMm ?? Infinity, clear.limitMm);
-  const atBuffer = ahead.endMm !== null && endsAtBuffer(layout, ahead);
+  // Safe running also waits at a raised bridge. Without it, the train runs off the edge.
+  const gap = others ? gapAhead(ahead.steps, isOpen) : null;
+  const bridgeMm = gap?.stopMm ?? Infinity;
+  const waitMm = Math.min(clear.limitMm, bridgeMm);
+  const heldMm = Math.min(waitMm, trayEdgeAhead(ahead.steps, tipping));
+  const stop = Math.min(stationMm ?? Infinity, heldMm);
+  const atBuffer = ahead.endMm !== null && endsAtBuffer(ahead);
   const bufferMm = atBuffer ? ahead.endMm! : Infinity;
   const target = Math.min(
     train.targetSpeedMmS ?? current,
@@ -313,12 +416,20 @@ function driveTrain(
     bufferMm < stop && target < current
       ? Math.max(target, current - BUFFER_BRAKE_MM_S2 * dt)
       : approachSpeed(current, target, dt);
-  if (stationMm !== null && stationMm <= 0.5 && clear.limitMm >= stationMm) {
+  if (stationMm !== null && stationMm <= 0.5 && heldMm >= stationMm) {
     train.station = { dwellS: STATION_DWELL_S };
-    return { train, speed: 0, limitMm: 0, ahead };
+    const dumps = tray && tray.stopMm <= stationMm + 0.5;
+    return {
+      train,
+      speed: 0,
+      limitMm: 0,
+      ahead,
+      ...(dumps ? { dumpAt: tray.pieceId } : {}),
+    };
   }
-  if (clear.limitMm <= 0.5) {
-    train.waiting = true;
+  if (heldMm <= 0.5) {
+    if (waitMm <= 0.5) train.waiting = true;
+    if (bridgeMm <= 0.5) train.waitingForBridge = true;
     return { train, speed: 0, limitMm: 0, ahead };
   }
   return { train, speed, limitMm: stop, ahead };
@@ -336,9 +447,9 @@ function brakingSpeed(distanceMm: number, brake: number, dt: number): number {
   return Math.max(CREEP_MM_S, speed);
 }
 
-function endsAtBuffer(layout: Layout, ahead: Ahead): boolean {
+function endsAtBuffer(ahead: Ahead): boolean {
   const last = ahead.steps[ahead.steps.length - 1];
-  return Boolean(last && isBufferStop(layout, { pieceId: last.piece.id }));
+  return Boolean(last && stopsAtEnd(last.piece, last.exitConnectorId));
 }
 
 /** Set the switches a train has chosen a branch for, as it reaches them. */
@@ -369,7 +480,10 @@ export function resetTrains(layout: Layout, trains: TrainState[]): TrainState[] 
   return rerailAll(layout, trains);
 }
 
-function derailEvent(train: TrainState, pose: ReturnType<typeof poseOnTrain>): SimEvent {
+function derailEvent(
+  train: TrainState,
+  pose: ReturnType<typeof poseOnTrain>,
+): Extract<SimEvent, { type: 'derail' }> {
   return {
     type: 'derail',
     trainId: train.id,

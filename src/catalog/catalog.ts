@@ -2,13 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { buildPieceTypes } from './build';
 import { loadProductFile } from './products';
-import type {
-  BrandMapping,
-  Catalog,
-  CatalogProduct,
-  CatalogSet,
-  PieceType,
-} from './types';
+import type { BrandMapping, Catalog, CatalogProduct, PieceType } from './types';
 
 function brandMappingsFrom(products: CatalogProduct[]): BrandMapping[] {
   return products.map((product) => {
@@ -46,7 +40,7 @@ const byId = new Map(CATALOG.pieceTypes.map((piece) => [piece.id, piece]));
 export function getPieceType(typeId: string): PieceType {
   const piece = byId.get(typeId);
   if (!piece) {
-    throw new Error(`Unknown piece type: ${typeId}`);
+    throw new Error(`Unknown piece type ${typeId}.`);
   }
   return piece;
 }
@@ -58,12 +52,4 @@ export function tryGetPieceType(typeId: string): PieceType | undefined {
 /** Piece types to choose from. Retired ones are only in `CATALOG` and `getPieceType`. */
 export function listPieceTypes(): PieceType[] {
   return CATALOG.pieceTypes.filter((piece) => !piece.retired);
-}
-
-export function listCatalogProducts(): CatalogProduct[] {
-  return CATALOG.products;
-}
-
-export function listCatalogSets(): CatalogSet[] {
-  return CATALOG.sets;
 }

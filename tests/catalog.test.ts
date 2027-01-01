@@ -155,12 +155,21 @@ describe('catalog', () => {
       '4x33341',
     ]);
     expect(unmatched[0]!.candidates.length).toBeGreaterThan(1);
-    expect(() => parseCollectionPaste('curve,'.repeat(201))).toThrow('200 lines');
-    expect(() => parseCollectionPaste('x'.repeat(20_001))).toThrow('20000 characters');
+    expect(() => parseCollectionPaste('curve,'.repeat(201))).toThrow(
+      'That pasted list has too many lines: it can have up to 200 lines.',
+    );
+    expect(() => parseCollectionPaste('x'.repeat(20_001))).toThrow(
+      'That pasted list is too long: it can be up to 20,000 characters.',
+    );
     const curves = expandCatalogSet('brio.33773', 2).find(
       (row) => row.typeId === 'curve_large',
     );
     expect(curves?.quantity).toBe(24);
+    for (const copies of [0, 1.5]) {
+      expect(() => expandCatalogSet('brio.33773', copies)).toThrow(
+        'Set copies must be a whole number of 1 or more.',
+      );
+    }
   });
 
   it('does not take one ordinary word for a boxed set', () => {

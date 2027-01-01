@@ -1,0 +1,9 @@
+# The site has no analytics. Cloudflare Web Analytics is disabled for clicketytracks.app in the Cloudflare dashboard.
+# Do not add no-transform: it prevents Cloudflare from compressing the pages. See docs/DEPLOY.md.
+/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

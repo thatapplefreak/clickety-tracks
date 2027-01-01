@@ -1,7 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import {
-  deletePiece,
   replaceLayout,
   setCollectionQuantity,
   toggleSwitch,
@@ -39,7 +38,10 @@ import {
   duplicateSelectedObject,
   rotateSelectedObject,
 } from './objects';
+import { toggleBridgeAt } from './bridge';
+import { runSawmillAt, workPieceAt } from './sawmill';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
+import { deleteSelectedPieces, duplicateSelectedPieces } from './selection';
 
 export function bindToolbar(app: EditorRuntime): void {
   app.root.addEventListener('click', async (event) => {
@@ -53,6 +55,10 @@ export function bindToolbar(app: EditorRuntime): void {
     }
     const typeButton = target.closest<HTMLButtonElement>('[data-type]');
     if (typeButton) {
+      if (typeButton.dataset.type === app.placingTypeId) {
+        app.stopPlacing();
+        return;
+      }
       app.placingTypeId = typeButton.dataset.type ?? null;
       app.placingObjectId = null;
       app.ghost = null;
@@ -61,6 +67,10 @@ export function bindToolbar(app: EditorRuntime): void {
     }
     const objectButton = target.closest<HTMLButtonElement>('[data-object]');
     if (objectButton) {
+      if (objectButton.dataset.object === app.placingObjectId) {
+        app.stopPlacing();
+        return;
+      }
       app.placingObjectId = objectButton.dataset.object ?? null;
       app.placingTypeId = null;
       app.ghost = null;
@@ -76,7 +86,11 @@ export function bindToolbar(app: EditorRuntime): void {
     const action = target.closest<HTMLButtonElement>('[data-action]')?.dataset.action;
     if (!action) return;
     try {
-      if (action === 'oval') await app.loadSample(buildOvalLayout, 'oval');
+      if (action === 'done-placing') {
+        app.stopPlacing();
+        // The button is hidden now, so keyboard focus moves to the table.
+        (app.view3d ? app.ui.canvas3d : app.ui.canvas).focus();
+      } else if (action === 'oval') await app.loadSample(buildOvalLayout, 'oval');
       else if (action === 'figure8')
         await app.loadSample(buildFigureEightLayout, 'figure-8');
       else if (action === 'ramp') await app.loadSample(buildRampDemoLayout, 'ramp');
@@ -89,6 +103,10 @@ export function bindToolbar(app: EditorRuntime): void {
       } else if (action === 'open-ready-layouts') {
         const { openReadyLayouts } = await import('./ready-layouts');
         openReadyLayouts(app);
+      } else if (action === 'open-agent') {
+        app.root.querySelector<HTMLDialogElement>('[data-settings]')?.close();
+        const { openAgentDialog } = await import('../agent/dialog');
+        openAgentDialog(app);
       } else if (action === 'add-layout') {
         app.pushUndo();
         await app.commit(addLayout(app.workspace), true);
@@ -195,6 +213,8 @@ export function bindToolbar(app: EditorRuntime): void {
         app.showWelcome();
       } else if (action === 'duplicate-object') {
         duplicateSelectedObject(app);
+      } else if (action === 'duplicate-piece') {
+        duplicateSelectedPieces(app);
       } else if (action === 'rotate' && app.selectedId) {
         if (rotateSelectedObject(app, ROTATE_STEP)) return;
         app.pushUndo();
@@ -215,10 +235,9 @@ export function bindToolbar(app: EditorRuntime): void {
       } else if (action === 'flip') {
         await app.flipSelected();
       } else if (action === 'delete' && app.selectedId) {
-        if (deleteSelectedObject(app)) return;
-        app.pushUndo();
-        await app.commit(deletePiece(app.workspace, app.selectedId));
+        if (!deleteSelectedPieces(app)) deleteSelectedObject(app);
       } else if (action === 'toggle-switch' && app.selectedId) {
+        if (workPieceAt(app, app.selectedId)) return;
         const piece = app.selectedPiece();
         if (!piece?.geometry.switchable) {
           app.ui.toast.show('Select a switch to toggle it', 'warn');
@@ -226,6 +245,10 @@ export function bindToolbar(app: EditorRuntime): void {
         }
         app.pushUndo();
         await app.commit(toggleSwitch(app.workspace, app.selectedId));
+      } else if (action === 'toggle-bridge') {
+        toggleBridgeAt(app, app.selectedId);
+      } else if (action === 'tip-log') {
+        runSawmillAt(app, app.selectedId);
       } else if (action === 'apply-table') {
         const width = Number(
           app.root.querySelector<HTMLInputElement>('[data-table-width]')?.value,

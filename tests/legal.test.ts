@@ -82,6 +82,12 @@ describe('legal pages in the build', () => {
         expect(files.has(file), `${href} on /legal/${page}`).toBe(true);
       }
     }
+    // Without JavaScript, the app page shows a note. #app would push it out of view.
+    const [note = '', after = ''] = files.get('index.html')!.split('</noscript>');
+    expect(note).toContain('needs JavaScript');
+    expect(note).toContain('href="/legal/"');
+    expect(after).toContain('<div id="app">');
+
     const licenses = files.get('legal/licenses/index.html')!;
     const text = files.get('THIRD_PARTY_LICENSES.txt')!;
     for (const name of ['rolldown', 'three', 'vite', 'zod']) {
@@ -109,6 +115,23 @@ describe('legal pages in the build', () => {
 });
 
 describe('legal wording', () => {
+  it('lets Cloudflare compress the pages while the site has no analytics', () => {
+    const rules = readFileSync('public/_headers', 'utf8')
+      .split(/^(?=\/)/m)
+      .slice(1);
+    const cacheControl = Object.fromEntries(
+      rules.map((rule) => [
+        rule.split('\n', 1)[0],
+        /^ {2}! Cache-Control\n {2}Cache-Control: (.*)$/m.exec(rule)?.[1],
+      ]),
+    );
+    expect(cacheControl).toEqual({
+      '/*': 'public, max-age=0, must-revalidate',
+      '/assets/*': 'public, max-age=0, must-revalidate',
+    });
+    expect(readFileSync('legal/privacy/index.html', 'utf8')).toContain('no analytics');
+  });
+
   // The repository is public under the LGPL-3.0, so no placeholder may remain.
   // `LEGAL_RELEASE=1` checks the same thing. See docs/DEPLOY.md.
   it('has no placeholder left', () => {

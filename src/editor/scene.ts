@@ -1,7 +1,13 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import * as THREE from 'three';
-import { geometryOf } from '../catalog/geometry';
+import { tryGetPieceType } from '../catalog/catalog';
+import {
+  destinationPlan,
+  type DestinationPlan,
+  type PlanRect,
+} from '../catalog/destinations';
+import { footprintOf, geometryOf } from '../catalog/geometry';
 import {
   PEG_DIAMETER_MM,
   PEG_LENGTH_MM,
@@ -9,13 +15,18 @@ import {
   SOCKET_DIAMETER_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
-import { worldConnectors } from '../geometry/pose';
-import { localHeightAt, sampleElevatedRoute } from '../geometry/elevatedRoute';
+import { localPoint, worldConnectors } from '../geometry/pose';
 import {
-  isElevated,
+  localHeightAt,
+  pieceLengthMm,
+  sampleElevatedRoute,
+} from '../geometry/elevatedRoute';
+import {
   levelMarks,
   pieceHeightMm,
   supportingRisers,
+  TABLE_HEIGHT_MM,
+  trackMiddles,
 } from '../layout/elevation';
 import { tunnelsOverTrack } from '../layout/cover';
 import { objectsBackToFront, presetOf } from '../layout/objects';
@@ -24,11 +35,17 @@ import {
   nearbyLikeGenderPairs,
   occupiedConnectors,
 } from '../layout/connections';
+import type { RouteDef } from '../catalog/types';
 import type { Layout, PlacedPiece } from '../layout/types';
 import { OBJECT_LIFT_MM } from './pick';
 import { consistPoses, type PathHistory } from '../train/follower';
 import { fitView } from './fit';
 import { drawLabel } from './label';
+import { drawLiftSpan } from './lift-span';
+import { drawSawmill } from './sawmill-plan';
+import { deckBetween, isRaised, liftSpan } from '../layout/lifting';
+import { isSawmill } from '../layout/sawmill';
+import type { SawmillRuns } from '../train/sawmill';
 
 const WOOD = 0xc9955a;
 const WOOD_DARK = 0x8a6234;
@@ -80,6 +97,8 @@ export class TrackScene {
   readonly camera: THREE.OrthographicCamera;
   readonly scene = new THREE.Scene();
   private readonly trackRoot = new THREE.Group();
+  private readonly liftRoot = new THREE.Group();
+  private readonly sawmillRoot = new THREE.Group();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
   private readonly pieceGroups = new Map<string, THREE.Group>();
@@ -88,6 +107,12 @@ export class TrackScene {
   private panX = 80;
   private panY = 40;
   private lastTrackKey = '';
+  private lastLiftKey = '';
+  private lastSawmillKey = '';
+  /** Logs on their way through the sawmills. Null leaves every sawmill at rest. */
+  sawmills: SawmillRuns | null = null;
+  /** How far up a lifting bridge is, 0 to 1. */
+  liftShare: (piece: PlacedPiece) => number = (piece) => (isRaised(piece) ? 1 : 0);
   /** Pixels at the bottom of the canvas that the train controls cover. */
   coveredPx: () => number = () => 0;
   /** Canvas size at the last fit. Null once the view has been panned or zoomed. */
@@ -100,7 +125,13 @@ export class TrackScene {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2 * CAMERA_Z);
     this.camera.position.set(0, 0, CAMERA_Z);
     this.ghostRoot.position.z = GHOST_LIFT;
-    this.scene.add(this.trackRoot, this.trainRoot, this.ghostRoot);
+    this.scene.add(
+      this.trackRoot,
+      this.liftRoot,
+      this.sawmillRoot,
+      this.trainRoot,
+      this.ghostRoot,
+    );
     this.scene.add(new THREE.AmbientLight(0xffffff, 1));
     this.resize();
   }
@@ -194,7 +225,7 @@ export class TrackScene {
 
   render(
     layout: Layout,
-    selectedId: string | null,
+    selectedIds: readonly string[],
     ghost: PlacedPiece | null,
     snapOk: boolean,
     trains: {
@@ -203,7 +234,9 @@ export class TrackScene {
       color?: number;
     }[],
   ): void {
-    this.syncTrack(layout, selectedId);
+    this.syncTrack(layout, selectedIds);
+    this.syncLifts(layout, selectedIds);
+    this.syncSawmills(layout);
     this.clear(this.ghostRoot);
     this.clear(this.trainRoot);
     if (ghost) this.drawPiece(this.ghostRoot, ghost, snapOk, true);
@@ -213,7 +246,53 @@ export class TrackScene {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private syncTrack(layout: Layout, selectedId: string | null): void {
+  /** Spans are apart from the rest of the track, so one can move without drawing it all. */
+  private syncLifts(layout: Layout, selectedIds: readonly string[]): void {
+    const spans = layout.pieces.filter(liftSpan);
+    const key = spans
+      .map((piece) =>
+        [
+          piece.id,
+          piece.x,
+          piece.y,
+          piece.z,
+          piece.rotation,
+          selectedIds.includes(piece.id),
+          this.liftShare(piece),
+        ].join(':'),
+      )
+      .join('|');
+    if (key === this.lastLiftKey) return;
+    this.lastLiftKey = key;
+    this.clear(this.liftRoot);
+    for (const piece of spans) {
+      const span = drawLiftSpan(
+        piece,
+        this.liftShare(piece),
+        selectedIds.includes(piece.id),
+      );
+      if (span) this.liftRoot.add(span);
+    }
+  }
+
+  /** Sawmills are drawn again on each frame only while a log goes through one. */
+  private syncSawmills(layout: Layout): void {
+    const mills = layout.pieces.filter(isSawmill);
+    const runs = mills.map((piece) => this.sawmills?.runOf(piece.id) ?? null);
+    const key = mills
+      .map(({ id, x, y, z, rotation, flipped }, i) =>
+        [id, x, y, z, rotation, flipped, runs[i]?.timeS].join(':'),
+      )
+      .join('|');
+    if (key === this.lastSawmillKey) return;
+    this.lastSawmillKey = key;
+    this.clear(this.sawmillRoot);
+    mills.forEach((piece, i) =>
+      this.sawmillRoot.add(drawSawmill(piece, runs[i] ?? null, TRAIN_LIFT)),
+    );
+  }
+
+  private syncTrack(layout: Layout, selectedIds: readonly string[]): void {
     let poseHash = layout.revision;
     for (const piece of layout.pieces) {
       poseHash =
@@ -232,7 +311,7 @@ export class TrackScene {
       )
       .join('|');
     const theme = document.documentElement.dataset.theme === 'dusk' ? 'dusk' : 'warm';
-    const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedId ?? ''}:${poseHash}:${layout.connections.length}:${objects}`;
+    const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedIds.join()}:${poseHash}:${layout.connections.length}:${objects}`;
     if (key === this.lastTrackKey) return;
     this.lastTrackKey = key;
     this.clear(this.trackRoot);
@@ -241,13 +320,17 @@ export class TrackScene {
     this.renderer.setClearColor(surface.floor, 1);
     this.drawTable(layout, surface);
     this.drawGrid(layout, surface.grid);
-    this.drawObjects(layout, selectedId);
+    this.drawObjects(layout, selectedIds);
     const occupied = occupiedConnectors(layout.connections);
-    const covering = layout.objects.length > 0 || layout.pieces.some(isElevated);
+    const covering =
+      layout.objects.length > 0 ||
+      layout.pieces.some((piece) =>
+        trackMiddles(piece).some(({ z }) => z > TABLE_HEIGHT_MM),
+      );
     for (const piece of layout.pieces) {
       const group = new THREE.Group();
       group.name = `track:${piece.id}`;
-      this.drawPiece(group, piece, piece.id === selectedId, false);
+      this.drawPiece(group, piece, selectedIds.includes(piece.id), false);
       if (covering) group.add(coveredTrack(piece));
       this.drawConnectors(group, piece, occupied);
       this.trackRoot.add(group);
@@ -309,7 +392,7 @@ export class TrackScene {
     );
   }
 
-  private drawObjects(layout: Layout, selectedId: string | null): void {
+  private drawObjects(layout: Layout, selectedIds: readonly string[]): void {
     objectsBackToFront(layout).forEach((object, index, all) => {
       const preset = presetOf(object);
       const group = new THREE.Group();
@@ -322,7 +405,7 @@ export class TrackScene {
       body.position.set(object.x, object.y, z + (index / all.length) * OBJECT_SPREAD);
       body.rotation.z = object.rotation;
       group.add(body);
-      if (object.id === selectedId) {
+      if (selectedIds.includes(object.id)) {
         const outline = new THREE.Mesh(
           new THREE.PlaneGeometry(preset.widthMm + 8, preset.depthMm + 8),
           new THREE.MeshBasicMaterial({ color: SELECT }),
@@ -364,8 +447,22 @@ export class TrackScene {
   ): void {
     const type = geometryOf(piece);
     const color = ghost ? (selected ? SNAP : 0xb7c7b0) : WOOD;
-    for (const route of type.routes) {
-      const points = sampleElevatedRoute(piece, route.segments, RIBBON_STEP_MM, route);
+    const ground = buildingGround(piece, selected, ghost);
+    if (ground) parent.add(ground);
+    if (ground && !ghost) parent.add(buildingLabel(piece));
+    // The span of a lifting bridge is drawn by itself, but the preview shows it all.
+    const span = ghost ? null : liftSpan(piece);
+    const half = pieceLengthMm(piece) / 2;
+    const ribbonOf = (route: RouteDef) =>
+      sampleElevatedRoute(piece, route.segments, RIBBON_STEP_MM, route);
+    const ribbons = span
+      ? [
+          deckBetween(piece, -half, span.fromMm),
+          deckBetween(piece, span.toMm, half),
+          ...type.routes.slice(1).map(ribbonOf),
+        ]
+      : type.routes.map(ribbonOf);
+    for (const points of ribbons) {
       parent.add(
         ribbonMesh(points, TRACK_WIDTH_MM, color, ghost ? 0.55 : 1, selected && !ghost),
       );
@@ -382,10 +479,10 @@ export class TrackScene {
       bumper.rotation.z = piece.rotation + Math.PI / 2;
       parent.add(bumper);
     }
-    if (height > 8 || type.category === 'ramp' || type.category === 'riser') {
-      parent.add(
-        heightLabelAt(piece.x, piece.y + 22, `${Math.round(height)} mm`, height),
-      );
+    for (const { x, y, z } of trackMiddles(piece)) {
+      if (z > 8 || type.category === 'ramp' || type.category === 'riser') {
+        parent.add(heightLabelAt(x, y + 22, `${Math.round(z)} mm`, z));
+      }
     }
     if (type.category === 'ramp') {
       parent.add(heightTick(piece, 'a'));
@@ -402,6 +499,8 @@ export class TrackScene {
     if (type.category === 'tunnel') {
       parent.add(tunnelMark(piece, height));
     }
+    const plan = destinationPlan(piece.typeId);
+    if (plan) parent.add(destinationMark(piece, plan, height, color, selected && !ghost));
     if (type.switchable) {
       parent.add(makeMarker(piece.x, piece.y, height, 0x8b3a3a));
     }
@@ -420,10 +519,10 @@ export class TrackScene {
 
   private drawLevelHelper(layout: Layout): void {
     const marks = levelMarks(layout);
-    if (!marks.some((mark) => mark.elevated)) return;
-    const levels = [...new Set(marks.map((mark) => Math.round(mark.heightMm)))].sort(
-      (a, b) => a - b,
-    );
+    // A piece with tracks on two levels counts for both.
+    const heights = layout.pieces.flatMap(trackMiddles).map(({ z }) => z);
+    if (!heights.some((z) => z > TABLE_HEIGHT_MM)) return;
+    const levels = [...new Set(heights.map(Math.round))].sort((a, b) => a - b);
     this.trackRoot.add(
       heightLabelAt(
         layout.table.widthMm / 2 - 70,
@@ -477,7 +576,8 @@ export class TrackScene {
     history?: PathHistory,
     bodyColor = 0x3d6ea8,
   ): void {
-    for (const pose of consistPoses(layout, train, history)) {
+    for (const [index, pose] of consistPoses(layout, train, history).entries()) {
+      const tipped = this.sawmills?.cargoState(train.id, index)?.angle ?? 0;
       const group = new THREE.Group();
       group.name = `train:${train.id}`;
       group.position.set(pose.x, pose.y, pose.z + TRAIN_LIFT);
@@ -495,7 +595,7 @@ export class TrackScene {
       const color = pose.kind === 'engine' ? bodyColor : 0xc45c4a;
       const body = new THREE.Mesh(geometry, trainMaterial(color));
       body.position.z = 1.2;
-      body.scale.y = pose.squash ?? 1;
+      body.scale.y = (pose.squash ?? 1) * Math.cos(tipped);
       group.add(body);
       if ((pose.roll ?? 0) > 0.2) {
         const side = new THREE.Mesh(
@@ -716,12 +816,113 @@ function clashMarker(x: number, y: number, z: number): THREE.Mesh {
   return mesh;
 }
 
+/** Ground under the building of a piece, just below the track that lies on it. */
+function buildingGround(
+  piece: PlacedPiece,
+  selected: boolean,
+  ghost: boolean,
+): THREE.Group | null {
+  const footprint = footprintOf(piece);
+  if (!footprint) return null;
+  const { widthMm, depthMm, color, annex } = footprint;
+  const ground = { widthMm, depthMm, color, x: 0, y: 0 };
+  const grounds = annex
+    ? [
+        ground,
+        {
+          widthMm: annex.toX - annex.fromX,
+          depthMm: annex.toY - annex.fromY,
+          color: annex.color,
+          x: (annex.fromX + annex.toX) / 2,
+          y: (annex.fromY + annex.toY) / 2,
+        },
+      ]
+    : [ground];
+  const edge = selected ? (ghost ? SNAP : SELECT) : COVERED;
+  const group = new THREE.Group();
+  group.name = 'footprint';
+  // The table is at -0.3, and its grid and edge are just above it.
+  for (const { widthMm: width, depthMm: depth, color: fill, x, y } of grounds) {
+    for (const [grow, paint, lift] of [
+      [selected ? 8 : 3, edge, 0],
+      [0, fill, 0.05],
+    ] as const) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width + grow, depth + grow),
+        new THREE.MeshBasicMaterial({
+          color: paint,
+          transparent: ghost,
+          opacity: ghost ? 0.55 : 1,
+        }),
+      );
+      mesh.position.set(x, y, lift);
+      if (ghost) mesh.renderOrder = GHOST_ORDER;
+      group.add(mesh);
+    }
+  }
+  group.position.set(piece.x, piece.y, piece.z - 0.1);
+  group.rotation.z = piece.rotation;
+  return group;
+}
+
+/** Name of a piece's building, just past the edge of its ground. */
+function buildingLabel(piece: PlacedPiece): THREE.Sprite {
+  const { widthMm, depthMm } = footprintOf(piece)!;
+  const reach =
+    (Math.abs(Math.cos(piece.rotation)) * depthMm +
+      Math.abs(Math.sin(piece.rotation)) * widthMm) /
+    2;
+  return heightLabelAt(
+    piece.x,
+    piece.y + reach + 8,
+    tryGetPieceType(piece.typeId)?.shortName ?? geometryOf(piece).name,
+    piece.z,
+  );
+}
+
 function tunnelMark(piece: PlacedPiece, height: number): THREE.Group {
   const group = new THREE.Group();
   const body = outlinedRect(28, TRACK_WIDTH_MM + 10, 0x5c5348);
   body.position.set(piece.x, piece.y, height + 0.55);
   body.rotation.z = piece.rotation;
   group.add(body);
+  return group;
+}
+
+/** Ground plan and short name of a building that is one piece with its track. */
+function destinationMark(
+  piece: PlacedPiece,
+  plan: DestinationPlan,
+  height: number,
+  wood: number,
+  selected: boolean,
+): THREE.Group {
+  const group = new THREE.Group();
+  const add = (rect: PlanRect, color: number, lift: number, edge: number): void => {
+    const { fromX, toX, fromY, toY } = rect;
+    const middle = localPoint(piece, { x: (fromX + toX) / 2, y: (fromY + toY) / 2 });
+    const body = new THREE.Mesh(
+      new THREE.PlaneGeometry(toX - fromX, toY - fromY),
+      new THREE.MeshBasicMaterial({ color }),
+    );
+    body.position.set(middle.x, middle.y, height + lift);
+    body.rotation.z = piece.rotation;
+    body.add(
+      new THREE.LineSegments(
+        new THREE.EdgesGeometry(body.geometry),
+        new THREE.LineBasicMaterial({ color: edge }),
+      ),
+    );
+    group.add(body);
+  };
+  for (const base of plan.bases) add(base, wood, 0.05, selected ? SELECT : WOOD_DARK);
+  for (const building of plan.buildings) add(building, building.color, 0.3, WOOD_DARK);
+  const first = plan.buildings[0];
+  const name = tryGetPieceType(piece.typeId)?.shortName;
+  if (first && name) {
+    const at = localPoint(piece, { x: 0, y: (first.fromY + first.toY) / 2 });
+    group.add(heightLabelAt(at.x, at.y, name, height));
+  }
   return group;
 }
 

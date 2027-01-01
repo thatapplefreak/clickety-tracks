@@ -60,9 +60,9 @@ function engineParts(color: number): Part[] {
   ];
 }
 
-/** Open wagon with a load of logs. */
-function carParts(color: number): Part[] {
-  const logs = [-9, 0, 9].map((z) =>
+/** Open wagon with a load of logs, unless they have been tipped out. */
+function carParts(color: number, empty: boolean): Part[] {
+  const logs = (empty ? [] : [-9, 0, 9]).map((z) =>
     turned(4.6, 46, PAINT.wood, { rz: QUARTER, y: 21.4, z }, 12),
   );
   return [
@@ -73,9 +73,9 @@ function carParts(color: number): Part[] {
   ];
 }
 
-function vehicle(kind: ConsistPose['kind'], color: number): THREE.Group {
-  const geometry = models.get(`${kind}:${color}`, () =>
-    carve(kind === 'engine' ? engineParts(color) : carParts(color)),
+function vehicle(kind: ConsistPose['kind'], color: number, empty = false): THREE.Group {
+  const geometry = models.get(`${kind}:${color}:${empty}`, () =>
+    carve(kind === 'engine' ? engineParts(color) : carParts(color, empty)),
   );
   const mesh = new THREE.Mesh(geometry, paintMaterial);
   mesh.castShadow = true;
@@ -87,8 +87,8 @@ export function createEngineMesh(color: number): THREE.Group {
   return vehicle('engine', color);
 }
 
-export function createCarMesh(color = CAR_RED): THREE.Group {
-  return vehicle('car', color);
+export function createCarMesh(color = CAR_RED, empty = false): THREE.Group {
+  return vehicle('car', color, empty);
 }
 
 /** Place an upright vehicle on the rails. */
@@ -125,6 +125,8 @@ export interface VehicleMeshSpec {
   trainId: string;
   kind: ConsistPose['kind'];
   color: number;
+  /** Without its logs. */
+  empty?: boolean;
 }
 
 /**
@@ -138,12 +140,16 @@ export function syncVehicleMeshes(
 ): THREE.Group[] {
   const previous = root.children as THREE.Group[];
   const next = specs.map((spec, index) => {
-    const stamp = `${spec.trainId}:${spec.kind}:${spec.color}`;
+    const stamp = `${spec.trainId}:${spec.kind}:${spec.color}:${spec.empty ?? false}`;
     const existing = previous[index];
     if (existing?.userData.stamp === stamp) return existing;
     const mesh =
-      spec.kind === 'engine' ? createEngineMesh(spec.color) : createCarMesh(spec.color);
+      spec.kind === 'engine'
+        ? createEngineMesh(spec.color)
+        : createCarMesh(spec.color, spec.empty);
     mesh.userData.stamp = stamp;
+    mesh.userData.trainId = spec.trainId;
+    mesh.userData.kind = spec.kind;
     return mesh;
   });
   const kept = new Set<THREE.Object3D>(next);

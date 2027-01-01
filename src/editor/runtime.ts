@@ -5,6 +5,8 @@ import { activeLayout } from '../layout/document';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
 import { PathHistory } from '../train/follower';
+import { BridgeLifts } from '../train/lifts';
+import { SawmillRuns, type LiveTrain } from '../train/sawmill';
 import { rerailAll } from '../train/wreck';
 import { everyTrainWaiting, trainStatus } from '../train/roster';
 import {
@@ -32,17 +34,17 @@ import {
 } from '../ui/shell';
 import { drawIssueOverlay } from '../ui/overlay';
 import { createLayoutValidator } from '../ui/validation';
-import { ALL_WAITING, toppledCount, wreckAlert } from '../ui/wreck-alerts';
+import { allWaitingText, toppledCount, wreckAlert } from '../ui/wreck-alerts';
 import { flipPiece } from './flip';
 import { ghostPose, type GhostTarget } from './ghost';
 import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
 import { selectedObject } from './objects';
+import { selectedPieces } from './selection';
 import { bindTrainControls } from './train-controls';
+import { TrainColors } from './train-colors';
 import { createEditor3D } from './editor3d';
-
-const TRAIN_COLORS = [0x3d6ea8, 0x3d8a5a, 0xb08a3c, 0x6b5b4b, 0xa15c38, 0x3d6b62];
 
 /** How long every train must wait before the editor says so. */
 const ALL_WAITING_S = 1;
@@ -64,7 +66,8 @@ export class EditorRuntime {
   prefs: UiPrefs;
   view3d = false;
   placingObjectId: string | null = null;
-  selectedId: string | null;
+  /** What is selected: pieces of track, or one table object. The last was picked last. */
+  selectedIds: string[] = [];
   placingTypeId: string | null = null;
   ghost: PlacedPiece | null = null;
   /** Height of the joint the ghost was last aimed at, if the view knew it. */
@@ -84,12 +87,24 @@ export class EditorRuntime {
   productSearch = '';
   setSearch = '';
   histories: PathHistory[];
+  readonly lifts = new BridgeLifts();
+  readonly sawmills = new SawmillRuns();
   savesEnabled: boolean;
+  private readonly trainColors = new TrainColors();
   private readonly validate = createLayoutValidator();
   private lastFrame = performance.now();
   private lastMotions = '';
   private allWaitingS = 0;
   private loading3d = false;
+
+  /** The item picked last. Setting it selects that item alone. */
+  get selectedId(): string | null {
+    return this.selectedIds.at(-1) ?? null;
+  }
+
+  set selectedId(id: string | null) {
+    this.selectedIds = id === null ? [] : [id];
+  }
 
   private constructor(
     root: HTMLElement,
@@ -240,8 +255,10 @@ export class EditorRuntime {
     this.drawUi();
   }
 
+  /** The selected piece. Null when several are, as most tools work on one. */
   selectedPiece(): PlacedPiece | null {
-    return this.layout().pieces.find((piece) => piece.id === this.selectedId) ?? null;
+    const pieces = selectedPieces(this);
+    return pieces.length === 1 ? pieces[0]! : null;
   }
 
   /** Flip the selected piece. A refused ramp flip leaves the undo history alone. */
@@ -271,7 +288,7 @@ export class EditorRuntime {
 
   async commit(next: WorkspaceDocument, refit = false): Promise<void> {
     this.workspace = next;
-    if (!this.selectedPiece() && !selectedObject(this)) {
+    if (selectedPieces(this).length === 0 && !selectedObject(this)) {
       // What was selected went. Selecting something else would let a held or repeated
       // Delete take more off the table.
       this.selectedId = null;
@@ -349,6 +366,17 @@ export class EditorRuntime {
     if (next.overlap) setStatus(this.ui.status, next.overlap, 'error');
   }
 
+  /** Go back to moving and selecting. False when nothing is being placed. */
+  stopPlacing(): boolean {
+    if (!this.placingTypeId && !this.placingObjectId) return false;
+    this.placingTypeId = null;
+    this.placingObjectId = null;
+    this.ghost = null;
+    this.snapOk = false;
+    this.drawUi();
+    return true;
+  }
+
   async commitGhost(): Promise<void> {
     if (!this.ghost || !this.placingTypeId) return;
     this.pushUndo();
@@ -408,6 +436,7 @@ export class EditorRuntime {
       workspace: this.workspace,
       layout: this.layout(),
       selected: this.selectedPiece(),
+      selectedCount: selectedPieces(this).length,
       selectedObject: selectedObject(this),
       placingTypeId: this.placingTypeId,
       placingObjectId: this.placingObjectId,
@@ -429,6 +458,7 @@ export class EditorRuntime {
   private frame(now: number): void {
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
+    this.lifts.step(this.layout(), dt, this.prefs.reducedMotion);
     if (this.playing) {
       const stepped = playbackFrame(
         this.workspace,
@@ -437,6 +467,7 @@ export class EditorRuntime {
         this.histories,
         this.speedMmS,
         dt,
+        { isOpen: this.lifts.isOpen, isTipping: this.sawmills.isTipping },
       );
       const coupled = stepped.events.some((event) => event.type === 'couple');
       // Coupling takes a train off the saved layout, so keep the one from before it.
@@ -444,12 +475,16 @@ export class EditorRuntime {
       this.trains = stepped.trains;
       this.lastEvents = stepped.events;
       this.workspace = stepped.workspace;
+      for (const event of stepped.events) {
+        if (event.type === 'dump') this.startSawmill(event.pieceId);
+      }
       if (coupled) {
         this.ui.toast.show('Trains coupled');
         this.drawUi();
         void this.persist();
       }
     }
+    this.sawmills.step(this.layout(), this.liveTrains(), dt);
     const alert = wreckAlert(this.lastEvents);
     if (alert && alert !== this.lastWreckAlert) {
       this.ui.toast.show(alert, 'warn', 6000);
@@ -464,6 +499,10 @@ export class EditorRuntime {
       this.lastMotions = motions;
       this.ui.updateMotion(this.trains);
     }
+    const colors = this.trainColors.assign(
+      this.trains.map((item) => item.id),
+      this.layout().trains,
+    );
     const drawn = this.trains.map((item, index) => {
       const entry: {
         train: TrainState;
@@ -471,7 +510,7 @@ export class EditorRuntime {
         color: number;
       } = {
         train: item,
-        color: TRAIN_COLORS[index % TRAIN_COLORS.length]!,
+        color: colors[index]!,
       };
       const historyItem = this.histories[index];
       if (historyItem) entry.history = historyItem;
@@ -479,13 +518,19 @@ export class EditorRuntime {
     });
     if (this.view3d) {
       this.scene3d?.render(this.layout(), drawn, {
-        selectedId: this.selectedId,
+        selectedIds: this.selectedIds,
         ghost: this.ghost,
         snapOk: this.snapOk,
-        events: this.lastEvents.filter((event) => event.type !== 'couple'),
+        events: this.lastEvents.filter(
+          (event) => event.type !== 'couple' && event.type !== 'dump',
+        ),
+        liftShare: this.lifts.share,
+        sawmills: this.sawmills,
       });
     } else {
-      this.scene.render(this.layout(), this.selectedId, this.ghost, this.snapOk, drawn);
+      this.scene.liftShare = this.lifts.share;
+      this.scene.sawmills = this.sawmills;
+      this.scene.render(this.layout(), this.selectedIds, this.ghost, this.snapOk, drawn);
       drawIssueOverlay(
         this.ui.overlay,
         this.scene,
@@ -494,6 +539,22 @@ export class EditorRuntime {
       );
     }
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  private liveTrains(): LiveTrain[] {
+    return this.trains.map((train, index) => {
+      const history = this.histories[index];
+      return history ? { train, history } : { train };
+    });
+  }
+
+  /** Tip the tray of a sawmill, unless a train is in the way. */
+  startSawmill(pieceId: string): ReturnType<SawmillRuns['start']> {
+    const piece = this.layout().pieces.find((item) => item.id === pieceId)!;
+    return this.sawmills.start(this.layout(), piece, this.liveTrains(), {
+      paused: !this.playing,
+      instant: this.prefs.reducedMotion,
+    });
   }
 
   /** Say so while safe running holds every train, as none of them can then move on. */
@@ -514,7 +575,7 @@ export class EditorRuntime {
     const { kind } = status.dataset;
     const starting = before < ALL_WAITING_S && kind !== 'warn';
     if (starting || !kind || kind === 'overuse') {
-      setStatus(status, ALL_WAITING, 'waiting');
+      setStatus(status, allWaitingText(this.trains), 'waiting');
     }
   }
 

@@ -8,6 +8,9 @@ import {
   BRIDGE_SHORT_MM,
   BUFFER_LENGTH_MM,
   BUFFER_LEGACY_LENGTH_MM,
+  CRANE_DEPTH_MM,
+  CRANE_LANE_OFFSET_MM,
+  CRANE_WIDTH_MM,
   CROSSING_45_ARM_MM,
   CROSSING_ARM_MM,
   CROSSING_H1_ARM_MM,
@@ -24,7 +27,9 @@ import {
   HILL_RAMP_LENGTH_MM,
   HILL_RAMP_RISE_MM,
   HILL_RISE_MM,
-  LIFTING_BRIDGE_OPENING_MM,
+  LIFTING_BRIDGE_HUT_MM,
+  LIFTING_BRIDGE_LOWER_X_MM,
+  LIFTING_BRIDGE_WIDTH_MM,
   RAMP_END_LENGTH_MM,
   RAMP_END_RISE_MM,
   RAMP_LENGTH_MM,
@@ -32,6 +37,13 @@ import {
   RISER_HEIGHT_MM,
   RISER_LENGTH_MM,
   RISER_OPENING_MM,
+  SAWMILL_DEPTH_MM,
+  SAWMILL_LOWER_INNER_Y_MM,
+  SAWMILL_LOWER_Y_MM,
+  SAWMILL_STUB_MM,
+  SAWMILL_UPPER_LENGTH_MM,
+  SAWMILL_UPPER_Y_MM,
+  SAWMILL_WIDTH_MM,
   STATION_TRACK_MM,
   STONE_BRIDGE_LENGTH_MM,
   STONE_BRIDGE_OPENING_MM,
@@ -58,7 +70,14 @@ import {
   T_SWITCH_LENGTH_MM,
   TURNTABLE_SIZE_MM,
 } from './dimensions';
-import type { ConnectorDef, PathSeg, PieceType, RouteDef, Underpass } from './types';
+import {
+  DEAD_END,
+  type ConnectorDef,
+  type PathSeg,
+  type PieceType,
+  type RouteDef,
+  type Underpass,
+} from './types';
 
 function connectorEnd(
   id: string,
@@ -457,6 +476,26 @@ function makeYSwitch(): PieceType {
   };
 }
 
+/**
+ * The same switch with every end swapped: a peg on the single end and a socket on each
+ * branch. Two switches that face each other need one of each. Thomas Wooden Railway
+ * track plans label the two kinds MMF and FFM, or MFF.
+ */
+function withSocketBranches(
+  base: PieceType,
+  names: Pick<PieceType, 'id' | 'name' | 'shortName'>,
+): PieceType {
+  return {
+    ...base,
+    ...names,
+    aka: 'FFM: peg on the single end',
+    connectors: base.connectors.map((end) => ({
+      ...end,
+      gender: end.gender === 'male' ? 'female' : 'male',
+    })),
+  };
+}
+
 function makeCrossing(
   id: string,
   name: string,
@@ -691,24 +730,52 @@ function makeHillRamp(
   };
 }
 
-/** Bridge with a deck that stands on its own brick piers, a level above the table. */
+/**
+ * Bridge in one piece: a deck on brick piers, a level above the table, and a track of its
+ * own that crosses under it. The deck comes first, as trains and tools take the first route
+ * for the main one. As on the real piece, the deck has its peg at the hut's end, `a`, and
+ * its socket at the small pier, and both ends of the lower track are sockets. Bridges saved
+ * before the deck had this way round keep their ends (see `layout/bridgeUpgrade`).
+ */
 function makeLiftingBridge(): PieceType {
+  const x = LIFTING_BRIDGE_LOWER_X_MM;
+  const half = LIFTING_BRIDGE_WIDTH_MM / 2;
   return {
     id: 'bridge_lifting',
     name: 'Lifting bridge',
     shortName: 'Lift bridge',
     aka: `${BRIDGE_MEDIUM_MM} mm, ${RISER_HEIGHT_MM} mm high`,
     category: 'bridge',
-    connectors: straightConnectors(
-      BRIDGE_MEDIUM_MM,
-      'female',
-      'male',
-      RISER_HEIGHT_MM,
-      RISER_HEIGHT_MM,
-    ),
-    routes: [straightRoute(BRIDGE_MEDIUM_MM)],
+    connectors: [
+      ...straightConnectors(
+        BRIDGE_MEDIUM_MM,
+        'male',
+        'female',
+        RISER_HEIGHT_MM,
+        RISER_HEIGHT_MM,
+      ),
+      connectorEnd('a_lower', x, -half, -Math.PI / 2, 'female'),
+      connectorEnd('b_lower', x, half, Math.PI / 2, 'female'),
+    ],
+    routes: [
+      straightRoute(BRIDGE_MEDIUM_MM),
+      {
+        id: 'lower',
+        from: 'a_lower',
+        to: 'b_lower',
+        via: 'through',
+        segments: [{ kind: 'line', x1: x, y1: -half, x2: x, y2: half }],
+      },
+    ],
     switchable: false,
-    underpass: LIFTING_BRIDGE_OPENING_MM,
+    // Its own track fills the opening.
+    underpass: null,
+    footprint: {
+      widthMm: BRIDGE_MEDIUM_MM,
+      depthMm: LIFTING_BRIDGE_WIDTH_MM,
+      color: 0xe3bd84,
+      annex: { ...LIFTING_BRIDGE_HUT_MM, color: 0x17704c },
+    },
   };
 }
 
@@ -792,6 +859,202 @@ function makeEngineShedTrack(): PieceType {
     ],
     switchable: false,
   };
+}
+
+/** One of several separate straight tracks through a building. */
+interface Lane {
+  route: string;
+  /** Connector ids at the left and right end. */
+  ends: [left: string, right: string];
+  lengthMm: number;
+  y: number;
+  z: number;
+  gender: ConnectorDef['gender'];
+}
+
+/** A building with its own tracks side by side. Trains cannot change between them. */
+function makeLanes(
+  lanes: Lane[],
+  rest: Pick<PieceType, 'id' | 'name' | 'shortName' | 'aka' | 'footprint'>,
+): PieceType {
+  return {
+    ...rest,
+    category: 'station',
+    connectors: lanes.flatMap(({ ends, lengthMm, y, z, gender }) => [
+      connectorEnd(ends[0], -lengthMm / 2, y, Math.PI, gender, z),
+      connectorEnd(ends[1], lengthMm / 2, y, 0, gender, z),
+    ]),
+    routes: lanes.map(({ route, ends, lengthMm, y }) => ({
+      id: route,
+      from: ends[0],
+      to: ends[1],
+      via: 'through',
+      segments: [{ kind: 'line', x1: -lengthMm / 2, y1: y, x2: lengthMm / 2, y2: y }],
+    })),
+    switchable: false,
+  };
+}
+
+function makeCargoCrane(): PieceType {
+  const lane = { lengthMm: STRAIGHT_SHORT_MM, z: 0, gender: 'female' } as const;
+  return makeLanes(
+    [
+      { ...lane, route: 'lane1', ends: ['a1', 'b1'], y: -CRANE_LANE_OFFSET_MM },
+      { ...lane, route: 'lane2', ends: ['a2', 'b2'], y: CRANE_LANE_OFFSET_MM },
+    ],
+    {
+      id: 'dest_crane',
+      name: 'Double-track cargo crane',
+      shortName: 'Cargo crane',
+      aka: `${STRAIGHT_SHORT_MM} mm double track`,
+      footprint: { widthMm: CRANE_WIDTH_MM, depthMm: CRANE_DEPTH_MM, color: 0x8fb0cc },
+    },
+  );
+}
+
+/**
+ * Two pegs side by side on the left end, each on a stub of track that stops at the saw,
+ * and a track through the dumper at the back. The high track comes first, so that new
+ * trains start on it.
+ */
+function makeSawmill(): PieceType {
+  const left = -SAWMILL_WIDTH_MM / 2;
+  const upper = SAWMILL_UPPER_LENGTH_MM / 2;
+  const lower = [
+    { id: 'lower', end: 'a_lower', y: SAWMILL_LOWER_Y_MM },
+    { id: 'lower2', end: 'a2_lower', y: SAWMILL_LOWER_INNER_Y_MM },
+  ];
+  return {
+    id: 'dest_sawmill',
+    name: 'Two-level sawmill',
+    shortName: 'Sawmill',
+    aka: `${SAWMILL_WIDTH_MM}×${SAWMILL_DEPTH_MM} mm, 2 levels`,
+    category: 'station',
+    footprint: {
+      widthMm: SAWMILL_WIDTH_MM,
+      depthMm: SAWMILL_DEPTH_MM,
+      color: 0xa9bccb,
+    },
+    connectors: [
+      connectorEnd(
+        'a_upper',
+        -upper,
+        SAWMILL_UPPER_Y_MM,
+        Math.PI,
+        'female',
+        RISER_HEIGHT_MM,
+      ),
+      connectorEnd('b_upper', upper, SAWMILL_UPPER_Y_MM, 0, 'female', RISER_HEIGHT_MM),
+      ...lower.map(({ end, y }) => connectorEnd(end, left, y, Math.PI, 'male')),
+    ],
+    routes: [
+      {
+        id: 'upper',
+        from: 'a_upper',
+        to: 'b_upper',
+        via: 'through',
+        segments: [
+          {
+            kind: 'line',
+            x1: -upper,
+            y1: SAWMILL_UPPER_Y_MM,
+            x2: upper,
+            y2: SAWMILL_UPPER_Y_MM,
+          },
+        ],
+      },
+      ...lower.map(({ id, end, y }): RouteDef => ({
+        id,
+        from: end,
+        to: DEAD_END,
+        via: 'through',
+        segments: [{ kind: 'line', x1: left, y1: y, x2: left + SAWMILL_STUB_MM, y2: y }],
+      })),
+    ],
+    switchable: false,
+  };
+}
+
+const LARGE_SWITCH = {
+  length: SWITCH_STRAIGHT_MM,
+  radius: CURVE_LARGE_CENTERLINE_RADIUS_MM,
+};
+const SHORT_SWITCH = {
+  length: SWITCH_SHORT_STRAIGHT_MM,
+  radius: CURVE_SMALL_CENTERLINE_RADIUS_MM,
+};
+
+/** The switches whose branches end in sockets. */
+function makeSocketSwitches(): PieceType[] {
+  const curved = (
+    side: 'left' | 'right',
+    size: typeof LARGE_SWITCH,
+    names: Pick<PieceType, 'id' | 'name' | 'shortName'>,
+  ) => withSocketBranches(makeCurvedSwitch(side, { ...size, ...names }), names);
+  return [
+    curved('left', LARGE_SWITCH, {
+      id: 'switch_left_sockets',
+      name: 'Left switch, socket branches',
+      shortName: 'Socket sw L',
+    }),
+    curved('right', LARGE_SWITCH, {
+      id: 'switch_right_sockets',
+      name: 'Right switch, socket branches',
+      shortName: 'Socket sw R',
+    }),
+    curved('left', SHORT_SWITCH, {
+      id: 'switch_left_short_sockets',
+      name: 'Short left switch, socket branches',
+      shortName: 'Short skt L',
+    }),
+    curved('right', SHORT_SWITCH, {
+      id: 'switch_right_short_sockets',
+      name: 'Short right switch, socket branches',
+      shortName: 'Short skt R',
+    }),
+    withSocketBranches(makeYSwitch(), {
+      id: 'switch_y_sockets',
+      name: 'Y switch, socket branches',
+      shortName: 'Socket Y',
+    }),
+  ];
+}
+
+/**
+ * Buildings made in one piece with their track. What stands beside the track is in
+ * `destinations.ts`.
+ */
+function makeDestinations(): PieceType[] {
+  return [
+    makeStraight(
+      'dest_water_tower',
+      'Red water tower',
+      'Red tower',
+      '4 in integrated track',
+      STRAIGHT_4IN_MM,
+      'station',
+    ),
+    makeStraight(
+      'dest_signal_house',
+      'Stop & Go station',
+      'Stop & Go',
+      '4 in integrated track',
+      STRAIGHT_4IN_MM,
+      'station',
+    ),
+    {
+      ...makeStraight(
+        'dest_grain_mill',
+        'Grain loader',
+        'Grain mill',
+        '144 mm F–F track',
+        STRAIGHT_MEDIUM_MM,
+        'station',
+      ),
+      // The real one has a socket at both ends and comes with a male adapter.
+      connectors: straightConnectors(STRAIGHT_MEDIUM_MM, 'female', 'female'),
+    },
+  ];
 }
 
 export function buildPieceTypes(): PieceType[] {
@@ -936,31 +1199,28 @@ export function buildPieceTypes(): PieceType[] {
       id: 'switch_left',
       name: 'Left switch',
       shortName: 'Switch L',
-      length: SWITCH_STRAIGHT_MM,
-      radius: CURVE_LARGE_CENTERLINE_RADIUS_MM,
+      ...LARGE_SWITCH,
     }),
     makeCurvedSwitch('right', {
       id: 'switch_right',
       name: 'Right switch',
       shortName: 'Switch R',
-      length: SWITCH_STRAIGHT_MM,
-      radius: CURVE_LARGE_CENTERLINE_RADIUS_MM,
+      ...LARGE_SWITCH,
     }),
     makeCurvedSwitch('left', {
       id: 'switch_left_short',
       name: 'Short left switch',
       shortName: 'Short sw L',
-      length: SWITCH_SHORT_STRAIGHT_MM,
-      radius: CURVE_SMALL_CENTERLINE_RADIUS_MM,
+      ...SHORT_SWITCH,
     }),
     makeCurvedSwitch('right', {
       id: 'switch_right_short',
       name: 'Short right switch',
       shortName: 'Short sw R',
-      length: SWITCH_SHORT_STRAIGHT_MM,
-      radius: CURVE_SMALL_CENTERLINE_RADIUS_MM,
+      ...SHORT_SWITCH,
     }),
     makeYSwitch(),
+    ...makeSocketSwitches(),
     makeTSwitch('left'),
     makeTSwitch('right'),
     makeCrossing('crossing', '4-way crossing (108 mm)', 'Crossing', CROSSING_ARM_MM),
@@ -1128,6 +1388,9 @@ export function buildPieceTypes(): PieceType[] {
       STATION_TRACK_MM,
       'station',
     ),
+    ...makeDestinations(),
     makeEngineShedTrack(),
+    makeCargoCrane(),
+    makeSawmill(),
   ];
 }

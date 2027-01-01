@@ -16,6 +16,8 @@ export type SimEvent =
       speedMmS: number;
       direction: 1 | -1;
       impact: ImpactPose;
+      /** Set when it ran off, or stood on, a raised bridge. */
+      atBridge?: boolean;
     }
   | {
       type: 'crash';
@@ -30,6 +32,12 @@ export type SimEvent =
       trainId: string;
       /** The train that joined it and no longer exists. */
       joinedId: string;
+    }
+  | {
+      /** A train has stopped with a car in the dumper of a sawmill. */
+      type: 'dump';
+      trainId: string;
+      pieceId: string;
     }
   | {
       type: 'topple';

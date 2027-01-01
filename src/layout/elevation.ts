@@ -1,16 +1,16 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
-import { geometryOf } from '../catalog/geometry';
+import { geometryOf, hasSeparateTracks } from '../catalog/geometry';
 import type { RouteDef } from '../catalog/types';
-import { sampleCenterline } from '../geometry/paths';
+import { routeLength, sampleCenterline, sampleRoute } from '../geometry/paths';
 import { connectorLift, transformSegments, worldConnectors } from '../geometry/pose';
-import type { SideProfile } from '../geometry/profile';
+import { profileHeight, type SideProfile } from '../geometry/profile';
 import type { Vec2 } from '../geometry/vec';
 import type { Layout, PlacedPiece } from './types';
 
 const SUPPORT_RADIUS_MM = 48;
-const TABLE_HEIGHT_MM = 8;
+export const TABLE_HEIGHT_MM = 8;
 
 /** Side profile of a route above the piece's own `z`, in its stored direction. */
 export function routeProfile(piece: PlacedPiece, route: RouteDef): SideProfile {
@@ -27,8 +27,30 @@ export function routeProfile(piece: PlacedPiece, route: RouteDef): SideProfile {
   return geometry.steepJoint ? { ...profile, steepJoint: true } : profile;
 }
 
-/** Deck height in the middle of the piece. */
+/**
+ * Middle of each separate track of a piece, in the world. Most pieces have one track, or
+ * several that meet, and give their own middle.
+ */
+export function trackMiddles(piece: PlacedPiece): (Vec2 & { z: number })[] {
+  const geometry = geometryOf(piece);
+  if (!hasSeparateTracks(geometry)) {
+    return [{ x: piece.x, y: piece.y, z: pieceHeightMm(piece) }];
+  }
+  return geometry.routes.map((route) => {
+    const track = transformSegments(piece, route.segments);
+    const { x, y } = sampleRoute(track, routeLength(track) / 2).position;
+    return { x, y, z: piece.z + profileHeight(routeProfile(piece, route), 0.5) };
+  });
+}
+
+/**
+ * Deck height in the middle of the piece. A building with tracks on several levels
+ * stands on its lowest one.
+ */
 export function pieceHeightMm(piece: PlacedPiece): number {
+  if (hasSeparateTracks(geometryOf(piece))) {
+    return Math.min(...trackMiddles(piece).map(({ z }) => z));
+  }
   const ends = worldConnectors(piece, geometryOf(piece));
   if (ends.length === 0) return piece.z;
   const level = ends.reduce((sum, connector) => sum + connector.z, 0) / ends.length;
@@ -40,7 +62,22 @@ export function isElevated(piece: PlacedPiece): boolean {
 }
 
 export function gradeSeparated(a: PlacedPiece, b: PlacedPiece): boolean {
-  return Math.abs(pieceHeightMm(a) - pieceHeightMm(b)) >= TABLE_HEIGHT_MM;
+  const levels = trackMiddles(b);
+  return trackMiddles(a).every((one) =>
+    levels.every((other) => Math.abs(one.z - other.z) >= TABLE_HEIGHT_MM),
+  );
+}
+
+/** True when two pieces have track on one level with middles closer than `reachMm`. */
+export function stackedTracks(a: PlacedPiece, b: PlacedPiece, reachMm: number): boolean {
+  const middles = trackMiddles(b);
+  return trackMiddles(a).some((one) =>
+    middles.some(
+      (other) =>
+        Math.abs(one.z - other.z) < TABLE_HEIGHT_MM &&
+        Math.hypot(one.x - other.x, one.y - other.y) < reachMm,
+    ),
+  );
 }
 
 export function supportingRisers(layout: Layout, piece: PlacedPiece): PlacedPiece[] {

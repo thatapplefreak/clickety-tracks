@@ -30,10 +30,19 @@ export class EditorHistory {
     this.redoEntries.length = 0;
   }
 
+  /** Before a change that adds or replaces layouts. */
+  pushWorkspace(document: WorkspaceDocument): void {
+    this.undoStack.pushWorkspace(document);
+    this.redoEntries.length = 0;
+  }
+
   undo(doc: WorkspaceDocument): WorkspaceDocument | null {
+    const whole = this.undoStack.nextScope === 'workspace';
     const next = this.undoStack.undo(doc);
     if (!next) return null;
-    const entry = replacedByUndo(doc, next);
+    const entry: UndoEntry | null = whole
+      ? { scope: 'workspace', document: structuredClone(doc) }
+      : replacedByUndo(doc, next);
     if (entry) this.redoEntries.push(entry);
     if (this.redoEntries.length > 40) this.redoEntries.shift();
     return next;
@@ -45,6 +54,10 @@ export class EditorHistory {
       if (entry.scope === 'collection') {
         this.undoStack.pushCollection(doc.collection);
         return { ...doc, revision: doc.revision + 1, collection: entry.collection };
+      }
+      if (entry.scope === 'workspace') {
+        this.undoStack.pushWorkspace(doc);
+        return { ...entry.document, revision: doc.revision + 1 };
       }
       const { layoutId, layout } = entry;
       const current = doc.layouts.find((item) => item.id === layoutId);

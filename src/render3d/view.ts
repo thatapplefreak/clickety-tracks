@@ -36,6 +36,14 @@ import {
   type PlacementPoint,
 } from './picking';
 import { objectAt } from '../layout/objects';
+import { isRaised } from '../layout/lifting';
+import { createLiftSpan, createStopSigns, disposeLiftSpans, LiftSpans } from './liftSpan';
+import {
+  createSawmillMoves,
+  disposeSawmillMoves,
+  SawmillMoves,
+  tipVehicle,
+} from './sawmillMoves';
 import { createSceneObject, disposeSceneryModels } from './scenery';
 import { createStructure, disposeStructures } from './structures';
 import { createFloor, createTable, disposeTable, setFloorReach } from './table';
@@ -59,6 +67,7 @@ import {
   syncVehicleMeshes,
 } from './trainMesh';
 import { vehicleStances } from './vehicleStance';
+import type { SawmillRuns } from '../train/sawmill';
 
 export interface DrawnTrain {
   train: TrainState;
@@ -72,9 +81,13 @@ export interface TrackView3DEditor {
   ghost(): PlacedPiece | null;
   snapOk(): boolean;
   select(id: string | null): void;
+  /** Add a piece to the selection or take it out. False when `id` is not a piece. */
+  toggleSelected(id: string): boolean;
   beginDrag(id: string, x: number, y: number): void;
   dragTo(id: string, x: number, y: number): void;
   endDrag(): void;
+  /** A press on an item that ended without a drag. */
+  tap?(id: string): void;
   /** Whether the piece being placed would join an open connector at height `z`. */
   snapsAt(x: number, y: number, z: number): boolean;
   /** `z` is the height of the joint aimed at. Without it, the lowest one wins. */
@@ -82,14 +95,22 @@ export interface TrackView3DEditor {
   placeAt(x: number, y: number, z?: number): void;
   /** Put down the chosen table object. False when none is being placed. */
   placeObjectAt(x: number, y: number): boolean;
+  /** Stop placing a piece or object. False when none is being placed. */
+  stopPlacing(): boolean;
   rerailAt(x: number, y: number): boolean;
 }
 
 export interface TrackView3DState {
   selectedId?: string | null;
+  /** Everything selected, when that can be more than one item. */
+  selectedIds?: readonly string[];
   ghost?: PlacedPiece | null;
   snapOk?: boolean;
   events?: ViewSimEvent[];
+  /** How far up a lifting bridge is, 0 to 1. Left out, it is where the layout says. */
+  liftShare?: (piece: PlacedPiece) => number;
+  /** Logs on their way through the sawmills. Left out, every sawmill is at rest. */
+  sawmills?: SawmillRuns;
 }
 
 const BACKGROUND = 0xeee4d0;
@@ -109,6 +130,8 @@ export class TrackView3D {
   private readonly objectRoot = new THREE.Group();
   private readonly pickRoot = new THREE.Group();
   private readonly batchRoot = new THREE.Group();
+  private readonly liftSpans = new LiftSpans();
+  private readonly sawmillMoves = new SawmillMoves();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
   private readonly tableRoot = new THREE.Group();
@@ -123,6 +146,8 @@ export class TrackView3D {
     id: string;
     heightMm: number;
     start?: { x: number; y: number };
+    /** Another finger came down, so this is not a tap. */
+    pinched?: boolean;
   } | null = null;
   private layout: Layout | null = null;
   /** The last fit, while the user has not moved away from it. */
@@ -174,6 +199,8 @@ export class TrackView3D {
       this.tableRoot,
       this.pickRoot,
       this.batchRoot,
+      this.liftSpans.root,
+      this.sawmillMoves.root,
       this.ghostRoot,
       this.trainRoot,
     );
@@ -259,25 +286,37 @@ export class TrackView3D {
     this.layout = layout;
     if (this.fittedLayoutId !== layout.id) this.fitLayout(layout);
     const selectedId = state.selectedId ?? this.editor?.selectedId() ?? null;
+    const selectedIds = state.selectedIds ?? (selectedId === null ? [] : [selectedId]);
     const ghost = state.ghost ?? this.editor?.ghost() ?? null;
     const snapOk = state.snapOk ?? this.editor?.snapOk() ?? false;
     if (state.events && state.events.length > 0) {
       this.impacts = rememberImpacts(this.impacts, state.events);
     }
-    const key = layoutKey(layout, selectedId);
+    const key = layoutKey(layout, selectedIds);
     if (key !== this.lastKey) {
       this.lastKey = key;
-      this.rebuild(layout, selectedId);
+      this.rebuild(layout, selectedIds);
     }
     // Not during a drag: narrower limits could move the view under the pointer.
     if (key !== this.limitsKey && !this.dragging) {
       this.limitsKey = key;
       this.setLimits(this.frame(layout));
     }
+    if (this.liftSpans.turn(state.liftShare ?? settledShare)) this.redrawShadows();
+    const { sawmills } = state;
+    if (this.sawmillMoves.move((id) => sawmills?.runOf(id) ?? null)) this.redrawShadows();
     this.updateOrbit();
     this.syncGhost(ghost, snapOk);
-    this.syncTrains(layout, trains);
+    this.syncTrains(layout, trains, sawmills);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** The engines and cars now in the scene, in drawing order. */
+  drawnVehicles(): { trainId: string; kind: 'engine' | 'car' }[] {
+    return this.trainRoot.children.map(({ userData }) => ({
+      trainId: userData.trainId as string,
+      kind: userData.kind as 'engine' | 'car',
+    }));
   }
 
   /** Free every GPU resource and listener. The view cannot be used afterwards. */
@@ -286,6 +325,8 @@ export class TrackView3D {
     this.controls.dispose();
     if (this.table) disposeTable(this.table.mesh, this.table.floor);
     clearBatches(this.batchRoot);
+    this.liftSpans.clear();
+    this.sawmillMoves.clear();
     syncVehicleMeshes(this.trainRoot, []);
     for (const root of [this.tableRoot, this.pickRoot, this.ghostRoot]) root.clear();
     this.ghostMaterials.snapped.dispose();
@@ -293,6 +334,8 @@ export class TrackView3D {
     // Shared by all views. Three.js uploads them again if another view still draws.
     disposeTrackResources();
     disposeStructures();
+    disposeLiftSpans();
+    disposeSawmillMoves();
     disposeSceneryModels();
     disposeVehicleModels();
     disposeSharedMaterials();
@@ -344,17 +387,17 @@ export class TrackView3D {
     this.aimSun(layout);
   }
 
-  private rebuild(layout: Layout, selectedId: string | null): void {
+  private rebuild(layout: Layout, selectedIds: readonly string[]): void {
     this.syncTable(layout);
     this.trackRoot.clear();
     const decor = new THREE.Group();
     this.objectRoot.clear();
     for (const object of layout.objects) {
-      const material = object.id === selectedId ? selectMaterial : paintMaterial;
+      const material = selectedIds.includes(object.id) ? selectMaterial : paintMaterial;
       this.objectRoot.add(createSceneObject(object, material));
     }
     for (const piece of layout.pieces) {
-      const material = piece.id === selectedId ? selectMaterial : paintMaterial;
+      const material = selectedIds.includes(piece.id) ? selectMaterial : paintMaterial;
       this.trackRoot.add(pieceGroup(piece, layout.pieces, material));
       const supports = createSupports(piece, layout.pieces, material);
       if (supports) this.trackRoot.add(supports);
@@ -366,6 +409,8 @@ export class TrackView3D {
     }
     clearBatches(this.batchRoot);
     this.batchRoot.add(...batchMeshes(decor), ...batchMeshes(this.pickRoot));
+    this.liftSpans.adopt(this.trackRoot, layout.pieces);
+    this.sawmillMoves.adopt(this.trackRoot, layout.pieces);
     this.redrawShadows();
   }
 
@@ -383,7 +428,9 @@ export class TrackView3D {
     this.ghostRoot.add(pieceGroup(ghost, pieces, snapOk ? snapped : loose));
   }
 
-  private syncTrains(layout: Layout, trains: DrawnTrain[]): void {
+  private syncTrains(layout: Layout, trains: DrawnTrain[], sawmills?: SawmillRuns): void {
+    const ids = new Set(trains.map((item) => item.train.id));
+    for (const id of this.impacts.keys()) if (!ids.has(id)) this.impacts.delete(id);
     const drawn = trains.flatMap((item) => {
       this.trackImpact(item.train);
       const wrecked = isWrecked(item.train);
@@ -393,22 +440,26 @@ export class TrackView3D {
         pose: { ...pose, z: stances[index]?.z ?? pose.z },
         wrecked,
         pitch: stances[index]?.pitch ?? 0,
+        cargo: wrecked ? null : (sawmills?.cargoState(item.train.id, index) ?? null),
         color: pose.kind === 'engine' ? (item.color ?? ENGINE_BLUE) : CAR_RED,
       }));
     });
     const meshes = syncVehicleMeshes(
       this.trainRoot,
-      drawn.map(({ train, pose, color }) => ({
+      drawn.map(({ train, pose, color, cargo }) => ({
         trainId: train.id,
         kind: pose.kind,
         color,
+        empty: cargo?.empty ?? false,
       })),
     );
-    drawn.forEach(({ train, pose, wrecked, pitch }, index) => {
+    drawn.forEach(({ train, pose, wrecked, pitch, cargo }, index) => {
       const mesh = meshes[index]!;
       mesh.userData.wreckAt = wrecked ? { x: pose.x, y: pose.y } : null;
       if (!wrecked) {
         applyConsistPose(mesh, { ...pose, pitch });
+        const mill = cargo && layout.pieces.find(({ id }) => id === cargo.pieceId);
+        if (mill && cargo.angle > 0) tipVehicle(mesh, mill, cargo.angle);
         return;
       }
       const roll = applyImpactToRoll(pose.roll ?? 0, this.impacts.get(train.id));
@@ -448,7 +499,16 @@ export class TrackView3D {
     this.canvas.addEventListener(
       'pointerdown',
       (event) => {
+        if (event.button === 2 && editor.stopPlacing()) {
+          // The orbit controls would pan with this press.
+          this.controls.enabled = false;
+          return;
+        }
         if (event.button !== 0 || event.shiftKey) return;
+        if (this.dragging) {
+          this.dragging.pinched = true;
+          return;
+        }
         const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
         const table = hitTable(this.camera, ndc);
         if (table && editor.placeObjectAt(table.x, table.y)) {
@@ -471,6 +531,11 @@ export class TrackView3D {
           return;
         }
         const grab = this.grab(ndc, table);
+        if (grab && (event.ctrlKey || event.metaKey) && editor.toggleSelected(grab.id)) {
+          // The orbit controls would pan with this press.
+          this.controls.enabled = false;
+          return;
+        }
         if (grab) {
           editor.select(grab.id);
           editor.beginDrag(grab.id, grab.x, grab.y);
@@ -507,10 +572,13 @@ export class TrackView3D {
       },
       { signal },
     );
-    const end = (): void => {
-      if (this.dragging) editor.endDrag();
+    const end = (event: PointerEvent): void => {
+      const pressed = this.dragging;
+      if (pressed) editor.endDrag();
       this.dragging = null;
       this.controls.enabled = true;
+      const tapped = pressed?.start && !pressed.pinched && event.type === 'pointerup';
+      if (tapped) editor.tap?.(pressed.id);
     };
     this.canvas.addEventListener('pointerup', end, { signal });
     this.canvas.addEventListener('pointercancel', end, { signal });
@@ -558,11 +626,11 @@ function isWrecked(train: TrainState): boolean {
   return motion === 'derailing' || motion === 'crashing' || motion === 'toppled';
 }
 
-function layoutKey(layout: Layout, selectedId: string | null): string {
+function layoutKey(layout: Layout, selectedIds: readonly string[]): string {
   const pieces = layout.pieces
     .map(
       (piece) =>
-        `${piece.id}:${piece.x}:${piece.y}:${piece.z}:${piece.rotation}:${piece.pitch}:${piece.flipped}:${piece.switchState ?? ''}`,
+        `${piece.id}:${piece.x}:${piece.y}:${piece.z}:${piece.rotation}:${piece.pitch}:${piece.flipped}:${piece.switchState ?? ''}:${isRaised(piece)}`,
     )
     .join('|');
   const objects = layout.objects
@@ -571,7 +639,12 @@ function layoutKey(layout: Layout, selectedId: string | null): string {
         `${object.id}:${object.kind}:${object.name}:${object.x}:${object.y}:${object.z}:${object.rotation}`,
     )
     .join('|');
-  return `${layout.id}:${layout.revision}:${layout.table.widthMm}:${layout.table.depthMm}:${selectedId ?? ''}:${pieces}:${objects}`;
+  return `${layout.id}:${layout.revision}:${layout.table.widthMm}:${layout.table.depthMm}:${selectedIds.join()}:${pieces}:${objects}`;
+}
+
+/** Where a bridge is when nothing says it is on its way. */
+function settledShare(piece: PlacedPiece): number {
+  return isRaised(piece) ? 1 : 0;
 }
 
 /** Track and structure of a piece at its place in the layout. */
@@ -583,6 +656,10 @@ function pieceGroup(
   const group = createTrackMesh(piece, material);
   const structure = createStructure(piece, material);
   if (structure) group.add(structure);
+  const span = createLiftSpan(piece, material);
+  if (span) group.add(span, ...createStopSigns(piece, material));
+  const moves = createSawmillMoves(piece, material);
+  if (moves) group.add(moves);
   applyPieceTransform(group, piece);
   return group;
 }

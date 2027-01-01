@@ -6,13 +6,13 @@ type PlainMesh = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
 
 /**
  * Instanced copy of every mesh under `root`. Meshes with the same geometry and material
- * become one draw call. `root` itself can then stay hidden and serve only for picking.
+ * become one draw call. Parts that move by themselves are left out. `root` itself can then stay hidden and serve only for picking.
  */
 export function batchMeshes(root: THREE.Object3D): THREE.InstancedMesh[] {
   root.updateMatrixWorld(true);
   const sets = new Map<string, PlainMesh[]>();
   root.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return;
+    if (!(node instanceof THREE.Mesh) || node.userData.moves) return;
     const mesh = node as PlainMesh;
     const key = [
       mesh.geometry.id,

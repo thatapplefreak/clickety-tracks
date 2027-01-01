@@ -5,7 +5,7 @@ import {
   mergeGeometries,
   toCreasedNormals,
 } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { geometryOf, underpassOf } from '../catalog/geometry';
+import { geometryOf, hasSeparateTracks, underpassOf } from '../catalog/geometry';
 import {
   PEG_DIAMETER_MM,
   PEG_NECK_MM,
@@ -18,12 +18,16 @@ import {
 import type { ConnectorDef, PieceCategory, RouteDef } from '../catalog/types';
 import { routeLength } from '../geometry/paths';
 import { connectorLift } from '../geometry/pose';
+import { pieceHeightMm } from '../layout/elevation';
+import { deckBetween, liftSpan } from '../layout/lifting';
 import { makePlacedPiece } from '../layout/piece';
+import { isSawmill, TRAY } from '../layout/sawmill';
 import type { PlacedPiece } from '../layout/types';
 import { layoutToThree, pieceToMesh } from './coords';
 import {
   deckHeightMm,
   localHeightAt,
+  pieceLengthMm,
   sampleElevatedRoute,
   sampleLocalRoute,
   type ElevatedSample,
@@ -48,10 +52,22 @@ const PEG_ORIGIN_MM = 1;
 const SOCKET_ORIGIN_MM = -0.5;
 /** How far a hole reaches into the wood. */
 const SOCKET_REACH_MM = PEG_CENTRE_MM + SOCKET_DIAMETER_MM / 2;
-/** Joints show on top of the wood: a dark hole, with the peg a little above it. Half of
- * each lift is at the top, and it still clears the wood where a ramp starts to climb. */
-const SOCKET_LIFT_MM = 1.4;
-const PEG_LIFT_MM = 2.2;
+/** Joints show on top of the wood: a dark hole, with the peg a little above it. Each lift
+ * still clears the wood where a ramp starts to climb. */
+const SOCKET_LIFT_MM = 0.7;
+const PEG_LIFT_MM = 1.1;
+/** Fittings end just above the underside of the wood, so none reach into the table. */
+const FITTING_FOOT_MM = 0.05;
+
+/** Height of a fitting, and its middle measured from the middle of the wood. */
+function fitting(liftMm: number): { tall: number; y: number } {
+  return {
+    tall: TRACK_HEIGHT_MM + liftMm - FITTING_FOOT_MM,
+    y: (liftMm + FITTING_FOOT_MM) / 2,
+  };
+}
+const PEG_FIT = fitting(PEG_LIFT_MM);
+const SOCKET_FIT = fitting(SOCKET_LIFT_MM);
 
 // Shared by every piece. Rebuilds run on each drag step, so nothing here is per piece.
 const neckGeometry = (color: number) =>
@@ -59,9 +75,9 @@ const neckGeometry = (color: number) =>
     carve(
       [
         block(
-          [NECK_MM + 4, TRACK_HEIGHT_MM + PEG_LIFT_MM, PEG_NECK_MM],
+          [NECK_MM + 4, PEG_FIT.tall, PEG_NECK_MM],
           color,
-          { x: NECK_MM / 2 - PEG_ORIGIN_MM },
+          { x: NECK_MM / 2 - PEG_ORIGIN_MM, y: PEG_FIT.y },
           0.6,
         ),
       ],
@@ -71,7 +87,7 @@ const neckGeometry = (color: number) =>
 const pegGeometry = (color: number) =>
   geometryCache.get(`peg:${color}`, () =>
     carve(
-      [turned(PEG_DIAMETER_MM / 2, TRACK_HEIGHT_MM + PEG_LIFT_MM, color, {}, 20)],
+      [turned(PEG_DIAMETER_MM / 2, PEG_FIT.tall, color, { y: PEG_FIT.y }, 20)],
       false,
     ),
   );
@@ -81,15 +97,15 @@ const socketGeometry = (color: number) =>
       [
         turned(
           SOCKET_DIAMETER_MM / 2,
-          TRACK_HEIGHT_MM + SOCKET_LIFT_MM,
+          SOCKET_FIT.tall,
           color,
-          { x: -PEG_CENTRE_MM },
+          { x: -PEG_CENTRE_MM, y: SOCKET_FIT.y },
           20,
         ),
         block(
-          [NECK_MM + 1.6, TRACK_HEIGHT_MM + SOCKET_LIFT_MM, SOCKET_NECK_MM + 1.5],
+          [NECK_MM + 1.6, SOCKET_FIT.tall, SOCKET_NECK_MM + 1.5],
           color,
-          { x: -NECK_MM / 2 },
+          { x: -NECK_MM / 2, y: SOCKET_FIT.y },
           0,
         ),
       ],
@@ -201,17 +217,34 @@ function addEnd(
   );
 }
 
-/** Routes with their own wood. Plain pieces have one; junctions show each. */
-function drawnRoutes(piece: PlacedPiece): RouteDef[] {
-  const { category, routes } = geometryOf(piece);
-  const many =
-    category === 'switch' || category === 'crossing' || category === 'turntable';
-  return many ? routes : routes.slice(0, 1);
-}
-
+/** Every route has its own wood, at the height of its own ends. */
 function localSamples(piece: PlacedPiece): ElevatedSample[][] {
   const local = localPiece(piece);
-  return drawnRoutes(local)
+  const { routes } = geometryOf(local);
+  const sawmill = isSawmill(local);
+  const span = liftSpan(local);
+  if (span && !sawmill) {
+    // The deck over the opening moves, so `liftSpan.ts` draws it.
+    const half = pieceLengthMm(local) / 2;
+    return [
+      deckBetween(local, -half, span.fromMm),
+      deckBetween(local, span.toMm, half),
+      ...sampled(local, routes.slice(1)),
+    ];
+  }
+  const gap = sawmill ? TRAY : null;
+  // The deck over the tray moves, so `sawmillMoves.ts` draws it.
+  const half = pieceLengthMm(local) / 2;
+  const split = gap
+    ? [deckBetween(local, -half, gap.fromMm), deckBetween(local, gap.toMm, half)]
+    : [];
+  // The sawmill's first route is the one with the tray.
+  const whole = sawmill ? routes.slice(1) : routes;
+  return [...split, ...sampled(local, whole)];
+}
+
+function sampled(local: PlacedPiece, routes: RouteDef[]): ElevatedSample[][] {
+  return routes
     .map((route) => sampleLocalRoute(local, route.segments, 7, route))
     .filter((samples) => samples.length >= 2);
 }
@@ -225,7 +258,11 @@ function buildLocalGeometry(piece: PlacedPiece): THREE.BufferGeometry {
     swept.dispose();
     return crisp;
   });
-  if (routes.length > 1) parts.push(...routes.map(grooveInlay));
+  const geometry = geometryOf(piece);
+  // Where tracks meet, the wood of one covers the grooves of the other.
+  if (geometry.routes.length > 1 && !hasSeparateTracks(geometry)) {
+    parts.push(...routes.map(grooveInlay));
+  }
   return joined(parts);
 }
 
@@ -248,14 +285,18 @@ export function trackBodyMaterial(): THREE.MeshStandardMaterial {
 /** Soft shade on the table along a piece that lies flat on it, or null. */
 export function createContact(piece: PlacedPiece): THREE.Mesh | null {
   if (Math.abs(piece.z) > 1 || piece.pitch !== 0) return null;
-  // A hill or end ramp is solid down to the table, so it is shaded like flat track.
+  // A hill, end ramp, or lifting bridge is solid down to the table, and shaded like flat track.
   const solid = geometryOf(piece).peakMm !== undefined || underpassOf(piece) === null;
-  if (!solid && deckHeightMm(piece) > 1) return null;
+  const lanes = hasSeparateTracks(geometryOf(piece));
+  if (!solid && (lanes ? pieceHeightMm(piece) : deckHeightMm(piece)) > 1) return null;
   const geometry = geometryCache.get(`contact:${cacheKey(piece)}`, () =>
     joined(
-      localSamples(piece).map((samples) =>
-        contactRibbon(samples.map((sample) => ({ ...sample, z: 0, pitch: 0 }))),
-      ),
+      // A raised track of a building leaves no shade of its own.
+      localSamples(piece)
+        .filter((samples) => solid || !lanes || samples.every((sample) => sample.z <= 1))
+        .map((samples) =>
+          contactRibbon(samples.map((sample) => ({ ...sample, z: 0, pitch: 0 }))),
+        ),
     ),
   );
   return new THREE.Mesh(geometry, contactMaterial);
@@ -318,9 +359,9 @@ function pierPlaces(category: PieceCategory, lengthMm: number): number[] {
   return [0.5 - spread, 0.5 + spread];
 }
 
-/** Risers, hills, end ramps, and the lifting bridge stand on a foot of their own. */
+/** Risers, hills, end ramps, the lifting bridge, and buildings stand on their own foot. */
 function standsOnOwnFoot(piece: PlacedPiece): boolean {
-  return underpassOf(piece) !== undefined;
+  return underpassOf(piece) !== undefined || hasSeparateTracks(geometryOf(piece));
 }
 
 /**
@@ -334,17 +375,23 @@ export function createSupports(
   material: THREE.Material = paintMaterial,
 ): THREE.Group | null {
   const geometry = geometryOf(piece);
-  const route = geometry.routes[0];
-  if (!route) return null;
+  const first = geometry.routes[0];
+  if (!first) return null;
   const ownFoot = standsOnOwnFoot(piece);
   if ((ownFoot ? piece.z : deckHeightMm(piece)) < MIN_PIER_MM) return null;
-  const samples = sampleElevatedRoute(piece, route.segments, 8, route);
-  const length = samples[samples.length - 1]!.distanceMm;
+  // Separate tracks each need holding up. Those that meet share one set of piers.
+  const held = hasSeparateTracks(geometry) ? geometry.routes : [first];
+  const places = held.flatMap((route) => {
+    const samples = sampleElevatedRoute(piece, route.segments, 8, route);
+    const length = samples[samples.length - 1]!.distanceMm;
+    return pierPlaces(geometry.category, length).map(
+      (place) => samples[Math.round(place * (samples.length - 1))]!,
+    );
+  });
   const group = new THREE.Group();
   group.userData.pieceId = piece.id;
   group.userData.supports = true;
-  for (const place of pierPlaces(geometry.category, length)) {
-    const at = samples[Math.round(place * (samples.length - 1))]!;
+  for (const at of places) {
     const height = Math.round((ownFoot ? piece.z : at.z) * 10) / 10;
     if (height < MIN_PIER_MM || blockedByLowerTrack(at, height, others, piece.id)) {
       continue;

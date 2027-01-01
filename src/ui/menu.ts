@@ -52,5 +52,24 @@ export function menu(
     set(false);
     toggle.focus();
   });
+  wrap.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const arrow = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+    // Laid out in line, the group is not open and its items keep their usual keys.
+    const opens = arrow && event.target === toggle;
+    if (!opens && !(isOpen() && (arrow || event.key === 'Home' || event.key === 'End')))
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    // An item can only take focus once the group shows.
+    set(true);
+    const enabled = items.filter((item) => !item.matches(':disabled, [hidden]'));
+    const at = enabled.findIndex((item) => item === document.activeElement);
+    let next = 0;
+    if (event.key === 'End') next = -1;
+    else if (event.key === 'ArrowDown') next = (at + 1) % enabled.length;
+    else if (event.key === 'ArrowUp') next = at < 0 ? -1 : at - 1;
+    enabled.at(next)?.focus();
+  });
   return wrap;
 }

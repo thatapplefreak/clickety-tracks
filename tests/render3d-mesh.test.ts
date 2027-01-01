@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { listPieceTypes } from '../src/catalog/catalog';
 import { TRACK_HEIGHT_MM } from '../src/catalog/dimensions';
 import { geometryOf } from '../src/catalog/geometry';
 import { worldConnectors } from '../src/geometry/pose';
@@ -120,4 +121,84 @@ describe('track mesh ends', () => {
       }
     },
   );
+});
+
+describe('pegs and sockets', () => {
+  /** Boxes around each peg, neck, and socket, as placed on the table. */
+  function fittingBoxes(typeId: string, flipped: boolean, z = 0): THREE.Box3[] {
+    const piece = makePlacedPiece(typeId, { x: 0, y: 0, z, flipped });
+    const group = createTrackMesh(piece, trackBodyMaterial());
+    applyPieceTransform(group, piece);
+    group.updateMatrixWorld(true);
+    return group.children
+      .slice(1)
+      .map((fitting) => new THREE.Box3().setFromObject(fitting, true));
+  }
+
+  it.each(listPieceTypes().map((type) => type.id))(
+    'of %s stay out of the table, flipped or not',
+    (typeId) => {
+      for (const flipped of [false, true]) {
+        const boxes = fittingBoxes(typeId, flipped);
+        expect(boxes.length).toBeGreaterThan(0);
+        // The peg of a hill ramp leans with its slope, which lowers one edge by 0.01 mm.
+        for (const box of boxes) expect(box.min.y).toBeGreaterThan(-0.02);
+      }
+    },
+  );
+
+  it.each(['straight_long', 'curve_large', 'switch_left', 'bridge_arch', 'riser_64'])(
+    'of %s run from the underside of the wood to just above its top',
+    (typeId) => {
+      for (const flipped of [false, true]) {
+        const deck = typeId === 'riser_64' ? 64 : 0;
+        for (const box of fittingBoxes(typeId, flipped)) {
+          expect(box.min.y).toBeCloseTo(deck + 0.05);
+          const lift = box.max.y - deck - TRACK_HEIGHT_MM;
+          // A socket is 0.7 mm above the wood, and the peg in it shows above that.
+          expect([0.7, 1.1]).toContain(Math.round(lift * 100) / 100);
+        }
+      }
+    },
+  );
+
+  it.each(['straight_long', 'ramp_ascending', 'ramp_hill_end_female', 'bridge_stone'])(
+    'of %s show a hole on top of the wood at each female end',
+    (typeId) => {
+      for (const flipped of [false, true]) {
+        const piece = makePlacedPiece(typeId, { x: 0, y: 0, flipped });
+        const group = createTrackMesh(piece, trackBodyMaterial());
+        applyPieceTransform(group, piece);
+        group.updateMatrixWorld(true);
+        const ends = worldConnectors(piece, geometryOf(piece));
+        const holes = ends.filter((end) => end.gender === 'female');
+        expect(holes.length).toBeGreaterThan(0);
+        for (const { position, heading } of holes) {
+          for (const inMm of [6, 10, 14]) {
+            const at = layoutToThree(
+              position.x - Math.cos(heading) * inMm,
+              position.y - Math.sin(heading) * inMm,
+              500,
+            );
+            const ray = new THREE.Raycaster(
+              new THREE.Vector3(at.x, at.y, at.z),
+              new THREE.Vector3(0, -1, 0),
+            );
+            const first = ray.intersectObjects(group.children)[0]!;
+            const where = `flipped ${flipped}, ${inMm} mm in`;
+            expect(first.object, where).not.toBe(group.children[0]);
+          }
+        }
+      }
+    },
+  );
+
+  it('rise with a piece on a higher level', () => {
+    const low = fittingBoxes('ramp_ascending', false);
+    const high = fittingBoxes('ramp_ascending', false, 64);
+    high.forEach((box, i) => {
+      expect(box.min.y).toBeCloseTo(low[i]!.min.y + 64);
+      expect(box.max.y).toBeCloseTo(low[i]!.max.y + 64);
+    });
+  });
 });

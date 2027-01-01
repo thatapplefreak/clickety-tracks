@@ -70,6 +70,24 @@ describe('train names', () => {
   });
 });
 
+describe('print styles', () => {
+  const css = readFileSync('src/style.css', 'utf8');
+  const print = css.slice(css.indexOf('@media print {'));
+
+  it.each(['.welcome', '.topbar', '.panel', '.modal', '.issue-overlay'])(
+    'hides %s on paper',
+    (selector) => {
+      const hidden = print.slice(0, print.indexOf('display: none !important'));
+      expect(css).toContain('@media print {');
+      expect(hidden).toContain(`  ${selector},\n`);
+    },
+  );
+
+  it('keeps the canvas in shape', () => {
+    expect(print).toContain('object-fit: contain');
+  });
+});
+
 describe('theme contrast', () => {
   const css = readFileSync('src/style.css', 'utf8');
   const tokens = (theme: string) => {

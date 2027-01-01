@@ -202,7 +202,7 @@ export function uncoupleDef(
   trainId: string,
 ): { layout: Layout; split: TrainDef } {
   const def = layout.trains.find((train) => train.id === trainId);
-  if (!def) throw new Error(`Train not found: ${trainId}`);
+  if (!def) throw new Error('That train was not found.');
   const last = def.cars[def.cars.length - 1];
   if (!last || def.cars.length < 2) {
     throw new Error(`${def.name} has nothing to uncouple`);

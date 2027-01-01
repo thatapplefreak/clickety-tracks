@@ -15,6 +15,7 @@ import { resolvePasteLine, splitPaste } from '../catalog/paste';
 import { tryGetPieceType } from '../catalog/catalog';
 import { setQuantity, upsertProduct } from '../layout/collection';
 import type { Collection, CollectionProduct } from '../layout/types';
+import { foldText } from './palette-model';
 
 export interface ProductRow {
   productId: string;
@@ -48,13 +49,12 @@ export function productRows(collection: Collection, search = ''): ProductRow[] {
       .filter((product) => product.variant === 'catalog' || product.brand)
       .map((product) => [product.id, product.quantity]),
   );
-  const needle = search.trim().toLowerCase();
+  const needle = foldText(search.trim());
   return listCatalogProducts()
     .filter((product) => {
       if (!needle) return (owned.get(product.id) ?? 0) > 0;
-      const hay =
-        `${product.maker} ${product.name} ${product.itemNumber} ${product.typeId}`.toLowerCase();
-      return hay.includes(needle);
+      const hay = `${product.maker} ${product.name} ${product.itemNumber} ${product.typeId}`;
+      return foldText(hay).includes(needle);
     })
     .map((product) => {
       const row: ProductRow = {
@@ -85,13 +85,12 @@ export interface SetRow {
 
 /** Boxed sets where every word of the search matches. All sets when it is empty. */
 export function setRows(search = ''): SetRow[] {
-  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const words = foldText(search.trim()).split(/\s+/).filter(Boolean);
   return listCatalogSets()
     .filter((set) => {
-      const hay = [set.maker, set.name, set.itemNumber, ...(set.aliases ?? [])]
-        .join(' ')
-        .toLowerCase();
-      return words.every((word) => hay.includes(word));
+      const hay = [set.maker, set.name, set.itemNumber, ...(set.aliases ?? [])].join(' ');
+      const folded = foldText(hay);
+      return words.every((word) => folded.includes(word));
     })
     .map(setRow);
 }
@@ -264,8 +263,4 @@ export function addGenericPieces(
     next = setQuantity(next, add.typeId, genericOwned(next, add.typeId) + add.quantity);
   }
   return next;
-}
-
-export function pieceName(typeId: string): string {
-  return tryGetPieceType(typeId)?.name ?? typeId;
 }

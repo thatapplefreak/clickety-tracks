@@ -47,6 +47,8 @@ export interface PlacedPiece {
   flipped: boolean;
   switchState?: SwitchState;
   switchMode?: SwitchMode;
+  /** A lifting bridge that is up. Missing means down. */
+  raised?: boolean;
   geometry: PieceGeometry;
 }
 
@@ -113,6 +115,8 @@ export interface WreckPose {
   yaw: number;
   sideOffsetMm: number;
   squash: number;
+  /** Fell through a raised bridge, so it lies on the table and not on the deck. */
+  fell?: boolean;
 }
 
 export interface TrainState {
@@ -138,6 +142,8 @@ export interface TrainState {
   station?: { dwellS: number };
   /** Safe running is holding the train for another one. */
   waiting?: boolean;
+  /** What it waits for is a raised bridge. */
+  waitingForBridge?: boolean;
   /** Track ahead kept for this train by safe running. */
   claims?: TrackClaim[];
   /** Branches chosen for facing switches ahead, by piece id. */
@@ -151,6 +157,18 @@ export interface TableSize {
   depthMm: number;
 }
 
+/** The side of a piece of track that an object's magnets hold on to. */
+export interface TrackAttachment {
+  pieceId: string;
+  /**
+   * 1 is left of the piece's first route and -1 is right, before any flip. A flip
+   * mirrors the piece, so what is attached goes to the other side with its edge.
+   */
+  side: 1 | -1;
+  /** Distance along the piece's first route. Missing means its middle. */
+  alongMm?: number;
+}
+
 export interface SceneObject {
   id: string;
   kind: 'building' | 'scenery' | 'destination';
@@ -159,6 +177,8 @@ export interface SceneObject {
   y: number;
   z: number;
   rotation: number;
+  /** Track this object is attached to and moves with. Missing means it stands free. */
+  attachedTo?: TrackAttachment;
 }
 
 export interface Layout {

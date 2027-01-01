@@ -296,7 +296,8 @@
       "itemNumber": "LC99210",
       "typeId": "switch_left",
       "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
-      "aliases": ["switch track pack", "6.5 curved switch"]
+      "aliases": ["switch track pack", "6.5 curved switch"],
+      "notes": "The pack holds two switches: one with a socket on its single end, and one with a peg. Mapped to the first. Map the second to switch_left_sockets."
     },
     {
       "id": "thomas.lc99206",
@@ -334,7 +335,7 @@
       "typeId": "bridge_lifting",
       "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
       "aliases": ["lifting bridge", "lift bridge"],
-      "notes": "Length is estimated from photos. The deck is drawn lowered."
+      "notes": "One piece with a second track that crosses under the deck. Sizes are estimated from photos of the owner's bridge and of LC99313 sales listings, scaled by the 216 mm length, which is itself an estimate: a base about 54 mm wide, and a lower track 27 mm past the middle, toward the small pier. Both ends of the lower track are sockets. On the real piece the upper peg is at the hut's end; here it is at the other end, as in layouts saved earlier."
     },
     {
       "id": "thomas.lc99213",
@@ -398,7 +399,48 @@
       "itemNumber": "Y4473",
       "typeId": "switch_left",
       "wikiUrl": "https://ttte.fandom.com/wiki/Wooden_Railway_(1992)",
-      "aliases": ["Fisher-Price switch", "Thomas switch pack"]
+      "aliases": ["Fisher-Price switch", "Thomas switch pack"],
+      "notes": "The pack holds two switches: one with a socket on its single end, and one with a peg. Mapped to the first. Map the second to switch_left_sockets."
+    },
+    {
+      "id": "thomas.fisher.bhv87",
+      "maker": "Fisher-Price",
+      "name": "6.5 inch Curved Switch Track, Male to Female/Female",
+      "itemNumber": "BHV87",
+      "typeId": "switch_left_sockets",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track_Piece_Curved_Switch_Track_6.5%22_Male_to_Female/Female",
+      "aliases": ["6.5 inch FFM switch", "6.5 inch MFF switch"],
+      "notes": "Peg on the single end and a socket on each branch. The wood has track on both sides, so turning it over gives the other hand."
+    },
+    {
+      "id": "thomas.fisher.bhv84",
+      "maker": "Fisher-Price",
+      "name": "3.5 inch Curved Switch Track, Male to Female/Female",
+      "itemNumber": "BHV84",
+      "typeId": "switch_left_short_sockets",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track_Piece_Curved_Switch_Track_3.5%22_Male_to_Female/Female",
+      "aliases": ["3.5 inch FFM switch", "3.5 inch MFF switch"],
+      "notes": "Peg on the single end and a socket on each branch. The wood has track on both sides, so turning it over gives the other hand."
+    },
+    {
+      "id": "thomas.fisher.bhv88",
+      "maker": "Fisher-Price",
+      "name": "3.5 inch Y-Track, Male to Female/Female",
+      "itemNumber": "BHV88",
+      "typeId": "switch_y_sockets",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track_Piece_Y-Track_3.5%22_Male_to_Female/Female",
+      "aliases": ["FFM Y-Track", "MFF Y-Track"],
+      "notes": "Peg on the single end and a socket on each branch."
+    },
+    {
+      "id": "thomas.fisher.bhv89",
+      "maker": "Fisher-Price",
+      "name": "3.5 inch Y-Track, Female to Male/Male",
+      "itemNumber": "BHV89",
+      "typeId": "switch_y",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track_Piece_Y-Track_3.5%22_Female_to_Male/Male",
+      "aliases": ["MMF Y-Track"],
+      "notes": "Socket on the single end and a peg on each branch."
     },
     {
       "id": "ikea.lillabo.50",
@@ -697,7 +739,8 @@
       "itemNumber": "LC99238",
       "typeId": "switch_left_short",
       "wikiUrl": "https://ttte.fandom.com/wiki/Wooden_Railway_(1992)",
-      "aliases": ["short curved switch", "3 1/2 switch"]
+      "aliases": ["short curved switch", "3 1/2 switch"],
+      "notes": "The pack holds two switches: one with a socket on its single end, and one with a peg. Mapped to the first. Map the second to switch_left_short_sockets."
     },
     {
       "id": "thomas.lc99243",
@@ -726,7 +769,7 @@
       "maker": "IKEA LILLABO",
       "name": "Y junction, peg on the single track",
       "itemNumber": "LILLABO-Y1",
-      "typeId": "switch_y",
+      "typeId": "switch_y_sockets",
       "wikiUrl": "https://trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio/",
       "aliases": ["LILLABO Y", "IKEA Y junction", "LB-Y1"],
       "notes": "Fixed three-way fork with no moving blade. Mapped to the Y switch geometry."
@@ -1554,7 +1597,7 @@
           "productId": "thomas.lc99238"
         },
         {
-          "typeId": "switch_left",
+          "typeId": "switch_left_sockets",
           "quantity": 1,
           "productId": "thomas.lc99210"
         },
@@ -1563,7 +1606,7 @@
           "quantity": 1
         }
       ],
-      "notes": "The 3 inch straight is mapped to the 72 mm half straight. One switch has opposite connectors (peg on the single end); it is mapped to the standard switch."
+      "notes": "The 3 inch straight is mapped to the 72 mm half straight. The large switch has a peg on the single end and a socket on each branch."
     },
     {
       "id": "thomas.lc09808",
@@ -1588,8 +1631,12 @@
         },
         {
           "typeId": "switch_left_short",
-          "quantity": 2,
+          "quantity": 1,
           "productId": "thomas.lc99238"
+        },
+        {
+          "typeId": "switch_left_short_sockets",
+          "quantity": 1
         },
         {
           "typeId": "adapter_male_male",
@@ -1601,7 +1648,7 @@
           "quantity": 1
         }
       ],
-      "notes": "The 3 inch straight is mapped to the 72 mm half straight. One switch has opposite connectors (peg on the single end); it is mapped to the standard switch."
+      "notes": "The 3 inch straight is mapped to the 72 mm half straight. One switch has a peg on the single end and a socket on each branch."
     },
     {
       "id": "thomas.lc99946",
@@ -1627,11 +1674,15 @@
         },
         {
           "typeId": "switch_left_short",
-          "quantity": 2,
+          "quantity": 1,
           "productId": "thomas.lc99238"
+        },
+        {
+          "typeId": "switch_left_short_sockets",
+          "quantity": 1
         }
       ],
-      "notes": "One switch has opposite connectors (peg on the single end); it is mapped to the standard switch."
+      "notes": "One switch has a peg on the single end and a socket on each branch."
     },
     {
       "id": "thomas.lc99964",
@@ -1786,11 +1837,11 @@
           "quantity": 2
         },
         {
-          "typeId": "switch_y",
+          "typeId": "switch_y_sockets",
           "quantity": 1
         }
       ],
-      "notes": "The Y track has sockets on the double end; it is mapped to the standard Y switch."
+      "notes": "The Y track has sockets on the double end."
     },
     {
       "id": "thomas.fisher.ffr60",
@@ -1830,7 +1881,7 @@
           "productId": "thomas.lc99238"
         },
         {
-          "typeId": "switch_y",
+          "typeId": "switch_y_sockets",
           "quantity": 1
         },
         {
@@ -1853,7 +1904,7 @@
           "quantity": 4
         }
       ],
-      "notes": "The Y track has sockets on the double end; it is mapped to the standard Y switch."
+      "notes": "The Y track has sockets on the double end."
     },
     {
       "id": "thomas.mattel.hgd12",
@@ -2555,8 +2606,12 @@
         },
         {
           "typeId": "switch_y",
-          "quantity": 4,
+          "quantity": 2,
           "productId": "ikea.lillabo.y1"
+        },
+        {
+          "typeId": "switch_y_sockets",
+          "quantity": 2
         }
       ],
       "notes": "Two Y junctions have a peg on the single end and two have a socket."
@@ -2970,6 +3025,223 @@
         }
       ],
       "notes": "Track only. The 3 inch straight is mapped to the 72 mm half straight."
+    },
+    {
+      "id": "thomas.lc99559",
+      "maker": "Thomas Wooden Railway",
+      "name": "Harold's Mail Delivery Set",
+      "itemNumber": "LC99559",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Harold's_Mail_Delivery_Set",
+      "pieces": [
+        {
+          "typeId": "bridge_stone",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_2in",
+          "quantity": 5
+        },
+        {
+          "typeId": "straight_half",
+          "quantity": 3
+        },
+        {
+          "typeId": "straight_4in",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_6in",
+          "quantity": 1
+        },
+        {
+          "typeId": "curve_small",
+          "quantity": 13
+        },
+        {
+          "typeId": "switch_y",
+          "quantity": 1
+        },
+        {
+          "typeId": "switch_y_sockets",
+          "quantity": 1
+        }
+      ],
+      "notes": "Track only. The 4 inch straight is separate in later copies; in earlier ones it is part of the mail station. The 3 inch straight is mapped to the 72 mm half straight."
+    },
+    {
+      "id": "thomas.lc99563",
+      "maker": "Thomas Wooden Railway",
+      "name": "Edward the Great Set",
+      "itemNumber": "LC99563",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Edward_the_Great_Set",
+      "unconfirmed": true,
+      "pieces": [
+        {
+          "typeId": "bridge_stone",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_2in",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_half",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_4in",
+          "quantity": 4
+        },
+        {
+          "typeId": "straight_8in",
+          "quantity": 1
+        },
+        {
+          "typeId": "curve_small",
+          "quantity": 15
+        },
+        {
+          "typeId": "switch_left_short",
+          "quantity": 1
+        },
+        {
+          "typeId": "switch_right_short_sockets",
+          "quantity": 1
+        },
+        {
+          "typeId": "switch_left_short_sockets",
+          "quantity": 1
+        },
+        {
+          "typeId": "buffer_40_male",
+          "quantity": 1
+        }
+      ],
+      "notes": "Track only. Counts follow the track plan on the page, which shows two FFM switches; the contents list names one. Hands follow the plan. The 3 inch straight is mapped to the 72 mm half straight."
+    },
+    {
+      "id": "thomas.lc09733",
+      "maker": "Thomas Wooden Railway",
+      "name": "Stories of Sodor Set",
+      "itemNumber": "LC09733",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Stories_of_Sodor_Set",
+      "pieces": [
+        {
+          "typeId": "straight_4in",
+          "quantity": 7
+        },
+        {
+          "typeId": "curve_small",
+          "quantity": 12
+        },
+        {
+          "typeId": "switch_right_short",
+          "quantity": 1
+        },
+        {
+          "typeId": "switch_left_short_sockets",
+          "quantity": 1
+        }
+      ],
+      "notes": "Track only. The switch hands follow the track plan on the page."
+    },
+    {
+      "id": "thomas.lc99520",
+      "maker": "Thomas Wooden Railway",
+      "name": "60th Anniversary Set",
+      "itemNumber": "LC99520",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/60th_Anniversary_Set",
+      "aliases": ["Thomas and Henry Steam Around Sodor"],
+      "pieces": [
+        {
+          "typeId": "straight_2in",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_half",
+          "quantity": 2
+        },
+        {
+          "typeId": "straight_4in",
+          "quantity": 5
+        },
+        {
+          "typeId": "straight_8in",
+          "quantity": 2
+        },
+        {
+          "typeId": "curve_small",
+          "quantity": 10
+        },
+        {
+          "typeId": "curve_large",
+          "quantity": 2
+        },
+        {
+          "typeId": "switch_left_short",
+          "quantity": 1
+        },
+        {
+          "typeId": "switch_right_short_sockets",
+          "quantity": 1
+        },
+        {
+          "typeId": "ramp_ascending",
+          "quantity": 2
+        },
+        {
+          "typeId": "bridge_tied_arch",
+          "quantity": 1
+        }
+      ],
+      "notes": "Track only. Includes one 4 inch straight for the track built into the Stop and Go Station. The Knapford Covered Bridge is mapped to the 144 mm tied-arch bridge deck; its two supports are left out. The switch hands follow the track plan on the page. The 3 inch straight is mapped to the 72 mm half straight."
+    },
+    {
+      "id": "thomas.lc99569",
+      "maker": "Thomas Wooden Railway",
+      "name": "Jeremy and the Airfield Set",
+      "itemNumber": "LC99569",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Jeremy_and_the_Airfield_Set",
+      "unconfirmed": true,
+      "pieces": [
+        {
+          "typeId": "straight_4in",
+          "quantity": 5
+        },
+        {
+          "typeId": "straight_6in",
+          "quantity": 6
+        },
+        {
+          "typeId": "straight_8in",
+          "quantity": 1
+        },
+        {
+          "typeId": "curve_small",
+          "quantity": 13
+        },
+        {
+          "typeId": "curve_large",
+          "quantity": 1
+        },
+        {
+          "typeId": "switch_right_short",
+          "quantity": 1
+        },
+        {
+          "typeId": "switch_left_short_sockets",
+          "quantity": 1
+        },
+        {
+          "typeId": "ramp_ascending",
+          "quantity": 2
+        },
+        {
+          "typeId": "bridge_double_suspension",
+          "quantity": 1
+        }
+      ],
+      "notes": "Track only. Counts follow the track plan on the page; the contents list has six 4 inch, five 6 inch and one 2 inch straight. The tunnel stands over a 4 inch straight in the plan. The bridge span is mapped to the double suspension bridge deck."
     }
   ]
 }

@@ -58,7 +58,9 @@
  * - End-ramp rise is not published; 12 mm (one track height) is assumed.
  * - Ascending track is level at both ends with a smooth S-curve between them. The
  *   stone bridge is a smooth bump. A hill is an arch between two short end ramps, all
- *   as steep as each other where they meet. Their sizes are estimated from photos.
+ *   as steep as each other where they meet. No published sizes were found for the hill
+ *   and its ramps (searched January 2027; the maker is unknown), so they are estimated
+ *   from photos. See the notes at HILL_LENGTH_MM.
  * - Real joints flex; snapping therefore allows a few millimetres of slop,
  *   then writes an exact mate so the graph stays consistent.
  */
@@ -86,7 +88,6 @@ export const PEG_NECK_MM = 7;
 export const PEG_LENGTH_MM = 12;
 export const SOCKET_DIAMETER_MM = 16;
 export const SOCKET_NECK_MM = 7.5;
-export const SOCKET_DEPTH_MM = 8;
 
 export const INCH_MM = 25.4;
 
@@ -148,20 +149,78 @@ export const STONE_BRIDGE_RISE_MM = RAMP_RISE_MM;
 export const STONE_BRIDGE_OPENING_MM = 37;
 /** The lifting bridge's opening along the piece. It is a little off the middle. */
 export const LIFTING_BRIDGE_OPENING_MM = { fromMm: -20, toMm: 62 };
+/*
+ * Lifting bridge sizes are estimates from photos, not measurements. In a side photo from the
+ * crank's side, scaled by the 216 mm length, the lower track crosses 28 mm past the middle,
+ * nearer the small pier. In one from the end the base is about 58 mm wide, scaled by its
+ * 76 mm height to the top of the deck. They are rounded to 27 and 54 mm, which keep
+ * the piece on the grid of standard straights.
+ */
+/** Where the lower track crosses, along the piece. */
+export const LIFTING_BRIDGE_LOWER_X_MM = STRAIGHT_MINI_MM / 2;
+/** Width of the one-piece base, and so the length of the lower track through it. */
+export const LIFTING_BRIDGE_WIDTH_MM = STRAIGHT_MINI_MM;
+/** The hut with the green roof, beside the main pier on the side away from the crank. */
+export const LIFTING_BRIDGE_HUT_MM = { fromX: -104, toX: -70, fromY: 27, toY: 57 };
+/**
+ * The two stop signs, by their posts. Each stands on the deck, on the right of a train that
+ * is coming onto the bridge, so one is on the crank's side and the other on the hut's side.
+ * The arm points along +X when the bridge is down, and makes `turnRad` to close the track.
+ */
+export const LIFTING_BRIDGE_SIGNS = [
+  { x: -92, y: -22.5, turnRad: Math.PI / 2 },
+  { x: 82, y: 22.5, turnRad: -Math.PI / 2 },
+] as const;
+/** Reach of a stop sign's arm, most of the way across the track. */
+export const SIGN_ARM_MM = 38;
 /** Gap between the two blocks of a riser. Track and an engine fit through it. */
 export const RISER_OPENING_MM = 48;
+/*
+ * Hill sizes are estimates, not measurements. In a photo from above, scaled by the 40 mm
+ * track width, the hill is about 214 mm long and a ramp about 73 mm, pegs excluded. They
+ * are rounded to the nearest standard straights, 216 and 72 mm. Perspective makes this
+ * good to several millimetres at best. Measure real pieces before changing the values.
+ */
+/** Estimated from a photo: about 214 mm, taken as a long straight. */
 export const HILL_LENGTH_MM = STRAIGHT_LONG_MM;
-/** Height of the first hill piece, which stood on the table without end ramps. */
+/**
+ * Height of the first hill piece, which stood on the table without end ramps. An estimate,
+ * kept only for the retired `ramp_hill` type.
+ */
 export const HILL_RISE_MM = 36;
-/** A hill's short end ramp, and the height where it meets the hill. */
+/** A hill's short end ramp. Estimated from a photo: about 73 mm, taken as 72 mm. */
 export const HILL_RAMP_LENGTH_MM = STRAIGHT_HALF_MM;
+/**
+ * Height where a ramp meets the hill. A rough estimate: in a side photo the ramp's high end
+ * is about 2.5 times as tall as its low end, which is assumed to be one track height (12 mm).
+ */
 export const HILL_RAMP_RISE_MM = 18;
-/** Height of the hill's middle above its ends, so that it starts as steep as its ramp. */
+/**
+ * Height of the hill's middle above its ends. Calculated so that the hill starts as steep as
+ * its ramp; it is not measured from a photo.
+ */
 export const HILL_ARCH_RISE_MM =
   (HILL_RAMP_RISE_MM * HILL_LENGTH_MM) / (2 * HILL_RAMP_LENGTH_MM);
 export const ADAPTER_2IN_MM = STRAIGHT_2IN_MM;
 export const STATION_TRACK_MM = STRAIGHT_MEDIUM_MM;
 export const ENGINE_SHED_TRACK_MM = STRAIGHT_MEDIUM_MM;
+
+// Buildings with several tracks of their own. Sizes are estimated from photos, next to
+// vehicles of a known length.
+/** Middle of each lane under the cargo crane, from the middle of the piece. */
+export const CRANE_LANE_OFFSET_MM = 22;
+export const CRANE_WIDTH_MM = STRAIGHT_SHORT_MM;
+export const CRANE_DEPTH_MM = 116;
+export const SAWMILL_WIDTH_MM = 288;
+export const SAWMILL_DEPTH_MM = 210;
+/** The peg at the front of the left end, and the one beside it, on the table. */
+export const SAWMILL_LOWER_Y_MM = -85;
+export const SAWMILL_LOWER_INNER_Y_MM = -41;
+/** Wood behind each of those pegs, up to the foot of the saw, where trains stop. */
+export const SAWMILL_STUB_MM = 10;
+/** Dumping track at the back, as high as the top of an ascending ramp. */
+export const SAWMILL_UPPER_Y_MM = 55;
+export const SAWMILL_UPPER_LENGTH_MM = 180;
 
 /** How close a dragged connector must be before a snap is offered. */
 export const SNAP_DISTANCE_MM = 22;
