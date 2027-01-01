@@ -16,6 +16,7 @@ import {
   replaceActiveLayout,
 } from '../layout/document';
 import { isClosedLoop } from '../layout/graph';
+import { duplicateTrack } from '../layout/duplicate';
 import { newId } from '../layout/ids';
 import { makePlacedPiece } from '../layout/piece';
 import { geometryOf, isYSwitch } from '../catalog/geometry';
@@ -110,14 +111,35 @@ export function attachPiece(
 }
 
 export function deletePiece(doc: WorkspaceDocument, pieceId: string): WorkspaceDocument {
+  return deletePieces(doc, [pieceId]);
+}
+
+export function deletePieces(
+  doc: WorkspaceDocument,
+  pieceIds: readonly string[],
+): WorkspaceDocument {
   const layout = activeLayout(doc);
+  const gone = new Set(pieceIds);
   return replaceActiveLayout(
     doc,
     touch(
       layout,
-      layout.pieces.filter((piece) => piece.id !== pieceId),
+      layout.pieces.filter((piece) => !gone.has(piece.id)),
     ),
   );
+}
+
+/** Copy pieces to a free spot beside them. `copyIds` are in layout order. */
+export function duplicatePieces(
+  doc: WorkspaceDocument,
+  pieceIds: readonly string[],
+): { document: WorkspaceDocument; copyIds: string[] } {
+  const layout = activeLayout(doc);
+  const next = duplicateTrack(layout, pieceIds);
+  return {
+    document: replaceActiveLayout(doc, next),
+    copyIds: next.pieces.slice(layout.pieces.length).map((piece) => piece.id),
+  };
 }
 
 export function updatePiece(

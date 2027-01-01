@@ -30,6 +30,15 @@ export interface ShortcutRow {
 
 const MOD = 'Ctrl/Cmd';
 
+/** A key held with Ctrl or Cmd alone. */
+const withMod =
+  (key: string) =>
+  (event: KeyPress): boolean =>
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === key;
+
 /** A key on its own. Shift is allowed, so Caps Lock and `?` still work. */
 const plain =
   (...keys: string[]) =>
@@ -78,15 +87,15 @@ export const SHORTCUTS: ShortcutRow[] = [
     id: 'delete',
     group: 'Build',
     keys: [['Delete'], ['Backspace']],
-    action: 'Remove the selected piece or object',
+    action: 'Remove the selected pieces or object',
     matches: plain('delete', 'backspace'),
   },
   {
     id: 'duplicate',
     group: 'Build',
-    keys: [['D']],
-    action: 'Duplicate the selected table object',
-    matches: plain('d'),
+    keys: [['D'], [MOD, 'D']],
+    action: 'Duplicate the selected pieces or object',
+    matches: (event) => plain('d')(event) || withMod('d')(event),
   },
   {
     id: 'cancel',
@@ -145,6 +154,7 @@ export const SHORTCUTS: ShortcutRow[] = [
 /** Pointer controls on the 2D table, listed under the keys in the help panel. */
 export const POINTER_HELP: { input: string; action: string }[] = [
   { input: 'Drag a piece', action: 'Move it and snap it to a neighbour' },
+  { input: 'Ctrl/Cmd+click a piece', action: 'Add it to the selection or take it out' },
   { input: 'Drag a table object', action: 'Move it' },
   { input: 'Double-click a switch', action: 'Toggle it' },
   { input: 'Drag empty table', action: 'Pan (or Shift+drag anywhere)' },

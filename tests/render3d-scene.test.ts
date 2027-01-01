@@ -330,6 +330,7 @@ describe('3D view', () => {
       ghost: () => null,
       snapOk: () => false,
       select: log('select'),
+      toggleSelected: () => false,
       beginDrag: log('beginDrag'),
       dragTo: log('dragTo'),
       endDrag: log('endDrag'),

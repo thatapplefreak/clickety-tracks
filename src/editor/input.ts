@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { deletePiece, dropPiece, toggleSwitch, updatePiece } from '../commands/workspace';
+import { dropPiece, toggleSwitch, updatePiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
@@ -21,8 +21,13 @@ import {
 } from './objects';
 import { pickAt } from './pick';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
+import {
+  deleteSelectedPieces,
+  duplicateSelectedPieces,
+  togglePieceSelected,
+} from './selection';
 
-const PREVENT_DEFAULT = new Set<ShortcutId>(['play', 'undo', 'redo']);
+const PREVENT_DEFAULT = new Set<ShortcutId>(['play', 'undo', 'redo', 'duplicate']);
 
 function runShortcut(
   app: EditorRuntime,
@@ -67,15 +72,10 @@ function runShortcut(
       } else if (piece) void app.flipSelected();
       break;
     case 'delete':
-      if (!piece) {
-        deleteSelectedObject(app);
-        break;
-      }
-      app.pushUndo();
-      void app.commit(deletePiece(app.workspace, piece.id));
+      if (!deleteSelectedPieces(app)) deleteSelectedObject(app);
       break;
     case 'duplicate':
-      duplicateSelectedObject(app);
+      if (!duplicateSelectedPieces(app)) duplicateSelectedObject(app);
       break;
     case 'cancel': {
       const placing = app.placingTypeId !== null || app.placingObjectId !== null;
@@ -156,6 +156,10 @@ export function bindInput(app: EditorRuntime): void {
       app.drawUi();
     } else if (picked) {
       const hit = picked.piece;
+      if (event.ctrlKey || event.metaKey) {
+        togglePieceSelected(app, hit.id);
+        return;
+      }
       app.selectedId = hit.id;
       if (hit.geometry.switchable && event.detail >= 2) {
         app.pushUndo();

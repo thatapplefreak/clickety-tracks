@@ -291,9 +291,15 @@ describe('a table object in the editor', () => {
     expect(app.layout().connections).toHaveLength(1);
   });
 
-  it('leaves Ctrl+D to the browser', () => {
+  it.each(['ctrlKey', 'metaKey'])('copies with D and %s, not the browser', (mod) => {
     click(0, 30);
-    press('d', { ctrlKey: true });
-    expect(objects()).toHaveLength(1);
+    const event = new KeyboardEvent('keydown', {
+      key: 'd',
+      [mod]: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(objects()).toHaveLength(2);
   });
 });
