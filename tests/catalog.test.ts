@@ -136,6 +136,69 @@ describe('catalog', () => {
     }
   });
 
+  it('maps every set to known pieces and links its source', () => {
+    const sets = listCatalogSets();
+    expect(sets.length).toBeGreaterThanOrEqual(60);
+    for (const set of sets) {
+      expect(set.wikiUrl, set.id).toMatch(/^https:\/\//);
+      for (const piece of expandCatalogSet(set.id)) {
+        expect(getPieceType(piece.typeId).id).toBe(piece.typeId);
+        expect(piece.quantity).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('finds each set by its maker and item number', () => {
+    const productNumbers = listCatalogProducts().map((product) => product.itemNumber);
+    for (const set of listCatalogSets()) {
+      // These numbers also name single products, so the lookup may not pick the set.
+      if (productNumbers.some((number) => set.itemNumber.includes(number))) continue;
+      const { matched } = parseCollectionPaste(`${set.maker} ${set.itemNumber}`);
+      expect(matched[0]?.setId, set.id).toBe(set.id);
+    }
+  });
+
+  it('requires a note on a set marked unconfirmed', () => {
+    const set = {
+      id: 'example.pack',
+      maker: 'Example',
+      name: 'Pack',
+      itemNumber: 'EX-2',
+      pieces: [{ typeId: 'straight_medium', quantity: 2 }],
+      unconfirmed: true,
+    };
+    const check = (entry: object) =>
+      validateProductFile({ version: 1, products: [], sets: [entry] });
+    expect(check(set)).toEqual(['sets[0].notes must say what is unconfirmed']);
+    expect(check({ ...set, notes: 'Sizes are not given.' })).toEqual([]);
+    expect(check({ ...set, unconfirmed: 'yes' })).toHaveLength(1);
+  });
+
+  it('does not take a plain piece description for a boxed set', () => {
+    for (const text of [
+      'curved track',
+      'straight track',
+      '6 inch curved track',
+      '3.5 inch curved track',
+      '2 inch straight',
+      'long curve',
+      'long straight',
+      'short curve',
+      'switch track',
+      'ascending track',
+      'cross track',
+      't switch',
+      'curved switch',
+      'suspension bridge',
+    ]) {
+      const { matched } = parseCollectionPaste(text);
+      expect(
+        matched.filter((row) => row.setId),
+        text,
+      ).toEqual([]);
+    }
+  });
+
   it('keeps the switch hand when one item number covers both', () => {
     const pieces = expandCatalogSet('brio.33394');
     const right = pieces.find((piece) => piece.typeId === 'switch_right_short');
