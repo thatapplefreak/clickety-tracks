@@ -108,6 +108,7 @@ export class TrackView3D {
   private readonly sun = new THREE.DirectionalLight(0xfff3e0, 2.3);
   private lastKey = '';
   private lastGhostKey = '';
+  private lastTrainKey = '';
   private limitsKey = '';
   private dragging: { id: string; heightMm: number } | null = null;
   private layout: Layout | null = null;
@@ -134,6 +135,8 @@ export class TrackView3D {
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Shadows are drawn again only when something that casts one changes.
+    this.renderer.shadowMap.autoUpdate = false;
     this.camera = new THREE.PerspectiveCamera(36, 1, 10, 20000);
     this.camera.position.set(520, 420, 640);
     this.controls = new OrbitControls(this.camera, canvas);
@@ -162,6 +165,10 @@ export class TrackView3D {
     );
     this.addLights();
     this.bindEditor();
+    // A restored context starts with an empty shadow map.
+    canvas.addEventListener('webglcontextrestored', () => this.redrawShadows(), {
+      signal: this.listeners.signal,
+    });
     this.resize();
   }
 
@@ -212,6 +219,10 @@ export class TrackView3D {
     fog.near = maxDistance;
     fog.far = far;
     if (this.table) setFloorReach(this.table.floor, far);
+  }
+
+  private redrawShadows(): void {
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private viewMoved(): boolean {
@@ -337,6 +348,7 @@ export class TrackView3D {
     }
     clearBatches(this.batchRoot);
     this.batchRoot.add(...batchMeshes(decor), ...batchMeshes(this.trackRoot));
+    this.redrawShadows();
   }
 
   private syncGhost(ghost: PlacedPiece | null, snapOk: boolean): void {
@@ -346,6 +358,7 @@ export class TrackView3D {
     if (key === this.lastGhostKey) return;
     this.lastGhostKey = key;
     this.ghostRoot.clear();
+    this.redrawShadows();
     if (!ghost) return;
     const { snapped, loose } = this.ghostMaterials;
     const pieces = this.layout?.pieces ?? [];
@@ -383,6 +396,14 @@ export class TrackView3D {
       const roll = applyImpactToRoll(pose.roll ?? 0, this.impacts.get(train.id));
       applyToppledPose(mesh, { ...pose, roll }, layout);
     });
+    const key = meshes
+      .map(({ position, quaternion, userData }) =>
+        [userData.stamp, ...position.toArray(), ...quaternion.toArray()].join(':'),
+      )
+      .join('|');
+    if (key === this.lastTrainKey) return;
+    this.lastTrainKey = key;
+    this.redrawShadows();
   }
 
   private trackImpact(train: TrainState): void {
