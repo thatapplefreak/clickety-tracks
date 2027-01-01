@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { createEditor3D } from '../src/editor/editor3d';
+import type { EditorRuntime } from '../src/editor/runtime';
+import { rebuildConnections } from '../src/layout/connections';
+import { activeLayout, createWorkspace, emptyLayout } from '../src/layout/document';
+import { makePlacedPiece } from '../src/layout/piece';
+import type { PlacedPiece, WorkspaceDocument } from '../src/layout/types';
+
+/** The parts of the runtime the 3D hooks use, without a DOM. */
+function fakeApp(pieces: PlacedPiece[]) {
+  const app = {
+    workspace: createWorkspace({
+      ...emptyLayout('Test'),
+      pieces,
+      connections: rebuildConnections(pieces),
+    }),
+    dragging: null as EditorRuntime['dragging'],
+    selectedId: null as string | null,
+    undos: 0,
+    commits: 0,
+    layout: () => activeLayout(app.workspace),
+    pushUndo: () => {
+      app.undos += 1;
+    },
+    drawUi: () => undefined,
+    commit: (next: WorkspaceDocument) => {
+      app.workspace = next;
+      app.commits += 1;
+      return Promise.resolve();
+    },
+  };
+  const piece = (id: string): PlacedPiece =>
+    app.layout().pieces.find((item) => item.id === id)!;
+  return { app, piece, editor: createEditor3D(app as unknown as EditorRuntime) };
+}
+
+describe('3D drag of an elevated piece', () => {
+  // A riser deck at 64 mm with a straight joined to it, and low track far away.
+  const scene = () =>
+    fakeApp([
+      makePlacedPiece('riser_64', { id: 'riser', x: 0, y: 0 }),
+      makePlacedPiece('straight_short', { id: 'top', x: 108, y: 0, z: 64 }),
+      makePlacedPiece('straight_short', { id: 'low', x: 0, y: 400 }),
+    ]);
+
+  it('gets its height back after brushing low track', () => {
+    const { piece, editor } = scene();
+    editor.beginDrag('top', 110, 2);
+    editor.dragTo('top', 110, 403);
+    expect(piece('top').y).toBeCloseTo(400);
+    expect(piece('top').z).toBe(0);
+    editor.dragTo('top', 300, 200);
+    expect(piece('top')).toMatchObject({ x: 298, y: 198, z: 64 });
+    editor.dragTo('top', 112, 3);
+    expect(piece('top')).toMatchObject({ x: 108, z: 64 });
+  });
+
+  it('drops to the table on release when nothing holds it', () => {
+    const { app, piece, editor } = scene();
+    editor.beginDrag('top', 110, 2);
+    editor.dragTo('top', 300, 200);
+    expect(piece('top').z).toBe(64);
+    editor.endDrag();
+    expect(piece('top')).toMatchObject({ x: 298, y: 198, z: 0 });
+    expect(app.layout().connections).toHaveLength(0);
+    expect(app).toMatchObject({ dragging: null, undos: 1, commits: 1 });
+  });
+
+  it('keeps its height on release over a riser deck or at a joint', () => {
+    const over = scene();
+    over.editor.beginDrag('top', 108, 0);
+    over.editor.dragTo('top', 30, 10);
+    over.editor.endDrag();
+    expect(over.piece('top').z).toBe(64);
+
+    const joined = scene();
+    joined.editor.beginDrag('top', 108, 0);
+    joined.editor.dragTo('top', 112, 4);
+    joined.editor.endDrag();
+    expect(joined.piece('top')).toMatchObject({ x: 108, z: 64 });
+    expect(joined.app.layout().connections).toHaveLength(1);
+  });
+
+  it('leaves an unsupported piece where it is on a click without a move', () => {
+    const { piece, editor } = fakeApp([
+      makePlacedPiece('straight_short', { id: 'top', x: 0, y: 0, z: 64 }),
+    ]);
+    editor.beginDrag('top', 1, 1);
+    editor.endDrag();
+    expect(piece('top').z).toBe(64);
+  });
+});
