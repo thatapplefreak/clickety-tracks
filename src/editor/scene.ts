@@ -8,7 +8,7 @@ import {
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
 import { worldConnectors } from '../geometry/pose';
-import { sampleElevatedRoute } from '../render3d/elevation';
+import { sampleElevatedRoute } from '../geometry/elevatedRoute';
 import {
   isElevated,
   levelMarks,

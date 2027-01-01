@@ -1,6 +1,6 @@
 import { geometryOf } from '../catalog/geometry';
-import { routeLength, sampleRoute } from '../geometry/paths';
-import { transformSegments, worldZ } from '../geometry/pose';
+import { routeLength, sampleRoute } from './paths';
+import { transformSegments, worldZ } from './pose';
 import type { PathSeg, RouteDef } from '../catalog/types';
 import type { PlacedPiece } from '../layout/types';
 
