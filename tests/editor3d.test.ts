@@ -1,3 +1,5 @@
+import { PerspectiveCamera } from 'three';
+import { frameLayout, layoutPoints } from '../src/render3d/camera';
 import { describe, expect, it } from 'vitest';
 import { createEditor3D } from '../src/editor/editor3d';
 import { ghostPose, type GhostTarget } from '../src/editor/ghost';
@@ -224,5 +226,24 @@ describe('3D tap', () => {
     expect(app).toMatchObject({ undos: 2, commits: 2 });
     editor.tap!('low');
     expect(app).toMatchObject({ undos: 2, commits: 2 });
+  });
+});
+
+describe('3D overlay clearance', () => {
+  it.each([
+    [0.08, 0.25],
+    [0.25, 0.08],
+  ])('fits between top %s and bottom %s', (top, bottom) => {
+    const layout = emptyLayout('Table');
+    const camera = new PerspectiveCamera(45, 2, 1, 20000);
+    const { fit } = frameLayout(layout, camera.fov, camera.aspect, { top, bottom });
+    camera.position.copy(fit.position);
+    camera.lookAt(fit.target);
+    camera.updateMatrixWorld();
+    for (const point of layoutPoints(layout)) {
+      const screenY = (1 - point.project(camera).y) / 2;
+      expect(screenY).toBeGreaterThan(top);
+      expect(screenY).toBeLessThan(1 - bottom);
+    }
   });
 });
