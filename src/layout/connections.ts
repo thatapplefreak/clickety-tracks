@@ -162,7 +162,7 @@ export function validateConnections(layout: Layout): string[] {
     const aPiece = pieces.get(connection.aPieceId);
     const bPiece = pieces.get(connection.bPieceId);
     if (!aPiece || !bPiece) {
-      errors.push(`Connection ${connection.id} refers to a missing piece`);
+      errors.push('A joint refers to a piece that is missing from the layout.');
       continue;
     }
     const a = worldConnectors(aPiece, geometryOf(aPiece)).find(
@@ -172,21 +172,19 @@ export function validateConnections(layout: Layout): string[] {
       (connector) => connector.connectorId === connection.bConnectorId,
     );
     if (!a || !b) {
-      errors.push(`Connection ${connection.id} refers to a missing connector`);
+      errors.push('A joint refers to an end that is missing from its piece.');
       continue;
     }
     if (!gendersMate(a, b)) {
-      errors.push(
-        `Connection ${connection.id} joins ${a.gender} to ${b.gender}; use an adapter`,
-      );
+      errors.push(`A joint joins two ${a.gender} ends; use an adapter.`);
     }
     if (!connectorsMate(a, b)) {
-      errors.push(`Connection ${connection.id} is outside joint flex`);
+      errors.push('A joint is too far apart for the ends to connect.');
     }
     const aKey = connectorKey(a.pieceId, a.connectorId);
     const bKey = connectorKey(b.pieceId, b.connectorId);
     if (used.has(aKey) || used.has(bKey)) {
-      errors.push(`Connection ${connection.id} reuses an occupied connector`);
+      errors.push('Two joints use the same end of a piece.');
     }
     used.add(aKey);
     used.add(bKey);
