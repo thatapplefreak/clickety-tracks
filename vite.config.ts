@@ -109,5 +109,27 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
+    rolldownOptions: {
+      output: {
+        // Libraries change less often than the app, so browsers can keep them cached
+        // between releases. The 2D table needs these too. Code that only the 3D view
+        // uses, including Three.js extras, stays with that view. See PERFORMANCE.md.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'three-core',
+              test: /node_modules[\\/]three[\\/]build[\\/]three\.core\.js$/,
+              priority: 2,
+            },
+            {
+              name: 'three-renderer',
+              test: /node_modules[\\/]three[\\/]build[\\/]three\.module\.js$/,
+              priority: 1,
+            },
+            { name: 'zod', test: /node_modules[\\/]zod[\\/]/ },
+          ],
+        },
+      },
+    },
   },
 });
