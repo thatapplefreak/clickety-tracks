@@ -7,12 +7,13 @@ import {
   SOCKET_DEPTH_MM,
   SOCKET_DIAMETER_MM,
   TRACK_HEIGHT_MM,
+  TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
 import type { ConnectorDef } from '../catalog/types';
 import { makePlacedPiece } from '../layout/piece';
 import type { PlacedPiece } from '../layout/types';
 import { layoutToThree } from './coords';
-import { deckHeightMm, localRiseAt, sampleLocalRoute } from './elevation';
+import { localRiseAt, sampleElevatedRoute, sampleLocalRoute } from './elevation';
 import { PEG, SOCKET, woodMaterial } from './materials';
 import { sweepTrack } from './sweep';
 
@@ -32,8 +33,21 @@ const socketGeometry = new THREE.CylinderGeometry(
 );
 const bumperGeometry = new THREE.BoxGeometry(8, 18, 36);
 
+// Shared by every piece. Rebuilds run on each drag step, so nothing here is per piece.
+const pegMaterial = woodMaterial(PEG);
+const socketMaterial = new THREE.MeshStandardMaterial({ color: SOCKET, roughness: 0.9 });
+const bumperMaterial = woodMaterial(0x6b3f2a);
+const supportMaterial = woodMaterial(0xb08958);
+
+const POST_MM = 14;
+/** Shortest post worth drawing, millimetres. */
+const MIN_POST_MM = 8;
+/** No piece reaches farther than this from its origin. */
+const NEARBY_MM = 320;
+
+/** Pieces keep a frozen geometry snapshot, so one type can have several shapes. */
 function cacheKey(piece: PlacedPiece): string {
-  return `${piece.typeId}:${piece.flipped ? 'f' : 'n'}`;
+  return `${piece.typeId}:${piece.flipped ? 'f' : 'n'}:${JSON.stringify(piece.geometry)}`;
 }
 
 function localPiece(piece: PlacedPiece): PlacedPiece {
@@ -69,7 +83,7 @@ function addEnd(
   const hy = Math.sin(heading);
 
   if (connector.gender === 'male') {
-    const neck = new THREE.Mesh(neckGeometry, woodMaterial(PEG));
+    const neck = new THREE.Mesh(neckGeometry, pegMaterial);
     neck.rotation.z = Math.PI / 2;
     neck.rotation.y = heading;
     const neckPos = layoutToThree(
@@ -79,7 +93,7 @@ function addEnd(
     );
     neck.position.set(neckPos.x, neckPos.y, neckPos.z);
     neck.castShadow = true;
-    const peg = new THREE.Mesh(pegGeometry, woodMaterial(PEG));
+    const peg = new THREE.Mesh(pegGeometry, pegMaterial);
     peg.rotation.z = Math.PI / 2;
     peg.rotation.y = heading;
     const pegPos = layoutToThree(
@@ -93,10 +107,7 @@ function addEnd(
     return;
   }
 
-  const socket = new THREE.Mesh(
-    socketGeometry,
-    new THREE.MeshStandardMaterial({ color: SOCKET, roughness: 0.9 }),
-  );
+  const socket = new THREE.Mesh(socketGeometry, socketMaterial);
   socket.rotation.z = Math.PI / 2;
   socket.rotation.y = heading;
   const inset = layoutToThree(
@@ -188,7 +199,7 @@ export function createTrackMesh(
   }
 
   if (geometryOf(piece).category === 'buffer') {
-    const bumper = new THREE.Mesh(bumperGeometry, woodMaterial(0x6b3f2a));
+    const bumper = new THREE.Mesh(bumperGeometry, bumperMaterial);
     const rise = localRiseAt(local, 1);
     const pos = layoutToThree(24, 0, rise + 10);
     bumper.position.set(pos.x, pos.y, pos.z);
@@ -203,33 +214,73 @@ export function createTrackMesh(
   return group;
 }
 
-export function createSupports(piece: PlacedPiece): THREE.Group | null {
-  const height = deckHeightMm(piece);
-  const category = geometryOf(piece).category;
-  if (category === 'ramp' && piece.z < 8) return null;
-  if (height < 8 && category !== 'bridge' && category !== 'riser') return null;
+/**
+ * Posts from the table up to the underside of an elevated piece. Each post follows
+ * the deck height where it stands, so a ramp's posts get shorter toward its low end.
+ * A post is left out where it would stand on lower track in `others`.
+ */
+export function createSupports(
+  piece: PlacedPiece,
+  others: PlacedPiece[] = [],
+): THREE.Group | null {
+  const geometry = geometryOf(piece);
+  const route = geometry.routes[0];
+  if (!route) return null;
+  if (geometry.category === 'ramp' && piece.z < MIN_POST_MM) return null;
+  const samples = sampleElevatedRoute(piece, route.segments, 8, route);
+  const length = samples[samples.length - 1]!.distanceMm;
+  const count = geometry.category === 'bridge' ? 3 : 2;
+  const spread = Math.min(length * 0.6, 120);
   const group = new THREE.Group();
   group.userData.pieceId = piece.id;
-  const postH = Math.max(height, category === 'bridge' ? 10 : height);
-  const count = category === 'bridge' ? 3 : 2;
-  const length = Math.max(40, geometryOf(piece).routes[0] ? 80 : 40);
+  group.userData.supports = true;
   for (let i = 0; i < count; i += 1) {
-    const t = i / (count - 1);
-    const along = (t - 0.5) * Math.min(length, 120);
+    const along = length / 2 + (i / (count - 1) - 0.5) * spread;
+    const at = samples[Math.round((along / length) * (samples.length - 1))]!;
+    if (at.z < MIN_POST_MM || blockedByLowerTrack(at, others, piece.id)) continue;
     const post = new THREE.Mesh(
-      new THREE.BoxGeometry(14, postH, 14),
-      woodMaterial(0xb08958),
+      new THREE.BoxGeometry(POST_MM, at.z, POST_MM),
+      supportMaterial,
     );
-    const localX = along;
-    const wx = piece.x + Math.cos(piece.rotation) * localX;
-    const wy = piece.y + Math.sin(piece.rotation) * localX;
-    post.position.set(wx, postH / 2, -wy);
+    const foot = layoutToThree(at.x, at.y, at.z / 2);
+    post.position.set(foot.x, foot.y, foot.z);
     post.castShadow = true;
     post.receiveShadow = true;
     post.userData.pieceId = piece.id;
     group.add(post);
   }
-  return group;
+  return group.children.length > 0 ? group : null;
+}
+
+/** Posts must also clear the trains on the lower track, not only its wood. */
+function blockedByLowerTrack(
+  at: { x: number; y: number; z: number },
+  others: PlacedPiece[],
+  ownId: string,
+): boolean {
+  const clear = TRACK_WIDTH_MM / 2 + POST_MM / Math.SQRT2;
+  return others.some(
+    (other) =>
+      other.id !== ownId &&
+      Math.hypot(other.x - at.x, other.y - at.y) < NEARBY_MM &&
+      geometryOf(other).routes.some((route) =>
+        sampleElevatedRoute(other, route.segments, 8, route).some(
+          (sample) =>
+            sample.z + TRACK_HEIGHT_MM < at.z &&
+            Math.hypot(sample.x - at.x, sample.y - at.y) < clear,
+        ),
+      ),
+  );
+}
+
+/** Free the post geometries under `root`. Everything else in the track group is shared. */
+export function disposeSupports(root: THREE.Object3D): void {
+  for (const child of root.children) {
+    if (!child.userData.supports) continue;
+    for (const post of child.children) {
+      if (post instanceof THREE.Mesh) (post.geometry as THREE.BufferGeometry).dispose();
+    }
+  }
 }
 
 export function disposeTrackCache(): void {
