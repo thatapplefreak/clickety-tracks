@@ -10,6 +10,7 @@ import {
 import { sampleCenterline } from '../geometry/paths';
 import { transformSegments, worldConnectors } from '../geometry/pose';
 import { levelMarks, pieceHeightMm, supportingRisers } from '../layout/elevation';
+import { presetOf } from '../layout/objects';
 import {
   connectorKey,
   nearbyLikeGenderPairs,
@@ -256,17 +257,16 @@ export class TrackScene {
 
   private drawObjects(layout: Layout): void {
     for (const object of layout.objects) {
+      const preset = presetOf(object);
       const group = new THREE.Group();
       const body = new THREE.Mesh(
-        new THREE.PlaneGeometry(object.kind === 'destination' ? 36 : 70, 48),
-        new THREE.MeshBasicMaterial({
-          color: object.kind === 'destination' ? 0x3d6ea8 : 0x8b5a3c,
-        }),
+        new THREE.PlaneGeometry(preset.widthMm, preset.depthMm),
+        new THREE.MeshBasicMaterial({ color: preset.color }),
       );
       body.position.set(object.x, object.y, 0.6);
       body.rotation.z = object.rotation;
       group.add(body);
-      group.add(heightLabelAt(object.x, object.y + 32, object.name));
+      group.add(heightLabelAt(object.x, object.y + preset.depthMm / 2 + 8, object.name));
       this.trackRoot.add(group);
     }
   }
