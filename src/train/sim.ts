@@ -40,7 +40,6 @@ import {
   dropThroughGaps,
   isBufferStop,
   stopsAtEnd,
-  rerailAll,
   stepWreck,
 } from './wreck';
 
@@ -474,10 +473,6 @@ function throwSwitches(
     };
   }
   return { layout: nextLayout, train: next };
-}
-
-export function resetTrains(layout: Layout, trains: TrainState[]): TrainState[] {
-  return rerailAll(layout, trains);
 }
 
 function derailEvent(

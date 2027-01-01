@@ -1,6 +1,5 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import type { Vec2 } from '../geometry/vec';
 
 /** Peg (male) only mates with a hole (female). */
 export type ConnectorGender = 'male' | 'female';
@@ -179,8 +178,4 @@ export interface Catalog {
   brandMappings: BrandMapping[];
   products: CatalogProduct[];
   sets: CatalogSet[];
-}
-
-export interface LocalConnector extends ConnectorDef {
-  position: Vec2;
 }

@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { LIFTING_BRIDGE_OPENING_MM } from '../src/catalog/dimensions';
 import { underpassOf } from '../src/catalog/geometry';
-import { rebuildConnections } from '../src/layout/connections';
 import {
   createWorkspace,
-  emptyLayout,
   parseWorkspace,
   serializeWorkspace,
 } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
 import { overlapWarning } from '../src/layout/snap';
-import type { Layout, PlacedPiece } from '../src/layout/types';
+import type { PlacedPiece } from '../src/layout/types';
 import { runsThroughWood } from '../src/layout/underpass';
 import { validateLayout } from '../src/layout/validate';
 import { validateSuggestedLayout } from '../src/suggest/validate';
+import { layoutOf } from './helpers';
 import { oldLiftingBridge } from './train-layouts';
 
 const ACROSS = Math.PI / 2;
@@ -23,10 +22,6 @@ function crossing(typeId: string, x: number, pose: Partial<PlacedPiece> = {}) {
     makePlacedPiece(typeId, { id: 'solid', x: 0, y: 0, ...pose }),
     makePlacedPiece('straight_long', { id: 'low', x, y: 0, rotation: ACROSS }),
   ] as const;
-}
-
-function layoutOf(pieces: PlacedPiece[]): Layout {
-  return { ...emptyLayout('Under'), pieces, connections: rebuildConnections(pieces) };
 }
 
 /** What the layout check, the placing preview, and the suggestion check each say. */

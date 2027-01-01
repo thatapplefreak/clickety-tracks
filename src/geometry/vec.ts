@@ -45,10 +45,6 @@ export function headingOf(a: Vec2): number {
   return Math.atan2(a.y, a.x);
 }
 
-export function fromHeading(radians: number): Vec2 {
-  return { x: Math.cos(radians), y: Math.sin(radians) };
-}
-
 /** Wrap to (-π, π]. */
 export function wrapAngle(radians: number): number {
   let a = radians;

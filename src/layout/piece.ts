@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { geometryFromTypeId, geometryOf } from '../catalog/geometry';
+import { geometryFromTypeId } from '../catalog/geometry';
 import { getPieceType } from '../catalog/catalog';
 import { newId } from './ids';
 import type { PlacedPiece } from './types';
@@ -25,8 +25,4 @@ export function makePlacedPiece(
   const state = pose.switchState ?? type.defaultSwitch;
   if (state) piece.switchState = state;
   return piece;
-}
-
-export function pieceConnectors(piece: PlacedPiece) {
-  return geometryOf(piece).connectors;
 }

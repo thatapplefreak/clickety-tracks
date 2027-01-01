@@ -20,6 +20,13 @@ interface StepDef {
 
 /** One piece of track for each short name. Curves and switches turn as the train sees it. */
 const STEPS = {
+  'water tower': { typeId: 'dest_water_tower' },
+  'signal house': { typeId: 'dest_signal_house' },
+  'grain mill': { typeId: 'dest_grain_mill' },
+  crane: { typeId: 'dest_crane', enter: 'a1', exit: 'b1' },
+  sawmill: { typeId: 'dest_sawmill', enter: 'a_lower' },
+  riser: { typeId: 'riser_64' },
+  'socket buffer': { typeId: 'buffer_40', enter: 'a' },
   '2in': { typeId: 'straight_2in' },
   '3in': { typeId: 'straight_half' },
   '4in': { typeId: 'straight_4in' },
@@ -139,6 +146,20 @@ export class TrackLine {
       });
     }
     return this;
+  }
+
+  /** The through line uses lane one. Buffer both sockets on the spare lane. */
+  closeCraneLane(name: string): this {
+    return this.lay(['buffer'], { from: `${name}.a2` }).lay(['buffer'], {
+      from: `${name}.b2`,
+    });
+  }
+
+  /** Leave the log siding on the first peg and support both elevated stops. */
+  closeSawmillTracks(name: string): this {
+    return this.lay(['socket buffer'], { from: `${name}.a2_lower` })
+      .lay(['riser', 'buffer'], { from: `${name}.a_upper` })
+      .lay(['riser', 'buffer'], { from: `${name}.b_upper` });
   }
 
   /** The track centred on the table, with every gap shared between its joints. */

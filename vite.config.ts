@@ -2,15 +2,7 @@ import { mkdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:f
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { thirdPartyLicenses } from './build/licenses.ts';
-
-function dataDir(): string {
-  // The second name is from before the app was renamed. mcp/store.ts reads both too.
-  return (
-    process.env.CLICKETY_TRACKS_DATA_DIR ??
-    process.env.TRAIN_TABLE_DATA_DIR ??
-    path.resolve('data')
-  );
-}
+import { resolveDataDir } from './mcp/data-dir.ts';
 
 /** The folder the app is served from, such as `/clickety-tracks/`. */
 function basePath(): string {
@@ -43,7 +35,7 @@ function mcpLiveBridge(): Plugin {
     configureServer(server) {
       // These run before Vite strips the base from the URL.
       const { base } = server.config;
-      const dir = dataDir();
+      const dir = resolveDataDir();
       mkdirSync(dir, { recursive: true });
       const workspaceFile = path.join(dir, 'workspace.json');
       const playbackFile = path.join(dir, 'playback.json');

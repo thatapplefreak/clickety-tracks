@@ -88,7 +88,7 @@ An AI that can only chat can write a layout as JSON. Paste it under **More > Use
 | Tools    | All the MCP tools, `update_piece`, `import_layout`, `undo` | The list below                                    |
 | Undo     | Yes                                                        | No, but it makes backups                          |
 
-The tools are defined once, in `registerTools` in `mcp/server.ts`. `src/agent/` points them at the open editor, so a tool added there is in the browser too.
+The tools are defined once, in `mcp/tools/`, and `registerTools` in `mcp/server.ts` registers them. `src/agent/` points them at the open editor, so a tool added there is in the browser too.
 
 ## MCP server
 

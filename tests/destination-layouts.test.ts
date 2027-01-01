@@ -53,6 +53,22 @@ describe('destination layouts', () => {
     }
   });
 
+  it('keeps the destinations as track pieces across the fifteen plans', () => {
+    const pieces = DESTINATION_LAYOUTS.flatMap((item) => item.build().pieces);
+    for (const [typeId, quantity] of Object.entries({
+      dest_sawmill: 2,
+      dest_crane: 4,
+      dest_grain_mill: 2,
+      dest_water_tower: 11,
+      dest_signal_house: 13,
+    })) {
+      expect(
+        pieces.filter((piece) => piece.typeId === typeId),
+        typeId,
+      ).toHaveLength(quantity);
+    }
+  });
+
   it.each(DESTINATION_LAYOUTS)('$id passes every check on a play table', (item) => {
     const layout = item.build();
     expect(layout.name).toBe(item.name);
@@ -93,11 +109,8 @@ describe('destination layouts', () => {
       for (const other of layout.objects.slice(index + 1)) {
         expect(objectsOverlap(object, other), `${at}, ${other.name}`).toBe(false);
       }
-      if (['crane', 'grain_mill'].includes(presetOf(object).id)) {
-        expectOverOneTrack(layout, object);
-      } else {
-        expect(coversTrack(layout, object, 4), at).toBe(false);
-      }
+      expect(presetOf(object).retired, at).not.toBe(true);
+      expect(coversTrack(layout, object, 4), at).toBe(false);
     });
   });
 
@@ -140,8 +153,12 @@ describe('destination layouts', () => {
       const missed = layout.pieces.filter(
         (piece) => !visited.has(piece.id) && geometryOf(piece).category !== 'tunnel',
       );
-      // Only the sawmill and quarry branches, which end at a buffer, are left alone.
-      const branch: Record<string, number> = { 'whole-island': 6, 'quarry-line': 4 };
+      // Through trains skip the dead-end branches and buffers on spare crane lanes.
+      const branch: Record<string, number> = {
+        'cargo-yard': 2,
+        'whole-island': 13,
+        'quarry-line': 7,
+      };
       expect(missed.length, id).toBe(branch[id] ?? 0);
     }
   });
@@ -171,27 +188,3 @@ describe('track line', () => {
     );
   });
 });
-
-/** The crane and the grain mill stand astride a track, which runs along their X. */
-function expectOverOneTrack(layout: Layout, object: Layout['objects'][number]): void {
-  const half = presetOf(object).widthMm / 2;
-  const cos = Math.cos(object.rotation);
-  const sin = Math.sin(object.rotation);
-  const below = layout.pieces.flatMap((piece) =>
-    geometryOf(piece).routes.flatMap((route) =>
-      sampleCenterline(transformSegments(piece, route.segments), 8)
-        .map(({ x, y }) => ({ dx: x - object.x, dy: y - object.y }))
-        .map(({ dx, dy }) => ({
-          along: dx * cos + dy * sin,
-          across: dy * cos - dx * sin,
-        }))
-        .filter(
-          ({ along, across }) =>
-            Math.abs(along) < half &&
-            Math.abs(across) < presetOf(object).depthMm / 2 + 20,
-        ),
-    ),
-  );
-  expect(below.length).toBeGreaterThan(3);
-  for (const { across } of below) expect(Math.abs(across)).toBeLessThan(4);
-}

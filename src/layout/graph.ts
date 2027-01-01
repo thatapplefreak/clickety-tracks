@@ -5,7 +5,7 @@ import type { RouteDef } from '../catalog/types';
 import { reverseSegments, routeLength } from '../geometry/paths';
 import { transformSegments } from '../geometry/pose';
 import { findConnection, otherEnd } from './connections';
-import type { Connection, Layout, PlacedPiece, SwitchState } from './types';
+import type { Layout, PlacedPiece, SwitchState } from './types';
 
 export interface GraphHop {
   pieceId: string;
@@ -209,8 +209,4 @@ export function unusedConnectors(
 
 export function isClosedLoop(layout: Layout): boolean {
   return layout.pieces.length > 0 && unusedConnectors(layout).length === 0;
-}
-
-export function connectionsOf(layout: Layout): Connection[] {
-  return layout.connections;
 }

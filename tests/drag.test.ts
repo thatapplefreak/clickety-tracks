@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { dragPiece } from '../src/editor/drag';
-import { rebuildConnections } from '../src/layout/connections';
-import { emptyLayout } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
 import { buildOvalLayout } from '../src/layout/samples';
 import type { Layout, PlacedPiece } from '../src/layout/types';
+import { layoutOf } from './helpers';
 
 describe('drag re-snap', () => {
   it('lets a dragged piece snap again by ignoring its own connections', () => {
@@ -17,11 +16,6 @@ describe('drag re-snap', () => {
 });
 
 describe('dragging elevated pieces', () => {
-  const layoutOf = (pieces: PlacedPiece[]): Layout => ({
-    ...emptyLayout('Test'),
-    pieces,
-    connections: rebuildConnections(pieces),
-  });
   // A riser deck at 64 mm with a straight joined to its b end.
   const joinedToRiser = () =>
     layoutOf([

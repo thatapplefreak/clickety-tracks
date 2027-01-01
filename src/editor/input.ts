@@ -26,7 +26,8 @@ import {
   twistObject,
 } from './objects';
 import { pickAt } from './pick';
-import { ROTATE_STEP, type EditorRuntime } from './runtime';
+import { ROTATE_STEP } from './rotate';
+import type { EditorRuntime } from './runtime';
 import { workPieceAt } from './sawmill';
 import {
   deleteSelectedPieces,

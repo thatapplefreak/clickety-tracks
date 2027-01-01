@@ -14,9 +14,9 @@ import {
   MIN_DISTANCE_MM,
   type ViewFrame,
 } from './camera';
+import { addSceneLights, aimSun } from './lighting';
 import {
   CAR_RED,
-  disposeSharedMaterials,
   ENGINE_BLUE,
   ghostMaterial,
   paintMaterial,
@@ -37,22 +37,17 @@ import {
 } from './picking';
 import { objectAt } from '../layout/objects';
 import { isRaised } from '../layout/lifting';
-import { createLiftSpan, createStopSigns, disposeLiftSpans, LiftSpans } from './liftSpan';
-import {
-  createSawmillMoves,
-  disposeSawmillMoves,
-  SawmillMoves,
-  tipVehicle,
-} from './sawmillMoves';
-import { createSceneObject, disposeSceneryModels } from './scenery';
-import { createStructure, disposeStructures } from './structures';
+import { createLiftSpan, createStopSigns, LiftSpans } from './liftSpan';
+import { disposeSharedRenderCaches } from './resources';
+import { createSawmillMoves, SawmillMoves, tipVehicle } from './sawmillMoves';
+import { createSceneObject } from './scenery';
+import { createStructure } from './structures';
 import { createFloor, createTable, disposeTable, setFloorReach } from './table';
 import {
   applyPieceTransform,
   createContact,
   createSupports,
   createTrackMesh,
-  disposeTrackResources,
 } from './trackMesh';
 import {
   applyImpactToRoll,
@@ -60,12 +55,7 @@ import {
   type ImpactMemory,
   type ViewSimEvent,
 } from './events';
-import {
-  applyConsistPose,
-  applyToppledPose,
-  disposeVehicleModels,
-  syncVehicleMeshes,
-} from './trainMesh';
+import { applyConsistPose, applyToppledPose, syncVehicleMeshes } from './trainMesh';
 import { vehicleStances } from './vehicleStance';
 import type { SawmillRuns } from '../train/sawmill';
 
@@ -136,7 +126,7 @@ export class TrackView3D {
   private readonly ghostRoot = new THREE.Group();
   private readonly tableRoot = new THREE.Group();
   private table: { mesh: THREE.Mesh; floor: THREE.Group; key: string } | null = null;
-  private readonly sun = new THREE.DirectionalLight(0xfff3e0, 2.3);
+  private readonly sun: THREE.DirectionalLight;
   private lastKey = '';
   private lastGhostKey = '';
   private lastTrainKey = '';
@@ -204,7 +194,7 @@ export class TrackView3D {
       this.ghostRoot,
       this.trainRoot,
     );
-    this.addLights();
+    this.sun = addSceneLights(this.scene);
     this.bindEditor();
     // A restored context starts with an empty shadow map.
     canvas.addEventListener('webglcontextrestored', () => this.redrawShadows(), {
@@ -332,44 +322,11 @@ export class TrackView3D {
     this.ghostMaterials.snapped.dispose();
     this.ghostMaterials.loose.dispose();
     // Shared by all views. Three.js uploads them again if another view still draws.
-    disposeTrackResources();
-    disposeStructures();
-    disposeLiftSpans();
-    disposeSawmillMoves();
-    disposeSceneryModels();
-    disposeVehicleModels();
-    disposeSharedMaterials();
+    disposeSharedRenderCaches();
     for (const light of this.scene.children) {
       if (light instanceof THREE.Light) light.dispose();
     }
     this.renderer.dispose();
-  }
-
-  private addLights(): void {
-    this.scene.add(new THREE.HemisphereLight(0xfffaf0, 0xc9b49a, 1.9));
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.radius = 2.5;
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.8;
-    const fill = new THREE.DirectionalLight(0xdce8f5, 0.5);
-    fill.position.set(-300, 240, 120);
-    this.scene.add(this.sun, fill);
-  }
-
-  /** Aim the sun so that its shadow map covers the table and nothing more. */
-  private aimSun(layout: Layout): void {
-    const reach = Math.hypot(layout.table.widthMm, layout.table.depthMm) / 2 + 60;
-    this.sun.position
-      .set(-0.5, 1, 0.42)
-      .normalize()
-      .multiplyScalar(reach * 2);
-    const { camera } = this.sun.shadow;
-    camera.left = camera.bottom = -reach;
-    camera.right = camera.top = reach;
-    camera.near = reach * 0.5;
-    camera.far = reach * 3.5;
-    camera.updateProjectionMatrix();
   }
 
   private syncTable(layout: Layout): void {
@@ -384,7 +341,7 @@ export class TrackView3D {
     };
     setFloorReach(this.table.floor, this.camera.far);
     this.tableRoot.add(this.table.mesh, this.table.floor);
-    this.aimSun(layout);
+    aimSun(this.sun, layout.table);
   }
 
   private rebuild(layout: Layout, selectedIds: readonly string[]): void {

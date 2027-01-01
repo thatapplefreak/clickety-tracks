@@ -3,19 +3,12 @@ import { geometryOf } from '../src/catalog/geometry';
 import { CommandError, flipRamp, updatePiece } from '../src/commands/workspace';
 import { flipPiece } from '../src/editor/flip';
 import { worldConnectors } from '../src/geometry/pose';
-import { findConnection, rebuildConnections } from '../src/layout/connections';
-import { activeLayout, createWorkspace, emptyLayout } from '../src/layout/document';
+import { findConnection } from '../src/layout/connections';
+import { activeLayout } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
 import type { PlacedPiece, WorkspaceDocument } from '../src/layout/types';
 import { EditorHistory } from '../src/ui/history';
-
-function workspaceOf(pieces: PlacedPiece[]): WorkspaceDocument {
-  return createWorkspace({
-    ...emptyLayout('Test'),
-    pieces,
-    connections: rebuildConnections(pieces),
-  });
-}
+import { workspaceOf } from './helpers';
 
 function pieceOf(doc: WorkspaceDocument, id: string): PlacedPiece {
   return activeLayout(doc).pieces.find((piece) => piece.id === id)!;
