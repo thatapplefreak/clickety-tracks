@@ -33,7 +33,7 @@ Both functions return promises. `call` resolves with plain JSON and rejects with
 - Layouts: `list_layouts`, `get_layout`, `create_layout`, `switch_layout`, `import_layout`
 - Complete layouts: `suggest_layouts`, `load_suggestion`, `list_ready_layouts`, `load_ready_layout`
 - Track: `list_open_connectors`, `place_piece`, `attach_piece`, `attach_chain`, `update_piece`, `remove_piece`, `toggle_switch`, `set_switch`, `close_loop`
-- Buildings and trees: `list_objects`, `move_object`, `rotate_object`, `remove_object`
+- Buildings and trees: `list_objects`, `place_object`, `move_object`, `rotate_object`, `remove_object`
 - Trains: `run_trains`, `stop_trains`, `get_playback`, `uncouple_train`
 - Checks and the whole workspace: `validate_layout`, `validate_workspace`, `export_workspace`, `import_workspace` (replaces everything), `undo`
 
