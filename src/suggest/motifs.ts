@@ -19,7 +19,7 @@ export interface BuiltMotif {
   layout: Layout;
 }
 
-interface Cursor {
+export interface Cursor {
   piece: PlacedPiece;
   exitId: string;
 }
@@ -759,7 +759,7 @@ function attachThrough(
   return { piece: attached.piece, exitId };
 }
 
-function finishMotif(
+export function finishMotif(
   builder: TrackBuilder,
   inventory: Inventory,
   table: TableSize,
