@@ -2,7 +2,7 @@ import { getPieceType } from './catalog';
 import type { PieceType } from './types';
 import type { PieceGeometry, PlacedPiece } from '../layout/types';
 
-export const CATALOG_REVISION = '40mm-wooden-2027-01';
+export const CATALOG_REVISION = '40mm-wooden-2027-01-b';
 
 export function snapshotGeometry(type: PieceType): PieceGeometry {
   const geometry: PieceGeometry = {

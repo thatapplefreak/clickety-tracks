@@ -45,6 +45,9 @@ function switchAllows(
   reversed: boolean,
   fromConnectorId: string,
 ): boolean {
+  if (typeId === 'turntable_4way' || typeId.startsWith('turntable_')) {
+    return route.via === (state === 'diverge' ? 'diverge' : 'main');
+  }
   if (reversed) {
     return true;
   }

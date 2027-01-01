@@ -2,8 +2,10 @@ import { spawn } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { describe, expect, it } from 'vitest';
 import { createServer } from '../mcp/server';
+import { MemoryPlaybackStore } from '../mcp/playback';
 import { MemoryStore } from '../src/persist/store';
 import { createWorkspace } from '../src/layout/document';
 import { buildOvalLayout } from '../src/layout/samples';
@@ -37,6 +39,36 @@ function rpc(
   });
 }
 
+async function withClient<T>(
+  run: (client: Client, store: MemoryStore) => Promise<T>,
+): Promise<T> {
+  const store = new MemoryStore();
+  const playback = new MemoryPlaybackStore();
+  const server = createServer(store, { playback });
+  const client = new Client({ name: 'test', version: '0' });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  try {
+    return await run(client, store);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+}
+
+function parseTool(result: unknown) {
+  const payload = result as {
+    content?: { type: string; text?: string }[];
+    isError?: boolean;
+  };
+  const block = payload.content?.find((item) => item.type === 'text');
+  const text = block?.text ?? '{}';
+  return {
+    isError: Boolean(payload.isError),
+    data: JSON.parse(text) as Record<string, unknown>,
+  };
+}
+
 describe('MCP tools', () => {
   it('creates a server without starting stdio', async () => {
     const store = new MemoryStore();
@@ -67,6 +99,7 @@ describe('MCP tools', () => {
         arguments: {},
       })) as { content: { text: string }[] };
       expect(catalog.content[0]?.text).toContain('adapter_male_male');
+      expect(catalog.content[0]?.text).toContain('turntable_4way');
 
       const updated = (await rpc(child, 3, 'tools/call', {
         name: 'set_collection',
@@ -76,6 +109,134 @@ describe('MCP tools', () => {
     } finally {
       child.kill();
     }
+  });
+
+  it('imports a messy collection, builds by connector, and runs trains', async () => {
+    await withClient(async (client) => {
+      const imported = parseTool(
+        await client.callTool({
+          name: 'import_collection',
+          arguments: {
+            items: [
+              { query: 'Brio large curve 33342', quantity: 8 },
+              { query: '5 3/4 straight', quantity: 4 },
+              { query: 'Lionel 2 inch adapter', quantity: 2 },
+              { query: 'mystery plank', quantity: 1 },
+            ],
+          },
+        }),
+      );
+      expect(imported.isError).toBe(false);
+      expect(imported.data.unmatched).toEqual(
+        expect.arrayContaining([expect.objectContaining({ query: 'mystery plank' })]),
+      );
+
+      const again = parseTool(
+        await client.callTool({
+          name: 'import_collection',
+          arguments: {
+            items: [{ query: 'Brio large curve 33342', quantity: 8 }],
+          },
+        }),
+      );
+      expect(again.isError).toBe(false);
+
+      const created = parseTool(
+        await client.callTool({
+          name: 'create_layout',
+          arguments: { name: 'MCP oval' },
+        }),
+      );
+      expect(created.isError).toBe(false);
+
+      const placed = parseTool(
+        await client.callTool({
+          name: 'place_piece',
+          arguments: { typeId: 'straight_medium' },
+        }),
+      );
+      expect(placed.isError).toBe(false);
+      const firstId = (placed.data.pieces as { id: string }[])[0]?.id;
+      expect(firstId).toBeTruthy();
+
+      const attached = parseTool(
+        await client.callTool({
+          name: 'attach_piece',
+          arguments: {
+            typeId: 'straight_short',
+            targetPieceId: firstId,
+            targetConnectorId: 'b',
+          },
+        }),
+      );
+      expect(attached.isError).toBe(false);
+      expect((attached.data.pieces as unknown[]).length).toBe(2);
+
+      const switched = parseTool(
+        await client.callTool({
+          name: 'place_piece',
+          arguments: { typeId: 'switch_left', x: 400, y: 0 },
+        }),
+      );
+      const switchId = (switched.data.pieces as { id: string; typeId: string }[]).find(
+        (piece) => piece.typeId === 'switch_left',
+      )?.id;
+      const toggled = parseTool(
+        await client.callTool({
+          name: 'toggle_switch',
+          arguments: { pieceId: switchId },
+        }),
+      );
+      expect(toggled.data.switchState).toBe('diverge');
+
+      const usage = parseTool(
+        await client.callTool({ name: 'get_usage', arguments: {} }),
+      );
+      expect(Array.isArray(usage.data) || usage.data).toBeTruthy();
+
+      const valid = parseTool(
+        await client.callTool({ name: 'validate_layout', arguments: {} }),
+      );
+      expect(valid.data.ok).toBe(true);
+
+      const stopped = parseTool(
+        await client.callTool({ name: 'stop_trains', arguments: {} }),
+      );
+      expect(stopped.data.running).toBe(false);
+      const running = parseTool(
+        await client.callTool({ name: 'run_trains', arguments: {} }),
+      );
+      expect(running.data.running).toBe(true);
+
+      const listed = parseTool(
+        await client.callTool({ name: 'list_layouts', arguments: {} }),
+      );
+      const layoutId = (listed.data.layouts as { id: string; name: string }[]).find(
+        (layout) => layout.name === 'MCP oval',
+      )?.id;
+      const switchedLayout = parseTool(
+        await client.callTool({
+          name: 'switch_layout',
+          arguments: { layoutId },
+        }),
+      );
+      expect(switchedLayout.data.activeLayoutId).toBe(layoutId);
+    });
+  });
+
+  it('rejects oversized import_collection payloads', async () => {
+    await withClient(async (client) => {
+      const result = await client.callTool({
+        name: 'import_collection',
+        arguments: {
+          items: Array.from({ length: 201 }, (_, index) => ({
+            query: `item ${index}`,
+            quantity: 1,
+          })),
+        },
+      });
+      expect(result.isError).toBe(true);
+    });
   });
 
   it('leaves a corrupt store unchanged', async () => {

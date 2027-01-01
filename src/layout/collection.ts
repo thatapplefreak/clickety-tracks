@@ -96,6 +96,24 @@ export function setProductQuantity(
   };
 }
 
+/** Insert a catalog-backed product, or replace its quantity if the id exists. */
+export function upsertProduct(
+  collection: Collection,
+  product: CollectionProduct,
+): Collection {
+  if (!Number.isFinite(product.quantity) || product.quantity < 0) {
+    throw new Error('Quantity must be a finite number >= 0');
+  }
+  const next = { ...product, quantity: Math.floor(product.quantity) };
+  const exists = collection.products.some((item) => item.id === product.id);
+  return {
+    revision: collection.revision + 1,
+    products: exists
+      ? collection.products.map((item) => (item.id === product.id ? next : item))
+      : [...collection.products, next],
+  };
+}
+
 export function addQuantity(
   collection: Collection,
   typeId: string,
