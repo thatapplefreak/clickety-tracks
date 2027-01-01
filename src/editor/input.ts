@@ -1,15 +1,14 @@
 import { deletePiece, toggleSwitch, updatePiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
 import { rebuildConnections } from '../layout/connections';
-import { placeObject } from '../layout/objects';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { isTypingTarget } from './dom';
 import { isRedoShortcut, isUndoShortcut } from '../ui/shortcuts';
 import { pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
 import { snapRotation } from '../ui/train-speed';
-import { setStatus } from '../ui/shell';
 import { dragPiece } from './drag';
+import { placeObjectAt } from './objects';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
 
 export function bindInput(app: EditorRuntime): void {
@@ -34,22 +33,7 @@ export function bindInput(app: EditorRuntime): void {
       app.panning = { x: event.clientX, y: event.clientY };
       return;
     }
-    if (app.placingObjectId) {
-      try {
-        app.pushUndo();
-        void app.commit(
-          replaceActiveLayout(
-            app.workspace,
-            placeObject(app.layout(), app.placingObjectId, world.x, world.y),
-          ),
-        );
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Could not place object';
-        setStatus(app.ui.status, message, 'error');
-        app.ui.toast.show(message, 'error');
-      }
-      return;
-    }
+    if (placeObjectAt(app, world.x, world.y)) return;
     if (app.placingTypeId) {
       app.placeGhost(world);
       void app.commitGhost();
@@ -62,6 +46,8 @@ export function bindInput(app: EditorRuntime): void {
         app.trains[wreckHit] = restored;
         app.histories[wreckHit] = new PathHistory();
         app.histories[wreckHit]!.seed(app.layout(), restored);
+        app.lastWreckAlert = '';
+        app.drawUi();
       }
       return;
     }
@@ -238,8 +224,14 @@ export function bindInput(app: EditorRuntime): void {
     }
   });
 
-  window.addEventListener('resize', () => {
+  // The stage also changes size when a panel opens or the toolbar wraps.
+  const resize = (): void => {
     app.scene.resize();
     app.scene3d.resize();
-  });
+  };
+  if (typeof ResizeObserver === 'undefined') {
+    window.addEventListener('resize', resize);
+  } else {
+    new ResizeObserver(resize).observe(app.ui.canvas.parentElement!);
+  }
 }

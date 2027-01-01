@@ -66,7 +66,7 @@ export class TrackBuilder {
     if (!targetDef || !movingDef) return null;
     if (targetDef.gender === movingDef.gender) return null;
     const world = worldConnector(target, targetDef);
-    const placed = { ...moving, ...poseToMate(moving, movingDef, world) };
+    const placed = { ...moving, ...matePose(moving, movingDef, world) };
     if (!takePiece(this.remaining, typeId)) return null;
     this.pieces.push(placed);
     return placed;
@@ -253,6 +253,28 @@ export function rekeyConnections(
     ...connection,
     id: `${layoutId}_c${index + 1}`,
   }));
+}
+
+/**
+ * Mate using core snap, then correct flipped-ramp height when the installed
+ * snap helper still ignores flip. After core lands the same correction, this
+ * becomes a no-op.
+ */
+function matePose(
+  moving: PlacedPiece,
+  movingConnector: ConnectorDef,
+  target: WorldConnector,
+): Pick<PlacedPiece, 'x' | 'y' | 'z' | 'rotation' | 'pitch'> {
+  const pose = poseToMate(moving, movingConnector, target);
+  const rise = moving.geometry.riseMm ?? 0;
+  if (!moving.flipped || rise <= 0) return pose;
+  const rawZ = movingConnector.z ?? 0;
+  const flippedZ = rise - rawZ;
+  const usedLocal = target.z - pose.z;
+  if (Math.abs(usedLocal - rawZ) <= 0.01 && Math.abs(flippedZ - rawZ) > 0.01) {
+    return { ...pose, z: target.z - flippedZ };
+  }
+  return pose;
 }
 
 function pickEnterConnector(

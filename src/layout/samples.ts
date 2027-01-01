@@ -97,6 +97,17 @@ function finish(name: string, pieces: PlacedPiece[]): Layout {
   };
 }
 
+/** Shift pieces so their joints are centred on the table. */
+function centred(pieces: PlacedPiece[]): PlacedPiece[] {
+  const points = pieces.flatMap((piece) =>
+    geometryOf(piece).connectors.map((item) => worldConnector(piece, item).position),
+  );
+  const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+  const dx = middle(points.map((point) => point.x));
+  const dy = middle(points.map((point) => point.y));
+  return pieces.map((piece) => ({ ...piece, x: piece.x - dx, y: piece.y - dy }));
+}
+
 export function buildOvalLayout(): Layout {
   const pieces: PlacedPiece[] = [];
   const first = makePlacedPiece('straight_long', { x: 0, y: 0 });
@@ -118,7 +129,7 @@ export function buildOvalLayout(): Layout {
     exitId = 'b';
   }
 
-  return finish('Oval', pieces);
+  return finish('Oval', centred(pieces));
 }
 
 function buildLobe(

@@ -9,8 +9,15 @@ import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { CATALOG, listPieceTypes, tryGetPieceType } from '../src/catalog/catalog';
 import { DIMENSION_SOURCES } from '../src/catalog/dimensions';
+import { expandCatalogSet } from '../src/catalog/api';
 import { matchCatalogQuery } from '../src/catalog/match';
-import { getCatalogProduct, listCatalogProducts } from '../src/catalog/products';
+import { parseCollectionPaste } from '../src/catalog/paste';
+import {
+  getCatalogProduct,
+  getCatalogSet,
+  listCatalogProducts,
+  listCatalogSets,
+} from '../src/catalog/products';
 import {
   attachPiece,
   closeActiveLoop,
@@ -21,6 +28,7 @@ import {
   replaceLayout,
   setActiveLayout,
   setCollectionBulk,
+  setCollectionQuantity,
   setSwitch,
   toggleSwitch,
   upsertCollectionProduct,
@@ -29,7 +37,9 @@ import {
 import { usageRows } from '../src/layout/collection';
 import { activeLayout, emptyLayout } from '../src/layout/document';
 import { unusedConnectors } from '../src/layout/graph';
+import { validateLayout } from '../src/layout/validate';
 import { geometryOf } from '../src/catalog/geometry';
+import { handleSuggestRequest } from '../src/suggest';
 import type { WorkspaceStore } from '../src/persist/store';
 import type { CollectionProduct, WorkspaceDocument } from '../src/layout/types';
 import { MemoryPlaybackStore, type PlaybackStore } from './playback';
@@ -93,7 +103,7 @@ export function createServer(
 ): McpServer {
   const playback = options.playback ?? new MemoryPlaybackStore();
   const server = new McpServer(
-    { name: 'train-table-builder', version: '0.3.0' },
+    { name: 'train-table-builder', version: '0.4.0' },
     { maxToolInputElements: 8_000 },
   );
 
@@ -117,6 +127,7 @@ export function createServer(
             'riser',
             'turntable',
             'station',
+            'tunnel',
           ])
           .optional()
           .describe('Optional category filter'),
@@ -248,7 +259,7 @@ export function createServer(
     {
       title: 'Import collection',
       description:
-        'Bulk, idempotent collection import from a messy list. Each row is fuzzy-matched to a catalog product or generic type. Matched rows set owned quantity. Unmatched rows are returned so the caller can resolve them with match_products or a typeId. Re-running with the same rows leaves quantities unchanged.',
+        'Bulk collection import from a messy list. Each row is fuzzy-matched to a catalog product or generic type. Matched rows set owned quantity. Unmatched rows are returned so the caller can resolve them with match_products or a typeId. Re-running with the same rows leaves quantities unchanged in set mode; add mode adds them again.',
       inputSchema: z.object({
         items: z
           .array(
@@ -268,7 +279,7 @@ export function createServer(
           .optional()
           .describe('set replaces quantity; add increments. Default set.'),
       }),
-      annotations: { idempotentHint: true },
+      annotations: { idempotentHint: false },
     },
     async ({ items, mode }) => {
       try {
@@ -687,7 +698,7 @@ export function createServer(
     {
       title: 'Validate layout',
       description:
-        'Validate the active layout, or a named layout: stored connections, genders, and joint flex.',
+        'Validate the active layout, or a named layout, with the core validateLayout API. Issues include open ends, gender mismatches, unsupported elevated pieces, overlaps, off-table pieces, and collection shortfalls.',
       inputSchema: z.object({ layoutId: z.string().optional() }),
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
@@ -698,8 +709,16 @@ export function createServer(
           ? doc.layouts.find((item) => item.id === layoutId)
           : activeLayout(doc);
         if (!layout) return error('Layout not found');
-        const errors = validateWorkspace({ ...doc, layouts: [layout] });
-        return text({ ok: errors.length === 0, errors, layoutId: layout.id });
+        const issues = validateLayout(layout, doc.collection);
+        const connectionErrors = validateWorkspace({ ...doc, layouts: [layout] });
+        const errors = [...issues.map((issue) => issue.message), ...connectionErrors];
+        return text({
+          ok: issues.length === 0 && connectionErrors.length === 0,
+          layoutId: layout.id,
+          source: 'core',
+          issues,
+          errors,
+        });
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not validate layout');
       }
@@ -821,7 +840,262 @@ export function createServer(
     },
   );
 
+  server.registerTool(
+    'list_sets',
+    {
+      title: 'List sets',
+      description:
+        'List boxed sets and expansion packs. Each set expands into generic piece counts.',
+      inputSchema: z.object({
+        maker: z.string().max(80).optional().describe('Optional maker filter'),
+      }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async ({ maker }) => {
+      const sets = listCatalogSets().filter((set) =>
+        maker ? set.maker.toLowerCase().includes(maker.toLowerCase()) : true,
+      );
+      return text({ sets });
+    },
+  );
+
+  server.registerTool(
+    'import_pasted_collection',
+    {
+      title: 'Import pasted collection',
+      description:
+        "Parse a pasted inventory such as '4x large curve, 2 brio switch', add matched rows to the collection, and return unmatched lines.",
+      inputSchema: z.object({
+        text: z.string().min(1).max(20_000),
+        maker: z.string().max(80).optional(),
+        mode: z.enum(['set', 'add']).optional(),
+      }),
+      annotations: { idempotentHint: false },
+    },
+    async ({ text: paste, maker, mode }) => {
+      try {
+        const parsed = parseCollectionPaste(paste, maker);
+        const next = await mutate(store, (doc) => {
+          let current = doc;
+          for (const row of parsed.matched) {
+            if (row.setId) {
+              current = applySetToCollection(
+                current,
+                row.setId,
+                row.quantity,
+                mode ?? 'set',
+              );
+              continue;
+            }
+            current = applyMatchedRow(current, row, mode ?? 'set');
+          }
+          return current;
+        });
+        return text({
+          collection: next.collection,
+          matched: parsed.matched,
+          unmatched: parsed.unmatched,
+        });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not import pasted list');
+      }
+    },
+  );
+
+  server.registerTool(
+    'add_set_to_collection',
+    {
+      title: 'Add set to collection',
+      description:
+        'Expand a boxed set into piece counts and add those quantities to the collection.',
+      inputSchema: z.object({
+        setId: z.string().min(1).max(80),
+        quantity: z.number().int().min(1).max(99).optional(),
+        mode: z.enum(['set', 'add']).optional(),
+      }),
+      annotations: { idempotentHint: false },
+    },
+    async ({ setId, quantity, mode }) => {
+      try {
+        if (!getCatalogSet(setId)) return error(`Unknown catalog set ${setId}`);
+        const copies = quantity ?? 1;
+        const next = await mutate(store, (doc) =>
+          applySetToCollection(doc, setId, copies, mode ?? 'add'),
+        );
+        return text({
+          setId,
+          quantity: copies,
+          expanded: expandCatalogSet(setId, copies),
+          collection: next.collection,
+        });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not add set');
+      }
+    },
+  );
+
+  server.registerTool(
+    'suggest_layouts',
+    {
+      title: 'Suggest layouts',
+      description:
+        'Rank layouts for the current collection through handleSuggestRequest. Pass the returned seed to load_suggestion.',
+      inputSchema: z.object({
+        seed: z.number().int().optional(),
+        maxResults: z.number().int().min(1).max(12).optional(),
+        timeBudgetMs: z.number().int().min(10).max(500).optional(),
+      }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async ({ seed, maxResults, timeBudgetMs }) => {
+      try {
+        const doc = await loadOrCreate(store);
+        const layout = activeLayout(doc);
+        const response = handleSuggestRequest({
+          id: 'mcp-suggest',
+          collection: doc.collection,
+          constraints: {
+            table: layout.table,
+            ...(seed !== undefined ? { seed } : {}),
+            ...(maxResults !== undefined ? { maxResults } : {}),
+            ...(timeBudgetMs !== undefined ? { timeBudgetMs } : {}),
+          },
+        });
+        if (response.error || !response.result) {
+          return error(response.error ?? 'Suggestion failed');
+        }
+        return text({
+          seed: response.result.seed,
+          layouts: response.result.layouts.map((suggestion) => ({
+            id: suggestion.id,
+            name: suggestion.name,
+            score: suggestion.score,
+            used: suggestion.used,
+            features: suggestion.features,
+            templateId: suggestion.templateId,
+          })),
+          unlocks: response.result.unlocks,
+        });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not suggest layouts');
+      }
+    },
+  );
+
+  server.registerTool(
+    'load_suggestion',
+    {
+      title: 'Load suggestion',
+      description:
+        'Rebuild suggestions with the same seed and load one result by index. Suggestion ids from an earlier call may change if the time budget differs; prefer index.',
+      inputSchema: z.object({
+        seed: z.number().int(),
+        index: z.number().int().min(0).max(11).optional(),
+        suggestionId: z.string().max(80).optional(),
+        maxResults: z.number().int().min(1).max(12).optional(),
+        timeBudgetMs: z.number().int().min(10).max(500).optional(),
+      }),
+      annotations: { idempotentHint: true },
+    },
+    async ({ seed, index, suggestionId, maxResults, timeBudgetMs }) => {
+      try {
+        const doc = await loadOrCreate(store);
+        const layout = activeLayout(doc);
+        const response = handleSuggestRequest({
+          id: 'mcp-load-suggestion',
+          collection: doc.collection,
+          constraints: {
+            table: layout.table,
+            seed,
+            maxResults: maxResults ?? 8,
+            ...(timeBudgetMs !== undefined ? { timeBudgetMs } : {}),
+          },
+        });
+        if (response.error || !response.result) {
+          return error(response.error ?? 'Suggestion failed');
+        }
+        const chosen = suggestionId
+          ? response.result.layouts.find((item) => item.id === suggestionId)
+          : response.result.layouts[index ?? 0];
+        if (!chosen) return error('Suggestion not found for that seed');
+        const next = await mutate(store, (current) =>
+          replaceLayout(current, chosen.layout),
+        );
+        return text({
+          seed: response.result.seed,
+          suggestionId: chosen.id,
+          name: chosen.name,
+          layout: activeLayout(next),
+        });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not load suggestion');
+      }
+    },
+  );
+
   return server;
+}
+
+function applyMatchedRow(
+  doc: WorkspaceDocument,
+  row: { typeId?: string; productId?: string; quantity: number },
+  mode: 'set' | 'add',
+): WorkspaceDocument {
+  if (row.productId) {
+    const product = getCatalogProduct(row.productId);
+    if (!product) throw new Error(`Unknown product ${row.productId}`);
+    const existing =
+      doc.collection.products.find((item) => item.id === product.id)?.quantity ?? 0;
+    const quantity = mode === 'add' ? existing + row.quantity : row.quantity;
+    const nextProduct: CollectionProduct = {
+      id: product.id,
+      name: product.name,
+      typeId: product.typeId,
+      quantity,
+      brand: product.maker,
+      sku: product.itemNumber,
+      variant: 'catalog',
+    };
+    if (product.measured) {
+      nextProduct.measured = {
+        ...(product.measured.lengthMm !== undefined
+          ? { lengthMm: product.measured.lengthMm }
+          : {}),
+        ...(product.measured.radiusMm !== undefined
+          ? { radiusMm: product.measured.radiusMm }
+          : {}),
+        ...(product.measured.notes ? { notes: product.measured.notes } : {}),
+      };
+    }
+    return upsertCollectionProduct(doc, nextProduct);
+  }
+  if (!row.typeId) throw new Error('Matched row needs a typeId');
+  // Generic row only: counting branded pieces here would copy them into it.
+  const current = existingQuantity(doc, { typeId: row.typeId });
+  const quantity = mode === 'add' ? current + row.quantity : row.quantity;
+  return setCollectionQuantity(doc, row.typeId, quantity);
+}
+
+function applySetToCollection(
+  doc: WorkspaceDocument,
+  setId: string,
+  copies: number,
+  mode: 'set' | 'add',
+): WorkspaceDocument {
+  if (copies < 1) return doc;
+  let current = doc;
+  for (const piece of expandCatalogSet(setId, copies)) {
+    current = applyMatchedRow(
+      current,
+      {
+        typeId: piece.typeId,
+        quantity: piece.quantity,
+        ...(piece.productId ? { productId: piece.productId } : {}),
+      },
+      mode,
+    );
+  }
+  return current;
 }
 
 function existingQuantity(
