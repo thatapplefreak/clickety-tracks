@@ -9,20 +9,28 @@ const css = readFileSync(path.join(root, 'src/style.css'), 'utf8');
 const html = readFileSync(path.join(root, 'index.html'), 'utf8');
 
 const mediaBlock = (query: string) => {
-  const start = css.indexOf(query);
-  expect(start, `${query} exists`).toBeGreaterThan(-1);
-  let depth = 0;
-  let open = -1;
-  for (let i = start; i < css.length; i++) {
-    if (css[i] === '{') {
-      if (open === -1) open = i;
-      depth++;
-    } else if (css[i] === '}') {
-      depth--;
-      if (depth === 0 && open !== -1) return css.slice(start, i + 1);
+  const blocks: string[] = [];
+  let pos = 0;
+  while (true) {
+    const start = css.indexOf(query, pos);
+    if (start === -1) break;
+    let depth = 0;
+    let open = -1;
+    let i = start;
+    for (; i < css.length; i++) {
+      if (css[i] === '{') {
+        if (open === -1) open = i;
+        depth++;
+      } else if (css[i] === '}') {
+        depth--;
+        if (depth === 0 && open !== -1) break;
+      }
     }
+    blocks.push(css.slice(start, i + 1));
+    pos = i + 1;
   }
-  throw new Error(`Unclosed media block: ${query}`);
+  expect(blocks.length, query + ' exists').toBeGreaterThan(0);
+  return blocks.join(String.fromCharCode(10));
 };
 
 describe('mobile shell, safe areas, touch targets, and forced-colors', () => {
