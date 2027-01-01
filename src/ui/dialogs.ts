@@ -2,6 +2,15 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { el } from '../editor/dom';
 
+/** Remembers the focused element; the returned function focuses it again if it is still there. */
+function rememberFocus(): () => void {
+  const previous = document.activeElement;
+  return () => {
+    // focus() does nothing on an element that cannot take focus, such as a disabled button.
+    if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+  };
+}
+
 export function confirmDialog(
   host: HTMLElement,
   title: string,
@@ -16,9 +25,11 @@ export function confirmDialog(
     const row = el('div', { class: 'modal-actions' });
     const cancel = el('button', { type: 'button', class: 'ghost' }, 'Cancel');
     const ok = el('button', { type: 'button', class: 'primary' }, confirmLabel);
+    const restoreFocus = rememberFocus();
     const finish = (value: boolean) => {
       dialog.close();
       dialog.remove();
+      restoreFocus();
       resolve(value);
     };
     cancel.addEventListener('click', () => finish(false));
@@ -53,9 +64,11 @@ export function promptDialog(
     const cancel = el('button', { type: 'button', class: 'ghost' }, 'Cancel');
     const ok = el('button', { type: 'submit', class: 'primary' }, 'Save');
     const form = el('form', { method: 'dialog' });
+    const restoreFocus = rememberFocus();
     const finish = (next: string | null) => {
       dialog.close();
       dialog.remove();
+      restoreFocus();
       resolve(next);
     };
     cancel.addEventListener('click', () => finish(null));
