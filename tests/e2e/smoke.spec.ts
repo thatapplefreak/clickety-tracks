@@ -99,6 +99,9 @@ test('restores an exported layout on import', async ({ table }) => {
 });
 
 test('switches between the 2D and 3D views', async ({ page, table }) => {
+  // Machines without a GPU draw 3D slowly: allow more time, and use a small window.
+  test.slow();
+  await page.setViewportSize({ width: 1000, height: 560 });
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await expect(table.canvas3d).toBeVisible();
   await expect(table.canvas2d).toBeHidden();
@@ -120,6 +123,10 @@ test('fits the table again on resize until the view is zoomed', async ({
   page,
   table,
 }) => {
+  // Machines without a GPU can take a second to draw a 3D frame of this size, and a click
+  // waits for several. Allow more time, hold the train, and use the keyboard in 3D.
+  test.slow();
+  await table.pause();
   const pieces = await page.evaluate(() => window.__trainTable!.layout().pieces);
   const canvas = async () => (await table.canvas2d.boundingBox())!;
   /** Pixels for 100 mm of table. */
@@ -142,7 +149,7 @@ test('fits the table again on resize until the view is zoomed', async ({
   // Resized while the 2D view is hidden, it fits when it is shown again.
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await page.setViewportSize({ width: 1400, height: 900 });
-  await page.getByRole('button', { name: '2D', exact: true }).click();
+  await page.getByRole('button', { name: '2D', exact: true }).press('Enter');
   await expect.poll(scale).toBeCloseTo(wide, 1);
 
   await table.canvas2d.hover();
