@@ -31,6 +31,7 @@ import {
   iconButton,
   labeled,
   modalActions,
+  modalHeader,
   shortcutSections,
 } from './shell-dom';
 import {
@@ -47,6 +48,7 @@ import {
 
 export {
   clearStatus,
+  modalHeader,
   officialLine,
   setStatus,
   unconfirmedLine,
@@ -409,13 +411,13 @@ export function mountShell(root: HTMLElement): EditorDom {
   const help = el('dialog', { class: 'modal wide', 'data-help': '' });
   help.setAttribute('aria-labelledby', 'help-title');
   help.append(
-    el('h2', { id: 'help-title' }, 'Keyboard shortcuts'),
+    modalHeader('help-title', 'Keyboard shortcuts'),
     shortcutSections(),
     modalActions(button('close-help', 'Close', { class: 'primary' })),
   );
   const settings = el('dialog', { class: 'modal', 'data-settings': '' });
   settings.setAttribute('aria-labelledby', 'settings-title');
-  settings.append(el('h2', { id: 'settings-title' }, 'Settings'));
+  settings.append(modalHeader('settings-title', 'Settings'));
   const themeSelect = el('select', { 'data-theme': '', 'aria-label': 'Theme' });
   themeSelect.append(
     el('option', { value: 'warm' }, 'Light (warm wood)'),
@@ -487,7 +489,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   });
   const pasteReport = el('div', { class: 'paste-report', 'data-paste-report': '' });
   collectionDialog.append(
-    el('h2', { id: 'collection-title' }, 'Collection'),
+    modalHeader('collection-title', 'Collection'),
     el(
       'p',
       { class: 'muted' },
@@ -543,12 +545,12 @@ export function mountShell(root: HTMLElement): EditorDom {
     'data-suggest-results': '',
   });
   suggestDialog.append(
-    el('h2', { id: 'suggest-title' }, 'Layout suggestions'),
+    modalHeader('suggest-title', 'Layout suggestions'),
     suggestSize,
     goalBox,
     button('run-suggest', 'Find layouts', { class: 'primary' }),
     suggestResults,
-    modalActions(button('close-suggest', 'Close')),
+    modalActions(button('close-suggest', 'Close', { class: 'primary' })),
   );
 
   const setsDialog = el('dialog', { class: 'modal wide', 'data-sets': '' });
@@ -564,7 +566,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     el('p', { class: 'set-report', 'data-set-report': '', role: 'status' });
   collectionDialog.querySelector('[data-products]')!.after(setReport());
   setsDialog.append(
-    el('h2', { id: 'sets-title' }, 'Load a boxed set'),
+    modalHeader('sets-title', 'Load a boxed set'),
     el(
       'p',
       { class: 'muted' },
