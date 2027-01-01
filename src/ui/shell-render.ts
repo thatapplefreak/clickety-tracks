@@ -8,7 +8,12 @@ import type { TrainState, WorkspaceDocument } from '../layout/types';
 import { clear, el } from '../editor/dom';
 import { paletteRows } from './palette-model';
 import { genericOwned, productRows, setRows, type SetRow } from './collection-model';
-import { issueLabel } from './validation';
+import {
+  groupIssues,
+  piecesShort,
+  type EditorIssue,
+  type IssueGroup,
+} from './validation';
 import type { ShellState } from './shell';
 import { button, unconfirmedLine } from './shell-dom';
 import { pieceThumb } from './thumbs';
@@ -319,29 +324,63 @@ function setCard(row: SetRow): HTMLElement {
   return item;
 }
 
-export function renderIssues(host: HTMLElement, state: ShellState): void {
-  clear(host);
-  if (state.issues.length === 0) {
-    host.append(el('p', { class: 'muted' }, 'No layout checks to fix.'));
-    return;
-  }
-  const list = el('ul', { class: 'issue-items' });
-  for (const issue of state.issues.slice(0, 12)) {
-    const item = el('li');
-    const buttonEl = el(
+/** Rows shown per structural Checks group before a "+N more" note. */
+export const ISSUE_GROUP_CAP = 12;
+
+function issueRow(issue: EditorIssue): HTMLLIElement {
+  const item = el('li');
+  item.append(
+    el(
       'button',
       {
         type: 'button',
         'data-issue-piece': issue.pieceIds[0] ?? '',
         class: 'issue-button',
       },
-      `${issueLabel(issue.code)}: ${issue.message}`,
-    );
-    item.append(buttonEl);
-    list.append(item);
+      issue.message,
+    ),
+  );
+  return item;
+}
+
+function groupSummary(group: IssueGroup): string {
+  const count = group.issues.length;
+  if (group.code !== 'shortfall') return `${group.label} · ${count}`;
+  const short = piecesShort(group.issues);
+  return `${group.label} · ${count} ${count === 1 ? 'type' : 'types'} (${short} ${short === 1 ? 'piece' : 'pieces'} short)`;
+}
+
+/**
+ * Renders Checks as one `<details>` per issue group. Structural groups start
+ * open and are capped so a flood of shortages never hides them; "Not enough
+ * owned" starts collapsed at the bottom. A group the user opened or closed
+ * keeps that state across re-renders.
+ */
+export function renderIssues(host: HTMLElement, state: ShellState): void {
+  const wasOpen = new Map<string, boolean>();
+  for (const details of host.querySelectorAll<HTMLDetailsElement>('[data-issue-group]')) {
+    wasOpen.set(details.dataset.issueGroup ?? '', details.open);
   }
-  if (state.issues.length > 12) {
-    list.append(el('li', { class: 'muted' }, `${state.issues.length - 12} more`));
+  clear(host);
+  if (state.issues.length === 0) {
+    host.append(el('p', { class: 'muted' }, 'No layout checks to fix.'));
+    return;
   }
-  host.append(list);
+  for (const group of groupIssues(state.issues)) {
+    const structural = group.code !== 'shortfall';
+    const details = el('details', {
+      class: `issue-group ${group.severity}`,
+      'data-issue-group': group.code,
+    });
+    details.open = wasOpen.get(group.code) ?? structural;
+    details.append(el('summary', { class: 'issue-summary' }, groupSummary(group)));
+    const list = el('ul', { class: 'issue-items' });
+    const shown = structural ? group.issues.slice(0, ISSUE_GROUP_CAP) : group.issues;
+    for (const issue of shown) list.append(issueRow(issue));
+    const hidden = group.issues.length - shown.length;
+    if (hidden > 0)
+      list.append(el('li', { class: 'muted issue-more' }, `+${hidden} more`));
+    details.append(list);
+    host.append(details);
+  }
 }
