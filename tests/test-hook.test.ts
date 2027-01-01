@@ -51,7 +51,7 @@ function fakeApp() {
     trains: [createTrainOnLayout(layout, undefined, 0)!] as TrainState[],
     ui: { canvas, canvas3d: canvas },
     scene: { camera: flat },
-    scene3d: { camera: deep },
+    scene3d: { camera: deep } as { camera: THREE.Camera } | null,
   };
   return { app, hook: createTestHook(app as unknown as EditorRuntime) };
 }
@@ -89,6 +89,9 @@ describe('test hook', () => {
     expect(level.x).toBeCloseTo(300);
     expect(level.y).toBeCloseTo(150);
     expect(hook.worldToScreen(0, 0, 0).y).toBeGreaterThan(level.y);
+
+    app.scene3d = null;
+    expect(() => hook.worldToScreen(0, 0)).toThrow('still loading');
   });
 });
 

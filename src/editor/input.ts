@@ -259,7 +259,7 @@ export function bindInput(app: EditorRuntime): void {
   // The stage also changes size when a panel opens or the toolbar wraps.
   const resize = (): void => {
     app.scene.refitOnResize(app.layout());
-    app.scene3d.resize();
+    app.scene3d?.resize();
   };
   if (typeof ResizeObserver === 'undefined') {
     window.addEventListener('resize', resize);

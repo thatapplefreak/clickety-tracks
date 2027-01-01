@@ -49,6 +49,17 @@ export class TrainTable {
       .click();
   }
 
+  /** Switch to 3D and wait for the view, which loads the first time it is opened. */
+  async open3d(): Promise<void> {
+    await this.page.getByRole('button', { name: '3D', exact: true }).click();
+    await expect(this.canvas3d).toBeVisible();
+    await expect(this.page.locator('#view3d-slot')).toHaveAttribute(
+      'aria-busy',
+      'false',
+      { timeout: 30_000 },
+    );
+  }
+
   async clearTable(): Promise<void> {
     await this.layoutCommand('Clear table');
     await this.page
