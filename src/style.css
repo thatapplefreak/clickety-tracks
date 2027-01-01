@@ -122,6 +122,7 @@ select {
 .panel button,
 .train-dock button,
 .empty button,
+.modal button,
 .chip {
   min-height: 36px;
   border: 0;
@@ -266,6 +267,24 @@ select {
   width: 100%;
   height: 100%;
   touch-action: none;
+}
+
+.issue-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.wreck-badge {
+  position: absolute;
+  left: 12px;
+  top: 52px;
+  max-width: min(360px, 70%);
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #9b2c2c;
+  color: #fff8f4;
+  font-size: 0.85rem;
 }
 
 .hidden {
@@ -442,6 +461,74 @@ select {
   background: var(--panel);
   color: var(--ink);
   box-shadow: var(--shadow);
+}
+
+.modal.wide {
+  width: min(720px, 94vw);
+  max-height: 86vh;
+  overflow: auto;
+}
+
+.product-list,
+.suggest-results,
+.issue-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.product-row,
+.suggest-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.suggest-card {
+  grid-template-columns: 1fr;
+}
+
+.suggest-preview svg {
+  width: 100%;
+  height: 140px;
+  background: var(--stage);
+  border-radius: 8px;
+}
+
+.goal-sliders {
+  display: grid;
+  gap: 6px;
+}
+
+.issue-button {
+  width: 100%;
+  text-align: left;
+}
+
+.issue-items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.product-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.product-row {
+  grid-template-columns: 1fr auto auto;
+}
+
+.product-row a {
+  color: var(--accent);
 }
 
 .modal::backdrop {

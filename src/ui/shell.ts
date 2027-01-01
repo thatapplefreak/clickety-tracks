@@ -8,6 +8,10 @@ import type { UiPrefs } from './prefs';
 import { SHORTCUTS } from './shortcuts';
 import { pieceThumb } from './thumbs';
 import { ToastHost } from './toasts';
+import { genericOwned, productRows } from './collection-model';
+import { GOAL_SLIDERS, defaultGoals } from './suggest-view';
+import { issueLabel, type EditorIssue } from './validation';
+import { toppledCount } from './wreck-alerts';
 
 export interface ShellState {
   workspace: WorkspaceDocument;
@@ -23,11 +27,18 @@ export interface ShellState {
   prefs: UiPrefs;
   canUndo: boolean;
   canRedo: boolean;
+  issues: EditorIssue[];
+  productSearch: string;
 }
 
 export interface EditorDom {
   canvas: HTMLCanvasElement;
+  overlay: HTMLCanvasElement;
   canvas3d: HTMLCanvasElement;
+  pasteBox: HTMLTextAreaElement;
+  suggestResults: HTMLElement;
+  collectionDialog: HTMLDialogElement;
+  suggestDialog: HTMLDialogElement;
   view3dSlot: HTMLElement;
   fileInput: HTMLInputElement;
   playButton: HTMLButtonElement;
@@ -134,6 +145,8 @@ export function mountShell(root: HTMLElement): EditorDom {
       'aria-controls': 'inspect-panel',
       'aria-expanded': 'true',
     }),
+    button('open-collection', 'Collection'),
+    button('open-suggest', 'Suggest'),
     button('help', 'Shortcuts'),
     button('settings', 'Settings'),
   );
@@ -208,11 +221,31 @@ export function mountShell(root: HTMLElement): EditorDom {
     speedLabel,
     button('add-train', 'Add train'),
     button('remove-train', 'Remove train'),
-    button('rerail', 'Re-rail'),
+    button('rerail', 'Re-rail All'),
     button('toggle-switch', 'Toggle switch'),
   );
+  const wreckBadge = el('div', {
+    class: 'wreck-badge hidden',
+    'data-wreck-badge': '',
+    role: 'status',
+  });
+  const overlay = el('canvas', {
+    class: 'issue-overlay',
+    'data-issue-overlay': '',
+    'aria-hidden': 'true',
+  });
   const toastRoot = el('div', { class: 'toasts', 'aria-live': 'polite' });
-  stage.append(canvas, view3dSlot, empty, hint, dock, status, toastRoot);
+  stage.append(
+    canvas,
+    overlay,
+    view3dSlot,
+    empty,
+    hint,
+    dock,
+    wreckBadge,
+    status,
+    toastRoot,
+  );
 
   const right = el('aside', {
     class: 'panel inspect',
@@ -222,6 +255,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   const inspector = el('div', { class: 'inspector-actions', 'data-inspector': '' });
   const trainsBox = el('div', { 'data-trains': '' });
   const usage = el('div', { class: 'usage', 'data-usage': '' });
+  const issuesBox = el('div', { class: 'issue-list', 'data-issues': '' });
   const tableFields = el('div', { class: 'table-size' });
   const widthInput = el('input', {
     type: 'number',
@@ -250,10 +284,13 @@ export function mountShell(root: HTMLElement): EditorDom {
     inspector,
     el('h2', {}, 'Trains'),
     trainsBox,
+    el('h2', {}, 'Checks'),
+    issuesBox,
     tableFields,
     el('h2', {}, 'My collection'),
     el('p', { class: 'muted' }, 'Used / owned. Over-used pieces are marked.'),
     usage,
+    button('open-collection', 'Edit products'),
   );
 
   const workspace = el('div', { class: 'workspace' });
@@ -303,8 +340,96 @@ export function mountShell(root: HTMLElement): EditorDom {
   }
   onboarding.append(button('dismiss-onboarding', 'Start building', { class: 'primary' }));
 
+  const collectionDialog = el('dialog', {
+    class: 'modal wide',
+    'data-collection': '',
+  });
+  collectionDialog.setAttribute('aria-labelledby', 'collection-title');
+  const productSearch = el('input', {
+    type: 'search',
+    'data-product-search': '',
+    placeholder: 'Search maker, name, or item number',
+    'aria-label': 'Search products',
+  });
+  const productList = el('div', { class: 'product-list', 'data-products': '' });
+  const pasteBox = el('textarea', {
+    'data-paste': '',
+    rows: '5',
+    placeholder: '12 long straight\n4 curve\n2 x 33341',
+    'aria-label': 'Paste a collection list',
+  });
+  const pasteReport = el('div', { class: 'paste-report', 'data-paste-report': '' });
+  collectionDialog.append(
+    el('h2', { id: 'collection-title' }, 'Collection'),
+    el(
+      'p',
+      { class: 'muted' },
+      'Quantities are stored by product. Maker, item name, and item number are plain text. Generic types stay available when a product is not listed.',
+    ),
+    productSearch,
+    productList,
+    el('h3', {}, 'Paste a list'),
+    pasteBox,
+    button('import-paste', 'Add matched lines'),
+    pasteReport,
+    button('close-collection', 'Done'),
+  );
+
+  const suggestDialog = el('dialog', { class: 'modal wide', 'data-suggest': '' });
+  suggestDialog.setAttribute('aria-labelledby', 'suggest-title');
+  const suggestWidth = el('input', {
+    type: 'number',
+    min: '400',
+    max: '4000',
+    'data-suggest-width': '',
+    'aria-label': 'Suggestion table width',
+  });
+  const suggestDepth = el('input', {
+    type: 'number',
+    min: '400',
+    max: '4000',
+    'data-suggest-depth': '',
+    'aria-label': 'Suggestion table depth',
+  });
+  const goalBox = el('div', { class: 'goal-sliders' });
+  const goals = defaultGoals();
+  for (const goal of GOAL_SLIDERS) {
+    const slider = el('input', {
+      type: 'range',
+      min: '0',
+      max: '2',
+      step: '0.1',
+      value: String(goals[goal.key]),
+      'data-goal': goal.key,
+      'aria-label': goal.label,
+    });
+    goalBox.append(labeled(goal.label, slider));
+  }
+  const suggestResults = el('div', {
+    class: 'suggest-results',
+    'data-suggest-results': '',
+  });
+  suggestDialog.append(
+    el('h2', { id: 'suggest-title' }, 'Layout suggestions'),
+    labeled('Width mm', suggestWidth),
+    labeled('Depth mm', suggestDepth),
+    goalBox,
+    button('run-suggest', 'Find layouts', { class: 'primary' }),
+    suggestResults,
+    button('close-suggest', 'Close'),
+  );
+
   const shell = el('div', { class: 'shell' });
-  shell.append(skip, top, workspace, help, settings, onboarding);
+  shell.append(
+    skip,
+    top,
+    workspace,
+    help,
+    settings,
+    onboarding,
+    collectionDialog,
+    suggestDialog,
+  );
   root.replaceChildren(shell);
 
   const toast = new ToastHost(toastRoot);
@@ -315,6 +440,15 @@ export function mountShell(root: HTMLElement): EditorDom {
     renderInspector(inspector, state);
     renderTrains(trainsBox, state);
     renderUsage(usage, state);
+    renderProducts(productList, state);
+    renderIssues(issuesBox, state);
+    const toppled = toppledCount(state.trains);
+    wreckBadge.classList.toggle('hidden', toppled === 0);
+    wreckBadge.textContent =
+      toppled === 1
+        ? '1 train is off the track. Click it to re-rail.'
+        : `${toppled} trains are off the track. Click one, or use Re-rail All.`;
+    overlay.classList.toggle('hidden', state.view3d);
     playButton.textContent = state.playing ? 'Pause' : 'Play';
     playButton.setAttribute('aria-pressed', state.playing ? 'true' : 'false');
     speedInput.value = String(state.speedMmS);
@@ -369,7 +503,12 @@ export function mountShell(root: HTMLElement): EditorDom {
 
   return {
     canvas,
+    overlay,
     canvas3d,
+    pasteBox,
+    suggestResults,
+    collectionDialog,
+    suggestDialog,
     view3dSlot,
     fileInput,
     playButton,
@@ -522,7 +661,7 @@ function renderUsage(host: HTMLElement, state: ShellState): void {
   clear(host);
   const table = el('table', { class: 'usage-table' });
   const head = el('tr');
-  head.append(el('th', {}, 'Piece'), el('th', {}, 'Used'), el('th', {}, 'Own'));
+  head.append(el('th', {}, 'Piece'), el('th', {}, 'Used'), el('th', {}, 'Generic'));
   table.append(head);
   for (const row of paletteRows(state.layout, state.workspace.collection, {
     search: '',
@@ -534,15 +673,96 @@ function renderUsage(host: HTMLElement, state: ShellState): void {
       'data-qty': row.piece.id,
       type: 'number',
       min: '0',
-      value: String(row.owned),
-      'aria-label': `Owned ${row.piece.name}`,
+      value: String(genericOwned(state.workspace.collection, row.piece.id)),
+      'aria-label': `Generic owned ${row.piece.name}`,
     });
     const own = el('td');
     own.append(input);
-    tr.append(el('td', {}, row.piece.name), el('td', {}, String(row.used)), own);
+    tr.append(
+      el('td', {}, row.piece.name),
+      el('td', {}, `${row.used}/${row.owned}`),
+      own,
+    );
     table.append(tr);
   }
   host.append(table);
+}
+
+function renderProducts(host: HTMLElement, state: ShellState): void {
+  if (
+    document.activeElement?.closest('[data-products]') &&
+    document.activeElement instanceof HTMLInputElement
+  ) {
+    return;
+  }
+  clear(host);
+  const rows = productRows(state.workspace.collection, state.productSearch);
+  if (rows.length === 0) {
+    host.append(
+      el(
+        'p',
+        { class: 'muted' },
+        state.productSearch
+          ? 'No products match that search.'
+          : 'Search to add a product, or paste a list below.',
+      ),
+    );
+    return;
+  }
+  for (const row of rows) {
+    const item = el('div', { class: 'product-row' });
+    const text = el('div', { class: 'product-text' });
+    text.append(
+      el('span', {}, row.maker),
+      el('span', {}, row.name),
+      el('span', {}, row.itemNumber),
+    );
+    const link = el(
+      'a',
+      {
+        href: row.wikiUrl,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      },
+      'Reference',
+    );
+    const input = el('input', {
+      type: 'number',
+      min: '0',
+      value: String(row.quantity),
+      'data-product-qty': row.productId,
+      'aria-label': `Owned ${row.maker} ${row.name} ${row.itemNumber}`,
+    });
+    item.append(text, link, input);
+    host.append(item);
+  }
+}
+
+function renderIssues(host: HTMLElement, state: ShellState): void {
+  clear(host);
+  if (state.issues.length === 0) {
+    host.append(el('p', { class: 'muted' }, 'No layout checks to fix.'));
+    return;
+  }
+  const list = el('ul', { class: 'issue-items' });
+  for (const issue of state.issues.slice(0, 12)) {
+    const item = el('li');
+    const buttonEl = el(
+      'button',
+      {
+        type: 'button',
+        'data-issue-piece': issue.pieceIds[0] ?? '',
+        class: 'issue-button',
+      },
+      `${issueLabel(issue.code)}: ${issue.message}`,
+    );
+    item.append(buttonEl);
+    list.append(item);
+  }
+  if (state.issues.length > 12) {
+    list.append(el('li', { class: 'muted' }, `${state.issues.length - 12} more`));
+  }
+  host.append(list);
 }
 
 export function setStatus(
