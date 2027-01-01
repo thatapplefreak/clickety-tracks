@@ -398,7 +398,7 @@ export class EditorRuntime {
         selectedId: this.selectedId,
         ghost: this.ghost,
         snapOk: this.snapOk,
-        events: this.lastEvents,
+        events: this.lastEvents.filter((event) => event.type !== 'couple'),
       });
     } else {
       this.scene.render(this.layout(), this.selectedId, this.ghost, this.snapOk, drawn);
