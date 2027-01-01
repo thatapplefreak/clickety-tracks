@@ -61,6 +61,23 @@ describe('pose to mesh transforms', () => {
     expect(mesh.scaleZ).toBe(-1);
   });
 
+  it('rolls a toppled engine onto its side', async () => {
+    const { applyConsistPose, createEngineMesh } =
+      await import('../src/render3d/trainMesh');
+    const group = createEngineMesh(0x3d6ea8);
+    applyConsistPose(group, {
+      kind: 'engine',
+      x: 0,
+      y: 0,
+      z: 0,
+      heading: 0,
+      roll: Math.PI / 2,
+      squash: 0.58,
+    });
+    expect(group.rotation.x).toBeCloseTo(Math.PI / 2);
+    expect(group.scale.y).toBeGreaterThan(0.9);
+  });
+
   it('drops a toppled consist toward half its width', () => {
     const upright = consistCenterHeight(0, 28, 32, 0);
     const side = consistCenterHeight(0, 28, 32, Math.PI / 2);
