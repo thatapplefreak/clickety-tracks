@@ -20,7 +20,8 @@ src/
   commands/      Shared mutations used by the editor and MCP
   train/         Path follower, path history, grade and collision helpers
   persist/       Async store interface, localStorage, IndexedDB
-  editor/        2D scene, view-only 3D scene, app wiring
+  editor/        2D scene, 3D mount, app wiring
+  render3d/      Three.js 3D view: track meshes, trains, camera, 3D editing
   ui/            Toolbar, palette, inspector, dialogs, theme, layout chrome
   main.ts        Browser entry
 mcp/
@@ -64,7 +65,7 @@ Ramp connectors store z and pitch. The 2D view shades the ramp from low to high 
 
 ## 3D view
 
-**3D view** switches to a view-only Three.js scene of the same millimetre poses: table, track boxes with grooves, pegs and sockets, ramps with real rise, buildings, and the running trains. OrbitControls rotate and zoom. Editing stays in the 2D view.
+**3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Orbit, pan, and zoom use OrbitControls. Pieces can be selected, moved, snap-placed, rotated, and deleted in 3D through the shared command layer. Topple animation follows `TrainState.motion` and `WreckPose`, and uses derail/crash impact speed when the host passes simulation events.
 
 Engines are generic blocks with a plain grey front. No faces, logos, or brand marks.
 
@@ -109,7 +110,6 @@ Close loop now checks gender, heading, and height, spreads the gap along the con
 
 ## Known limits
 
-- 3D is view-only
 - Collision avoidance stops the trailing train; it does not reroute
 - Measured collection dimensions are stored, not yet meshed
 - Close loop nudges pieces rather than solving a full flex system
