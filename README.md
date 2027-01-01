@@ -33,7 +33,7 @@ The browser tests need Chromium. Install it once with `npx playwright install ch
 
 ## Using the editor
 
-1. An empty table shows sample layouts: oval, figure-8, ramp rise, ramp to bridge, over and under, tunnel under bridge, or a blank table. Replacing a layout asks for confirmation.
+1. A first visit opens a sample with two trains running and a short welcome card. **Settings** can show the card again. An empty table offers more samples: oval, figure-8, ramp rise, ramp to bridge, over and under, tunnel under bridge, or a blank table. Replacing a layout asks for confirmation.
 2. Search or filter the piece palette, then click a piece and click the table. Thumbnails show peg and socket ends. A peg snaps only to a socket. Male-male or female-female needs an adapter.
 3. Select a piece to drag, rotate 45°, reverse ends, flip, or delete. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour. Double-click a switch, or press `T`, to toggle it.
 4. If a loop almost meets, click **Close loop**.
@@ -42,11 +42,12 @@ The browser tests need Chromium. Install it once with `npx playwright install ch
 7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`. Select, drag, snap-place, rotate, and delete pieces there; 2D and 3D stay in sync.
 8. Place a station, shed, or stop from **Table objects**. Placement outside the table is refused.
 9. The collection panel shows used versus owned counts and warns when the layout uses more than you own.
-10. Create, rename, duplicate, and delete layouts from the toolbar. Table width and depth are in the inspector.
-11. Work saves to IndexedDB. **Export** / **Import** move a workspace. **Undo** and **Redo** are on the toolbar.
-12. **Reload MCP** loads `data/workspace.json` while the dev server is running.
+10. **Load a set** adds the track from a boxed set to your collection. An **Unconfirmed** badge marks sets whose contents are not fully known; hover it for the reason.
+11. Create, rename, duplicate, clear, and delete layouts from the **Layout** menu. Table width and depth are in the inspector.
+12. Work saves to IndexedDB. **Export** / **Import** in the **Layout** menu move a workspace. **Undo** and **Redo** are on the toolbar.
+13. **Reload MCP** in the **Layout** menu loads `data/workspace.json` while the dev server is running.
 
-Keyboard shortcuts are ignored while a field is focused. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `Delete` remove, `Esc` cancel placement, Space play/pause, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo.
+Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `Delete` remove, `Esc` cancel placement, Space play/pause, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo.
 
 ## MCP server
 
