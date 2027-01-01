@@ -231,6 +231,23 @@ describe('MCP tools', () => {
     });
   });
 
+  it('joins both ends of the piece that completes a loop', async () => {
+    await withClient(async (client) => {
+      const call = async (name: string, args: Record<string, unknown>) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+      await call('create_layout', { name: 'Loop' });
+      await call('place_piece', { typeId: 'straight_long' });
+      const turn = Array.from({ length: 4 }, () => 'curve_large');
+      await call('attach_chain', { typeIds: [...turn, 'straight_long', ...turn] });
+      const open = await call('list_open_connectors', {});
+      expect(open.data.open).toEqual([]);
+      const layout = await call('get_layout', {});
+      expect(layout.data.connections).toHaveLength(10);
+      // Older scripts still finish by asking for this.
+      expect((await call('close_loop', {})).isError).toBe(false);
+    });
+  });
+
   it('sets switches and attaches a connector chain', async () => {
     await withClient(async (client) => {
       await client.callTool({

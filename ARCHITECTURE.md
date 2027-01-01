@@ -59,13 +59,15 @@ A male peg only mates with a female socket. Connections also require connector h
 
 The 2D view draws a peg with a visible neck and outline, and a socket as a dark hole with a rim. A joined peg sits in the socket so the male/female pair still reads at normal zoom.
 
+In the 2D scene, z is height above the table in millimetres, so the depth test draws higher track and trains on top. Table objects are drawn a little above their own height (`OBJECT_LIFT_MM`): over track on the table, under trains and raised track. Trains and track under higher track, and track under an object, are drawn a second time, faded, with a depth test that passes only where they are hidden. Where tracks cross, a click picks the top one.
+
 ## Ramps and elevation
 
 Ramp connectors store z and pitch. A descending ramp is the same piece flipped: connector `z` becomes `rise - z`. The 2D view shades the ramp from low to high and labels both ends from the world heights. A climbing train runs at about 55% speed; a descending train runs a little faster. Bridges, risers, and tunnels use the same joint height check. Grade-separated crossings do not count as overlaps or crashes. `validateLayout` reports open ends, gender mismatches, unsupported elevated pieces, overlaps, off-table pieces, and collection shortfalls; the issue shape is in `docs/VALIDATION.md`.
 
 ## 3D view
 
-**3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Orbit, pan, and zoom use OrbitControls, held above the table. The default view fits the layout to the canvas shape and fits it again on resize until the user moves it, and whenever the table size changes (`camera.ts`). Shadows are drawn again only when track, scenery, the ghost, or a train changes.
+**3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Its code is a separate chunk that `EditorRuntime` imports the first time 3D is opened, so `scene3d` is null until then (see `PERFORMANCE.md`). Orbit, pan, and zoom use OrbitControls, held above the table. The default view fits the layout to the canvas shape and fits it again on resize until the user moves it, and whenever the table size changes (`camera.ts`). Shadows are drawn again only when track, scenery, the ghost, or a train changes.
 
 Toy models are code, not files. `model.ts` merges painted wooden parts into one geometry with vertex colours; `scenery.ts` has the table objects, `structures.ts` what belongs to a track piece (tunnels, bridge sides, riser blocks, platforms, sheds), and `trainMesh.ts` the vehicles. Everything solid shares one material with a generated grain texture, and models are cached by shape. `batch.ts` draws equal meshes as instances, while the hidden per-piece meshes only answer to picking. Table objects are listed in `src/layout/objects.ts`; each entry needs a model of the same id in `scenery.ts`.
 
@@ -89,7 +91,7 @@ Each frame, `driveTrain` in `src/train/sim.ts` walks the track ahead and picks a
 
 Stations, sheds, stops, trees, and hills can be placed on the table. Placement is refused outside the table bounds, and the table rectangle is drawn in the 2D view.
 
-Pieces and objects share `EditorRuntime.selectedId`. In 2D, `pickAt` in `src/editor/pick.ts` picks an object over track on the table, and raised track over an object, as they are drawn. In 3D the nearest mesh under the pointer wins. `src/editor/objects.ts` has the edits, each one undo step.
+Pieces and objects share `EditorRuntime.selectedId`. In 2D, `pickAt` in `src/editor/pick.ts` compares the same heights, so an object is picked over track on the table and raised track over an object, as they are drawn. In 3D the nearest mesh under the pointer wins. `src/editor/objects.ts` has the edits, each one undo step.
 
 Trains ignore objects. Tunnels are track pieces, not objects: one laid over joined track leaves the joints as they were, so trains still run through (`rebuildConnections` keeps joints that hold). `validateLayout` does not report the tunnel's own ends or its overlap there (`tunnelsOverTrack`).
 
@@ -127,12 +129,12 @@ This repository does not deploy that Worker.
 
 ## Review fixes
 
-Close loop now checks gender, heading, and height, spreads the gap along the connected chain, and reports failure unless the joint exists. Path history records sub-millimetre steps. Undo restores either the layout or the collection, not both, and does not rewind revisions. Version 1 migration starts from an empty collection, keeps stored connections, and validates the result. MCP writes are serialized and validated. IndexedDB saves no longer also fill localStorage. Geometry is stored once in a catalog snapshot.
+Placing or moving a piece runs `autoConnect` (`src/layout/closeLoop.ts`), which checks gender, heading, and height, spreads a gap of up to 3 mm a joint along the connected chain, and changes nothing unless the new joint forms and every old one holds. The editor has no Close loop button; the MCP keeps `close_loop`. Path history records sub-millimetre steps. Undo restores either the layout or the collection, not both, and does not rewind revisions. Version 1 migration starts from an empty collection, keeps stored connections, and validates the result. MCP writes are serialized and validated. IndexedDB saves no longer also fill localStorage. Geometry is stored once in a catalog snapshot.
 
 ## Known limits
 
 - Safe running does not plan ahead, so trains that follow set switches can block each other
 - Measured collection dimensions are stored, not yet meshed
-- Close loop nudges pieces rather than solving a full flex system
+- Auto-connect nudges pieces rather than solving a full flex system
 - The 4-way turntable models two alignments, not a seven-way deck
 - IKEA and inch lengths are separate types; mixed loops still depend on joint play
