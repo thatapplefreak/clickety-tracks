@@ -6,7 +6,7 @@ import {
   TRACK_HEIGHT_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
-import { geometryOf } from '../catalog/geometry';
+import { geometryOf, underpassOf } from '../catalog/geometry';
 import { routeLength } from '../geometry/paths';
 import type { PlacedPiece } from '../layout/types';
 import { localHeightAt } from './elevation';
@@ -85,9 +85,12 @@ function shapeOf(points: [number, number][]): THREE.Shape {
   return new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
 }
 
-/** Plain wood from a side outline up into the track, as wide as the track. */
+/**
+ * Plain wood from a side outline up into the track. It is a hair narrower than the
+ * track, or their sides would flicker where they overlap.
+ */
 function solidUnder(side: [number, number][]): Part {
-  return board(shapeOf(side), DECK_HALF_MM * 2, PAINT.beech, {}, 0);
+  return board(shapeOf(side), DECK_HALF_MM * 2 - 0.6, PAINT.beech, {}, 0);
 }
 
 /** Solid wooden hill with a small round-topped opening. */
@@ -513,7 +516,7 @@ function buildParts(piece: PlacedPiece): Part[] | null {
     case 'ramp':
       if (geometry.peakMm !== undefined) return hillTrackParts(length, heightAt);
       // An end ramp is a solid wedge.
-      return (geometry.riseMm ?? 0) > TRACK_HEIGHT_MM
+      return underpassOf(piece) === undefined
         ? null
         : [solidUnder(bumpSide(length, heightAt, []))];
     case 'bridge':

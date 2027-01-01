@@ -19,6 +19,7 @@ export function snapshotGeometry(type: PieceType): PieceGeometry {
   if (type.defaultSwitch) geometry.defaultSwitch = type.defaultSwitch;
   if (type.riseMm !== undefined) geometry.riseMm = type.riseMm;
   if (type.peakMm !== undefined) geometry.peakMm = type.peakMm;
+  if (type.steepJoint) geometry.steepJoint = true;
   if (type.underpass !== undefined) {
     geometry.underpass = type.underpass && { ...type.underpass };
   }

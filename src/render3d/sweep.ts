@@ -35,6 +35,14 @@ function frameAt(sample: ElevatedSample): Frame {
   };
 }
 
+/** Frame for an end of the wood, which is cut straight down even where it is steep. */
+function endFrameAt(sample: ElevatedSample): Frame {
+  return {
+    ...frameAt(sample),
+    up: new THREE.Vector3(0, 1 / Math.cos(sample.pitch), 0),
+  };
+}
+
 function vertex(frame: Frame, point: ProfilePoint): THREE.Vector3 {
   return frame.origin
     .clone()
@@ -63,7 +71,9 @@ export function sweepTrack(
   finish: TrackFinish = WOOD_FINISH,
 ): THREE.BufferGeometry {
   const profile = trackProfile();
-  const frames = samples.map(frameAt);
+  const frames = samples.map((sample, i) =>
+    i === 0 || i === samples.length - 1 ? endFrameAt(sample) : frameAt(sample),
+  );
   const positions: number[] = [];
   const colors: number[] = [];
   const uvs: number[] = [];

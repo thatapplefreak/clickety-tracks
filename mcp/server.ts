@@ -39,6 +39,12 @@ import { activeLayout, emptyLayout, replaceActiveLayout } from '../src/layout/do
 import { unusedConnectors } from '../src/layout/graph';
 import { validateLayout } from '../src/layout/validate';
 import { geometryOf } from '../src/catalog/geometry';
+import {
+  worldConnector,
+  worldConnectors,
+  type WorldConnector,
+} from '../src/geometry/pose';
+import { makePlacedPiece } from '../src/layout/piece';
 import { handleSuggestRequest } from '../src/suggest';
 import { uncoupleDef } from '../src/train/couple';
 import { setSafeRunning, setTrainOptions, speedName } from '../src/train/roster';
@@ -103,14 +109,29 @@ function runningOptions(layout: Layout) {
   };
 }
 
-function inferMovingConnector(typeId: string, targetGender: 'male' | 'female'): string {
+/**
+ * First opposite-gender end, or the one at the target's height when a piece has several,
+ * so a short ramp goes up to a hill with its high end and out to flat track with its low.
+ */
+function inferMovingConnector(
+  typeId: string,
+  target: WorldConnector,
+  flipped = false,
+): string {
   const type = tryGetPieceType(typeId);
   if (!type) throw new Error(`Unknown piece type ${typeId}`);
-  const match = type.connectors.find((connector) => connector.gender !== targetGender);
+  const piece = makePlacedPiece(typeId, { x: 0, y: 0, flipped });
+  const gapOf = (end: WorldConnector) => Math.abs(end.z - target.z);
+  const match = worldConnectors(piece, type)
+    .filter((end) => end.gender !== target.gender)
+    .reduce<WorldConnector | null>(
+      (best, end) => (best && gapOf(best) <= gapOf(end) ? best : end),
+      null,
+    );
   if (!match) {
     throw new Error(`No opposite-gender connector on ${typeId}; add an adapter`);
   }
-  return match.id;
+  return match.connectorId;
 }
 
 export function createServer(
@@ -513,7 +534,7 @@ export function createServer(
     {
       title: 'Attach piece',
       description:
-        'Attach a new piece to a specific open connector. Male only joins female. movingConnectorId is optional: the first opposite-gender connector is used. No coordinates are required.',
+        'Attach a new piece to a specific open connector. Male only joins female. movingConnectorId is optional: the first opposite-gender connector is used, or the one at the same height on a short hill ramp. A hill needs an end ramp at each end: ramp_hill_end is male at both ends, and ramp_hill_end_female joins a male end of flat track. No coordinates are required.',
       inputSchema: z.object({
         typeId: z.string(),
         targetPieceId: z.string(),
@@ -534,7 +555,11 @@ export function createServer(
           if (!targetConnector) throw new Error('Unknown connector');
           const movingConnectorId =
             args.movingConnectorId ??
-            inferMovingConnector(args.typeId, targetConnector.gender);
+            inferMovingConnector(
+              args.typeId,
+              worldConnector(target, targetConnector),
+              args.flipped,
+            );
           return attachPiece(
             doc,
             args.typeId,
@@ -631,7 +656,7 @@ export function createServer(
               typeId,
               pieceId,
               connectorId,
-              inferMovingConnector(typeId, targetConnector.gender),
+              inferMovingConnector(typeId, worldConnector(target, targetConnector)),
             );
             const placed = activeLayout(current).pieces.at(-1);
             if (!placed) throw new Error('Attach failed');

@@ -55,7 +55,8 @@
  *   (182 + 20 = 202, 90 + 20 = 110, 180 + 20 = 200, 185 + 20 = 205).
  * - End-ramp rise is not published; 12 mm (one track height) is assumed.
  * - Ascending track is level at both ends with a smooth S-curve between them. The
- *   hill and stone bridge are smooth bumps whose sizes are estimated from photos.
+ *   stone bridge is a smooth bump. A hill is an arch between two short end ramps, all
+ *   as steep as each other where they meet. Their sizes are estimated from photos.
  * - Real joints flex; snapping therefore allows a few millimetres of slop,
  *   then writes an exact mate so the graph stays consistent.
  */
@@ -148,7 +149,14 @@ export const LIFTING_BRIDGE_OPENING_MM = { fromMm: -20, toMm: 62 };
 /** Gap between the two blocks of a riser. Track and an engine fit through it. */
 export const RISER_OPENING_MM = 48;
 export const HILL_LENGTH_MM = STRAIGHT_LONG_MM;
+/** Height of the first hill piece, which stood on the table without end ramps. */
 export const HILL_RISE_MM = 36;
+/** A hill's short end ramp, and the height where it meets the hill. */
+export const HILL_RAMP_LENGTH_MM = STRAIGHT_HALF_MM;
+export const HILL_RAMP_RISE_MM = 18;
+/** Height of the hill's middle above its ends, so that it starts as steep as its ramp. */
+export const HILL_ARCH_RISE_MM =
+  (HILL_RAMP_RISE_MM * HILL_LENGTH_MM) / (2 * HILL_RAMP_LENGTH_MM);
 export const ADAPTER_2IN_MM = STRAIGHT_2IN_MM;
 export const STATION_TRACK_MM = STRAIGHT_MEDIUM_MM;
 export const ENGINE_SHED_TRACK_MM = STRAIGHT_MEDIUM_MM;

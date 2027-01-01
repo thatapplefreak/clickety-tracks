@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  HILL_ARCH_RISE_MM,
   HILL_LENGTH_MM,
+  HILL_RAMP_LENGTH_MM,
+  HILL_RAMP_RISE_MM,
   HILL_RISE_MM,
   RAMP_RISE_MM,
   STONE_BRIDGE_RISE_MM,
@@ -8,6 +11,7 @@ import {
 import { geometryOf } from '../src/catalog/geometry';
 import { worldConnectors } from '../src/geometry/pose';
 import { profileHeight, profilePitch } from '../src/geometry/profile';
+import { emptyCollection, usageRows } from '../src/layout/collection';
 import { rebuildConnections } from '../src/layout/connections';
 import {
   createWorkspace,
@@ -16,10 +20,16 @@ import {
   serializeWorkspace,
 } from '../src/layout/document';
 import { isSupported, pieceHeightMm } from '../src/layout/elevation';
+import { unusedConnectors } from '../src/layout/graph';
 import { makePlacedPiece } from '../src/layout/piece';
+import { findSnap } from '../src/layout/snap';
+import type { Layout, PlacedPiece, WorkspaceDocument } from '../src/layout/types';
 import { validateLayout } from '../src/layout/validate';
 import { pieceSamples } from '../src/suggest/validate';
-import { createTrainOnLayout, poseOnTrain } from '../src/train/follower';
+import { localHeightAt, pitchAt } from '../src/render3d/elevation';
+import { advanceTrain, createTrainOnLayout, poseOnTrain } from '../src/train/follower';
+import { atOpenEnd } from '../src/train/wreck';
+import { overuseWarnings, paletteRows } from '../src/ui/palette-model';
 
 const ramp = { startMm: 0, endMm: 64 };
 const hill = { startMm: 0, endMm: 0, peakMm: 36 };
@@ -49,6 +59,9 @@ describe('side profiles', () => {
   it.each([
     ['ramp', ramp],
     ['hill', hill],
+    ['hill arch', { startMm: 18, endMm: 18, peakMm: 27, steepJoint: true }],
+    ['hill ramp', { startMm: 0, endMm: 18, steepJoint: true }],
+    ['hill ramp down', { startMm: 18, endMm: 0, steepJoint: true }],
   ])('has a pitch that matches the heights of a %s', (_name, profile) => {
     for (const t of shares.slice(1, -1)) {
       const climb = profileHeight(profile, t + 1e-4) - profileHeight(profile, t - 1e-4);
@@ -61,33 +74,178 @@ describe('side profiles', () => {
 });
 
 describe('hill pieces', () => {
-  const placed = makePlacedPiece('ramp_hill', { id: 'hill', x: 0, y: 0 });
+  const place = (typeId: string, id: string, x: number, pose = {}) =>
+    makePlacedPiece(typeId, { id, x, y: 0, ...pose });
+  const arch = place('ramp_hill_arch', 'hill', 0);
+  const bumpEnd = HILL_LENGTH_MM / 2 + HILL_RAMP_LENGTH_MM;
+  /** Flat track, a ramp, the hill, a ramp, and flat track, as in a loop. */
+  const bump = [
+    place('straight_long', 'before', -bumpEnd - 108),
+    place('ramp_hill_end_female', 'up', -bumpEnd + 36),
+    arch,
+    place('ramp_hill_end', 'down', bumpEnd - 36, { rotation: Math.PI }),
+    place('straight_long', 'after', bumpEnd + 108),
+  ];
+  const top = HILL_RAMP_RISE_MM + HILL_ARCH_RISE_MM;
+  const layoutOf = (pieces: PlacedPiece[]): Layout => ({
+    ...emptyLayout('Hill'),
+    pieces,
+    connections: rebuildConnections(pieces),
+  });
 
-  it('has both ends at table height and its top in the middle', () => {
-    expect(worldConnectors(placed, geometryOf(placed)).map((end) => end.z)).toEqual([
-      0, 0,
+  it('has a hill with two sockets, and ramps with a peg for them', () => {
+    const endsOf = (piece: PlacedPiece) =>
+      worldConnectors(piece, geometryOf(piece)).map((end) => [end.gender, end.z]);
+    expect(endsOf(arch)).toEqual([
+      ['female', HILL_RAMP_RISE_MM],
+      ['female', HILL_RAMP_RISE_MM],
     ]);
-    expect(pieceHeightMm(placed)).toBe(HILL_RISE_MM);
-    expect(Math.max(...pieceSamples(placed).map((at) => at.z))).toBeGreaterThan(
-      HILL_RISE_MM - 1,
-    );
-    expect(isSupported({ ...emptyLayout('Hill'), pieces: [placed] }, placed)).toBe(true);
+    expect(endsOf(place('ramp_hill_end', 'ramp', 0))).toEqual([
+      ['male', 0],
+      ['male', HILL_RAMP_RISE_MM],
+    ]);
+    expect(endsOf(place('ramp_hill_end_female', 'ramp', 0))).toEqual([
+      ['female', 0],
+      ['male', HILL_RAMP_RISE_MM],
+    ]);
+    expect(pieceHeightMm(arch)).toBe(top);
+    expect(Math.max(...pieceSamples(arch).map((at) => at.z))).toBeGreaterThan(top - 1);
+    expect(isSupported(layoutOf([arch]), arch)).toBe(true);
   });
 
-  it('carries a train over the top', () => {
-    const layout = { ...emptyLayout('Hill'), pieces: [placed] };
-    const train = createTrainOnLayout(layout)!;
-    const heightAt = (distanceMm: number) =>
-      poseOnTrain(layout, { ...train, distanceMm })!.z;
-    expect(heightAt(0)).toBe(0);
-    expect(heightAt(HILL_LENGTH_MM / 2)).toBeCloseTo(HILL_RISE_MM);
-    expect(heightAt(HILL_LENGTH_MM)).toBeCloseTo(0);
+  it('builds a bump that joins flat track, with nothing to report inside it', () => {
+    const layout = layoutOf(bump);
+    expect(layout.connections).toHaveLength(4);
+    const codes = validateLayout(layout).map((issue) => issue.code);
+    expect(codes).toEqual(['open_end', 'open_end']);
+    const male = layoutOf([place('ramp_hill_end', 'up', -bumpEnd + 36), arch, bump[3]!]);
+    expect(male.connections).toHaveLength(2);
+    expect(
+      unusedConnectors(male).map(
+        ({ pieceId }) => male.pieces.find((piece) => piece.id === pieceId)!.typeId,
+      ),
+    ).toEqual(['ramp_hill_end', 'ramp_hill_end']);
   });
 
-  it('keeps its height through a save', () => {
-    const doc = createWorkspace({ ...emptyLayout('Hill'), pieces: [placed] });
+  it.each([
+    ['a hill between its ramps', bump],
+    [
+      'a stone bridge between straights',
+      [
+        place('straight_long', 'before', -288),
+        place('bridge_stone', 'bridge', 0),
+        place('straight_long', 'after', 288),
+      ],
+    ],
+    [
+      'ramps up to and down from a bridge',
+      [
+        place('straight_long', 'before', -432),
+        place('ramp_ascending', 'up', -216),
+        place('bridge_arch', 'bridge', 0, { z: RAMP_RISE_MM }),
+        place('ramp_ascending', 'down', 216, { flipped: true }),
+        place('straight_long', 'after', 432),
+      ],
+    ],
+  ])('has no step or kink in the track over %s', (_name, pieces) => {
+    const layout = layoutOf(pieces);
+    expect(layout.connections).toHaveLength(pieces.length - 1);
+    const step = 1;
+    let train = { ...createTrainOnLayout(layout)!, pieceId: 'before', distanceMm: 0 };
+    const heights: number[] = [];
+    while (!atOpenEnd(layout, train)) {
+      heights.push(poseOnTrain(layout, train)!.z);
+      train = advanceTrain(layout, train, step);
+    }
+    expect(train.pieceId).toBe('after');
+    const slopes = heights.slice(1).map((z, i) => (z - heights[i]!) / step);
+    const bends = slopes.slice(1).map((slope, i) => Math.abs(slope - slopes[i]!));
+    expect(Math.max(...heights)).toBeGreaterThan(top - 0.1);
+    expect(heights.at(-1)).toBeCloseTo(0);
+    expect(Math.max(...slopes.map(Math.abs))).toBeLessThan(0.56);
+    expect(Math.max(...bends)).toBeLessThan(0.02);
+  });
+
+  it('meets its ramps at the same slope', () => {
+    const slopes = [
+      [bump[1]!, 1],
+      [arch, 0],
+      [arch, 1],
+      [bump[3]!, 1],
+    ] as const;
+    const [up, start, end, down] = slopes.map(([piece, t]) => pitchAt(piece, t));
+    expect(up).toBeGreaterThan(0.4);
+    expect(start).toBeCloseTo(up!);
+    expect(end).toBeCloseTo(-up!);
+    // The second ramp is turned round, so it climbs towards the hill too.
+    expect(down).toBeCloseTo(up!);
+  });
+
+  it('goes down a flipped end ramp', () => {
+    const down = place('ramp_hill_end', 'ramp', 0, { flipped: true });
+    const heights = [0, 0.5, 1].map((t) => localHeightAt(down, t));
+    expect(heights).toEqual([HILL_RAMP_RISE_MM, HILL_RAMP_RISE_MM / 4, 0]);
+    expect(pitchAt(down, 1)).toBeCloseTo(0);
+    expect(pitchAt(down, 0)).toBeLessThan(-0.4);
+  });
+
+  it('keeps its shape through a save', () => {
+    const doc = createWorkspace(layoutOf(bump));
     const saved = parseWorkspace(JSON.parse(serializeWorkspace(doc)));
-    expect(saved.layouts[0]!.pieces[0]!.geometry.peakMm).toBe(HILL_RISE_MM);
+    expect(saved.layouts[0]!.pieces.map((piece) => piece.geometry)).toEqual(
+      bump.map((piece) => piece.geometry),
+    );
+    expect(saved.layouts[0]!.connections).toHaveLength(4);
+  });
+
+  it('does not snap a hill to flat track, which would sink it into the table', () => {
+    const flat = place('straight_long', 'flat', 0);
+    const near = place('ramp_hill_arch', 'moving', HILL_LENGTH_MM + 4);
+    expect(findSnap(near, [flat], [])).toBeNull();
+    const ramp = place('ramp_hill_end', 'ramp', HILL_LENGTH_MM / 2 + 40, {
+      rotation: Math.PI,
+    });
+    expect(findSnap(ramp, [arch], [])?.movingConnectorId).toBe('b');
+  });
+
+  it('still loads the first hill, but does not offer it', () => {
+    const old = place('ramp_hill', 'old', 0);
+    const next = place('straight_long', 'next', 216);
+    const doc = createWorkspace(layoutOf([old, next]));
+    const raw = JSON.parse(serializeWorkspace(doc)) as WorkspaceDocument;
+    // As it was saved before hills had end ramps.
+    const geometry = raw.catalog!.pieces.ramp_hill!;
+    geometry.name = 'Hill';
+    delete geometry.underpass;
+    const layout = parseWorkspace(raw).layouts[0]!;
+    const loaded = layout.pieces[0]!;
+    expect(layout.connections).toHaveLength(1);
+    expect(pieceHeightMm(loaded)).toBe(HILL_RISE_MM);
+    expect(loaded.geometry.connectors.map((end) => [end.gender, end.z])).toEqual([
+      ['female', 0],
+      ['male', 0],
+    ]);
+    const train = { ...createTrainOnLayout(layout)!, pieceId: 'old', distanceMm: 108 };
+    expect(poseOnTrain(layout, train)!.z).toBeCloseTo(HILL_RISE_MM);
+
+    const query = { search: '', category: 'ramp', ownedOnly: false } as const;
+    const collection = emptyCollection();
+    const offered = paletteRows(layout, collection, query).map((row) => row.piece.id);
+    expect(offered).toEqual([
+      'ramp_ascending',
+      'ramp_end',
+      'ramp_hill_arch',
+      'ramp_hill_end',
+      'ramp_hill_end_female',
+    ]);
+    const over = overuseWarnings(layout, collection).map((row) => row.piece.id);
+    expect(over).toEqual(['straight_long', 'ramp_hill']);
+    expect(usageRows(collection, layout)).toContainEqual(
+      expect.objectContaining({ typeId: 'ramp_hill', used: 1 }),
+    );
+    expect(usageRows(collection, emptyLayout())).not.toContainEqual(
+      expect.objectContaining({ typeId: 'ramp_hill' }),
+    );
   });
 
   it('has room for track under a stone bridge', () => {

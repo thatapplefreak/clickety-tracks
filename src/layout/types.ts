@@ -20,6 +20,7 @@ export interface PieceGeometry {
   defaultSwitch?: SwitchState;
   riseMm?: number;
   peakMm?: number;
+  steepJoint?: boolean;
   underpass?: Underpass | null;
 }
 

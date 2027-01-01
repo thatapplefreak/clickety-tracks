@@ -27,39 +27,43 @@ describe('track end caps', () => {
     ['flat', 0, 0],
     ['turned', 2.1, 0],
     ['climbing', -0.7, 0.28],
-  ])('face outward at both ends of a %s run', (_name, heading, pitch) => {
-    const along = forward(heading, pitch);
-    const samples = [0, 50].map((distanceMm): ElevatedSample => {
-      const at = along.clone().multiplyScalar(distanceMm);
-      return { x: at.x, y: -at.z, z: at.y, heading, pitch, distanceMm };
-    });
-    const geometry = sweepTrack(samples);
-    const position = geometry.getAttribute('position');
-    const normal = geometry.getAttribute('normal');
-    const index = geometry.getIndex()!;
-    const ring = trackProfile().length;
-    const area = [0, 0];
-    for (let i = 0; i < index.count; i += 3) {
-      const ids = [0, 1, 2].map((k) => index.getX(i + k));
-      if (ids[0]! < ring * 2) continue; // Side walls come first.
-      const end = ids[0]! < ring * 3 ? 0 : 1;
-      const [a, b, c] = ids.map((id) =>
-        new THREE.Vector3().fromBufferAttribute(position, id),
-      );
-      const face = new THREE.Triangle(a, b, c);
-      const out = along.clone().multiplyScalar(end === 0 ? -1 : 1);
-      expect(face.getNormal(new THREE.Vector3()).dot(out)).toBeCloseTo(1);
-      for (const id of ids) {
-        const shade = new THREE.Vector3().fromBufferAttribute(normal, id);
-        expect(shade.dot(out)).toBeCloseTo(1);
+  ])(
+    'face outward and stand upright at both ends of a %s run',
+    (_name, heading, pitch) => {
+      const along = forward(heading, pitch);
+      const samples = [0, 50].map((distanceMm): ElevatedSample => {
+        const at = along.clone().multiplyScalar(distanceMm);
+        return { x: at.x, y: -at.z, z: at.y, heading, pitch, distanceMm };
+      });
+      const geometry = sweepTrack(samples);
+      const position = geometry.getAttribute('position');
+      const normal = geometry.getAttribute('normal');
+      const index = geometry.getIndex()!;
+      const ring = trackProfile().length;
+      const area = [0, 0];
+      for (let i = 0; i < index.count; i += 3) {
+        const ids = [0, 1, 2].map((k) => index.getX(i + k));
+        if (ids[0]! < ring * 2) continue; // Side walls come first.
+        const end = ids[0]! < ring * 3 ? 0 : 1;
+        const [a, b, c] = ids.map((id) =>
+          new THREE.Vector3().fromBufferAttribute(position, id),
+        );
+        const face = new THREE.Triangle(a, b, c);
+        const out = forward(heading, 0).multiplyScalar(end === 0 ? -1 : 1);
+        expect(face.getNormal(new THREE.Vector3()).dot(out)).toBeCloseTo(1);
+        for (const id of ids) {
+          const shade = new THREE.Vector3().fromBufferAttribute(normal, id);
+          expect(shade.dot(out)).toBeCloseTo(1);
+        }
+        area[end]! += face.getArea();
       }
-      area[end]! += face.getArea();
-    }
-    // 40 x 12 mm section less two 6 x 3 mm grooves and the two softened edges.
-    const section = 444 - EDGE_BEVEL_MM ** 2;
-    expect(area[0]).toBeCloseTo(section, 2);
-    expect(area[1]).toBeCloseTo(section, 2);
-  });
+      // 40 x 12 mm section less two 6 x 3 mm grooves and the two softened edges.
+      // An upright cut through climbing track is a little taller.
+      const section = (444 - EDGE_BEVEL_MM ** 2) / Math.cos(pitch);
+      expect(area[0]).toBeCloseTo(section, 2);
+      expect(area[1]).toBeCloseTo(section, 2);
+    },
+  );
 });
 
 describe('track mesh ends', () => {

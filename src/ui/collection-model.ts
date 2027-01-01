@@ -10,7 +10,7 @@ import {
   type MatchResult,
 } from '../catalog/api';
 import { resolvePasteLine, splitPaste } from '../catalog/paste';
-import { listPieceTypes, tryGetPieceType } from '../catalog/catalog';
+import { tryGetPieceType } from '../catalog/catalog';
 import { setQuantity, upsertProduct } from '../layout/collection';
 import type { Collection, CollectionProduct } from '../layout/types';
 
@@ -265,5 +265,5 @@ export function addGenericPieces(
 }
 
 export function pieceName(typeId: string): string {
-  return listPieceTypes().find((piece) => piece.id === typeId)?.name ?? typeId;
+  return tryGetPieceType(typeId)?.name ?? typeId;
 }

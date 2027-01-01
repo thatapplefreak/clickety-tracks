@@ -63,6 +63,9 @@ test('runs a train over a hill next to a water tower in 3D', async ({ page, tabl
   await table.clearTable();
   await table.pickPiece('Hill');
   await table.clickTable(0, 0);
+  await table.pickPiece('Hill end ramp');
+  // A little off the joint, so the ramp has to snap to the hill.
+  await table.clickTable(-140, 4);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Water tower', exact: true }).click();
   await table.clickTable(0, 90);
@@ -70,14 +73,17 @@ test('runs a train over a hill next to a water tower in 3D', async ({ page, tabl
   await expect(table.canvas3d).toBeVisible();
 
   const layout = await page.evaluate(() => window.__trainTable!.layout());
-  expect(layout.pieces.map((piece) => piece.typeId)).toEqual(['ramp_hill']);
+  expect(layout.pieces.map((piece) => piece.typeId)).toEqual([
+    'ramp_hill_arch',
+    'ramp_hill_end',
+  ]);
+  expect(layout.connections).toHaveLength(1);
   expect(layout.objects.map((object) => object.name)).toEqual(['Water tower']);
-  // The train starts somewhere on the slope, above the table.
   await expect
     .poll(() =>
       page.evaluate(() =>
         Math.max(...window.__trainTable!.trains().map((train) => train.position?.z ?? 0)),
       ),
     )
-    .toBeGreaterThan(3);
+    .toBeGreaterThan(20);
 });
