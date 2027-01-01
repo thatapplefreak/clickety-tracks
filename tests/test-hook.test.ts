@@ -98,22 +98,19 @@ describe('exposing the hook', () => {
     delete window.__trainTable;
   });
 
-  async function start(dev: boolean, flag: string): Promise<void> {
+  async function start(dev: boolean): Promise<void> {
     vi.stubEnv('DEV', dev);
-    vi.stubEnv('VITE_TEST_HOOK', flag);
     vi.stubGlobal('requestAnimationFrame', () => 0);
     await startApp(document.createElement('div'));
   }
 
   it('is there in dev', async () => {
-    await start(true, '');
+    await start(true);
     expect(window.__trainTable!.layout().pieces.length).toBeGreaterThan(0);
   });
 
-  it('is there in a production build only with the test flag', async () => {
-    await start(false, '');
+  it('is not there in a production build', async () => {
+    await start(false);
     expect(window.__trainTable).toBeUndefined();
-    await start(false, '1');
-    expect(window.__trainTable).toBeDefined();
   });
 });
