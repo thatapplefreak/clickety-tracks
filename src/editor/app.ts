@@ -22,9 +22,17 @@ import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
 import { IndexedDbStore } from '../persist/store';
 import { placeObject } from '../layout/objects';
-import { createTrainsOnLayout, PathHistory } from '../train/follower';
-import { resetTrains, stepTrains } from '../train/sim';
-import { beginDerail, hitWreck, rerailTrain } from '../train/wreck';
+import { PathHistory } from '../train/follower';
+import {
+  currentLayout,
+  derailMissingPieces,
+  saveIfEnabled,
+  spawnTrains,
+} from './session';
+import { resetTrains } from '../train/sim';
+import type { SimEvent } from '../train/events';
+import { playbackFrame } from './playback';
+import { hitWreck, rerailTrain } from '../train/wreck';
 import { isTypingTarget } from './dom';
 import { TrackScene } from './scene';
 import { TrackScene3D } from './scene3d';
@@ -82,19 +90,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch: { distance: number; angle: number } | null = null;
   let lastFrame = performance.now();
-  let trains: TrainState[] = createTrainsOnLayout(activeLayout(workspace));
-  let histories: PathHistory[] = trains.map((item) => {
-    const historyItem = new PathHistory();
-    historyItem.seed(activeLayout(workspace), item);
-    return historyItem;
-  });
+  const spawned = spawnTrains(activeLayout(workspace));
+  let trains: TrainState[] = spawned.trains;
+  let lastEvents: SimEvent[] = [];
+  let histories: PathHistory[] = spawned.histories;
   if (warning) {
     setStatus(ui.status, warning, 'error');
     ui.toast.show(warning, 'error', 8000);
   }
 
   function layout(): Layout {
-    return activeLayout(workspace);
+    return currentLayout(workspace);
   }
 
   function persistPrefs(): void {
@@ -127,17 +133,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let savesEnabled = loaded.status !== 'corrupt';
 
   async function persist(): Promise<void> {
-    if (!savesEnabled) return;
-    await store.save(workspace);
+    await saveIfEnabled(store, workspace, savesEnabled);
   }
 
   function refreshTrain(): void {
-    trains = createTrainsOnLayout(layout());
-    histories = trains.map((item) => {
-      const historyItem = new PathHistory();
-      historyItem.seed(layout(), item);
-      return historyItem;
-    });
+    const spawned = spawnTrains(layout());
+    trains = spawned.trains;
+    histories = spawned.histories;
   }
 
   function selectedPiece(): PlacedPiece | null {
@@ -174,11 +176,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (refit || trains.length === 0) {
       refreshTrain();
     } else {
-      trains = trains.map((item, index) => {
-        if (layout().pieces.some((piece) => piece.id === item.pieceId)) return item;
-        if ((item.motion ?? 'running') !== 'running') return item;
-        return beginDerail(layout(), item, histories[index]);
-      });
+      trains = derailMissingPieces(layout(), trains, histories);
     }
     drawUi();
     await persist();
@@ -730,8 +728,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     if (playing) {
-      trains = stepTrains(layout(), trains, histories, speedMmS * dt, dt);
+      trains = trains.map((train) => ({ ...train, targetSpeedMmS: speedMmS }));
+      const stepped = playbackFrame(workspace, layout(), trains, histories, speedMmS, dt);
+      trains = stepped.trains;
+      lastEvents = stepped.events;
+      workspace = stepped.workspace;
     }
+    void lastEvents;
     const drawn = trains.map((item, index) => {
       const entry: {
         train: TrainState;

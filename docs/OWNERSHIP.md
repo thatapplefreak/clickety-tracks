@@ -54,11 +54,24 @@ Units are millimetres. Layout XY is the table plane. `z` is elevation.
 
 `src/train/sim.ts`, `src/train/follower.ts`, `src/train/wreck.ts`
 
-- `createTrainsOnLayout`, `stepTrains`, `poseOnTrain`, `consistPoses`
+- `createTrainsOnLayout`, `stepTrains`, `stepSimulation`, `poseOnTrain`, `consistPoses`
+- `addTrain`, `removeTrain`, `setTrainSpeed`, `setTrainDirection` in `src/train/roster.ts`
+- Each `TrainState` may carry `speedMmS` and `targetSpeedMmS`. Speed approaches the target, slows uphill, and runs faster downhill.
 - Open ends derail. A buffer stop halts a train.
 - Two trains crash on contact, including overlapping bodies on a level 4-way crossing. A grade-separated pass does not crash.
 - `rerailTrain` and `rerailAll` put toppled trains back on the nearest track.
+- Facing switch moves follow the set route. Trailing moves follow the entered branch and spring the switch to that branch. `switchMode: 'alternate'` flips the switch after a train leaves it.
 - Renderers read `TrainState.motion` and `WreckPose`. They do not invent a second simulation.
+
+### Simulation events
+
+`stepSimulation` returns `events` for the 3D view:
+
+- `derail`: `trainId`, `speedMmS`, `direction`, `impact` (`x`, `y`, `z`, `heading`)
+- `crash`: `trainIds`, `speedMmS`, `impact`, and each train's speed and pose
+- `topple`: `trainId` and the settled `WreckPose` list
+
+`stepTrains` stays available and returns only the next train list.
 
 ### Persistence
 

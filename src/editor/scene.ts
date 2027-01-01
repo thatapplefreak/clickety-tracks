@@ -200,6 +200,7 @@ export class TrackScene {
       this.trackRoot.add(group);
       this.pieceGroups.set(piece.id, group);
     }
+    this.drawJoinedJoints(layout);
     for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
       this.trackRoot.add(clashMarker(pair.a.position.x, pair.a.position.y));
       this.trackRoot.add(clashMarker(pair.b.position.x, pair.b.position.y));
@@ -322,8 +323,24 @@ export class TrackScene {
     occupied: Set<string>,
   ): void {
     for (const connector of worldConnectors(piece, geometryOf(piece))) {
-      const joined = occupied.has(connectorKey(piece.id, connector.connectorId));
-      parent.add(drawEnd(connector, joined));
+      if (occupied.has(connectorKey(piece.id, connector.connectorId))) continue;
+      parent.add(drawEnd(connector, false));
+    }
+  }
+
+  private drawJoinedJoints(layout: Layout): void {
+    for (const connection of layout.connections) {
+      const aPiece = layout.pieces.find((piece) => piece.id === connection.aPieceId);
+      const bPiece = layout.pieces.find((piece) => piece.id === connection.bPieceId);
+      if (!aPiece || !bPiece) continue;
+      const a = worldConnectors(aPiece, geometryOf(aPiece)).find(
+        (connector) => connector.connectorId === connection.aConnectorId,
+      );
+      const b = worldConnectors(bPiece, geometryOf(bPiece)).find(
+        (connector) => connector.connectorId === connection.bConnectorId,
+      );
+      if (!a || !b) continue;
+      this.trackRoot.add(drawJoinedJoint(a, b));
     }
   }
 
@@ -410,45 +427,75 @@ function drawEnd(
   const hx = Math.cos(connector.heading);
   const hy = Math.sin(connector.heading);
   if (connector.gender === 'male') {
-    const neckLen = joined ? PEG_LENGTH_MM * 0.55 : PEG_LENGTH_MM;
-    const neck = outlinedRect(neckLen, PEG_NECK_MM + 1.5, PEG);
+    const neckLen = joined ? PEG_LENGTH_MM * 0.7 : 16;
+    const neck = outlinedRect(neckLen, PEG_NECK_MM + 2, PEG);
     neck.position.set(
-      connector.position.x + hx * (neckLen * 0.45),
-      connector.position.y + hy * (neckLen * 0.45),
-      0.55,
+      connector.position.x + hx * (neckLen * 0.5),
+      connector.position.y + hy * (neckLen * 0.5),
+      0.62,
     );
     neck.rotation.z = connector.heading;
-    const peg = outlinedCircle(PEG_DIAMETER_MM / 2 + 0.6, PEG);
-    const pegOut = joined ? 0 : PEG_LENGTH_MM;
+    const peg = outlinedCircle(PEG_DIAMETER_MM / 2 + 1.4, PEG);
+    const pegOut = joined ? neckLen : 16;
     peg.position.set(
       connector.position.x + hx * pegOut,
       connector.position.y + hy * pegOut,
-      0.78,
+      0.8,
     );
     group.add(neck, peg);
   } else {
     const hole = new THREE.Mesh(
-      new THREE.CircleGeometry(SOCKET_DIAMETER_MM / 2 - 1.2, 20),
-      new THREE.MeshBasicMaterial({ color: 0x3a2a1c }),
+      new THREE.CircleGeometry(SOCKET_DIAMETER_MM / 2 + 0.2, 22),
+      new THREE.MeshBasicMaterial({ color: 0x2a1c12 }),
     );
     const rim = new THREE.Mesh(
       new THREE.RingGeometry(
-        SOCKET_DIAMETER_MM / 2 - 0.6,
-        SOCKET_DIAMETER_MM / 2 + 2.4,
-        20,
+        SOCKET_DIAMETER_MM / 2 + 0.4,
+        SOCKET_DIAMETER_MM / 2 + 5.4,
+        22,
       ),
       new THREE.MeshBasicMaterial({ color: SOCKET, side: THREE.DoubleSide }),
     );
-    const inset = joined ? 1.5 : 5;
+    const inset = joined ? 0 : 6;
     hole.position.set(
       connector.position.x - hx * inset,
       connector.position.y - hy * inset,
-      0.52,
+      0.58,
     );
     rim.position.copy(hole.position);
-    rim.position.z = 0.7;
+    rim.position.z = 0.74;
     group.add(hole, rim);
   }
+  return group;
+}
+
+function drawJoinedJoint(
+  a: ReturnType<typeof worldConnectors>[0],
+  b: ReturnType<typeof worldConnectors>[0],
+): THREE.Group {
+  const male = a.gender === 'male' ? a : b;
+  const female = a.gender === 'female' ? a : b;
+  const group = new THREE.Group();
+  const hx = Math.cos(male.heading);
+  const hy = Math.sin(male.heading);
+  const jointX = (male.position.x + female.position.x) / 2;
+  const jointY = (male.position.y + female.position.y) / 2;
+  const neck = outlinedRect(16, PEG_NECK_MM + 2, PEG);
+  neck.position.set(jointX - hx * 8, jointY - hy * 8, 0.66);
+  neck.rotation.z = male.heading;
+  const socket = new THREE.Mesh(
+    new THREE.RingGeometry(SOCKET_DIAMETER_MM / 2 + 1.2, SOCKET_DIAMETER_MM / 2 + 5.2, 24),
+    new THREE.MeshBasicMaterial({ color: SOCKET, side: THREE.DoubleSide }),
+  );
+  socket.position.set(jointX, jointY, 0.82);
+  const hole = new THREE.Mesh(
+    new THREE.CircleGeometry(SOCKET_DIAMETER_MM / 2 + 1, 24),
+    new THREE.MeshBasicMaterial({ color: 0x2a1c12 }),
+  );
+  hole.position.set(jointX, jointY, 0.78);
+  const peg = outlinedCircle(PEG_DIAMETER_MM / 2 + 0.6, PEG);
+  peg.position.set(jointX, jointY, 0.92);
+  group.add(neck, hole, socket, peg);
   return group;
 }
 

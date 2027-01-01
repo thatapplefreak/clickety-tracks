@@ -1,6 +1,7 @@
 import type { ConnectorDef, PathSeg, PieceCategory, RouteDef } from '../catalog/types';
 
 export type SwitchState = 'main' | 'diverge' | 'left' | 'right';
+export type SwitchMode = 'manual' | 'alternate';
 
 /** Frozen geometry so a later catalog edit cannot silently reshape a save. */
 export interface PieceGeometry {
@@ -34,6 +35,7 @@ export interface PlacedPiece {
   pitch: number;
   flipped: boolean;
   switchState?: SwitchState;
+  switchMode?: SwitchMode;
   geometry: PieceGeometry;
 }
 
@@ -58,6 +60,8 @@ export interface TrainDef {
   id: string;
   name: string;
   cars: TrainCar[];
+  speedMmS?: number;
+  direction?: 1 | -1;
 }
 
 export type TrainMotion = 'running' | 'stopped' | 'derailing' | 'crashing' | 'toppled';
@@ -83,6 +87,8 @@ export interface TrainState {
   distanceMm: number;
   direction: 1 | -1;
   cars: TrainCar[];
+  speedMmS?: number;
+  targetSpeedMmS?: number;
   motion?: TrainMotion;
   wreckT?: number;
   wreck?: WreckPose[];
