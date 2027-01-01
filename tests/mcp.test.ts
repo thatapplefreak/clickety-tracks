@@ -83,7 +83,7 @@ describe('MCP tools', () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'ttb-mcp-'));
     const child = spawn('npx', ['tsx', 'mcp/stdio.ts'], {
       cwd: path.resolve('.'),
-      env: { ...process.env, TRAIN_TABLE_DATA_DIR: dir },
+      env: { ...process.env, CLICKETY_TRACKS_DATA_DIR: dir },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     try {

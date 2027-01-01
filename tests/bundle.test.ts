@@ -1,5 +1,5 @@
 import { build, type Rolldown } from 'vite';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 /** Vite warns about a chunk above this size. */
 const MAX_CHUNK_BYTES = 500_000;
@@ -53,4 +53,22 @@ describe('production bundle', () => {
   it('has no test hook', () => {
     for (const chunk of chunks) expect(chunk.code).not.toContain('__trainTable');
   });
+
+  it('loads every file from BASE_PATH when it is set', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('BASE_PATH', '/some/folder');
+    try {
+      const result = await build({ logLevel: 'error', build: { write: false } });
+      const { output } = result as Rolldown.RolldownOutput;
+      const page = output.find((item) => item.fileName === 'index.html');
+      const html = page?.type === 'asset' ? String(page.source) : '';
+      const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(
+        (match) => match[1]!,
+      );
+      expect(urls.length).toBeGreaterThan(2);
+      expect(urls.filter((url) => !url.startsWith('/some/folder/'))).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 60_000);
 });

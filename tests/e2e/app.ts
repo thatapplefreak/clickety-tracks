@@ -170,7 +170,7 @@ export const test = base.extend<{ problems: string[]; table: TrainTable }>({
   table: async ({ page, problems: _problems }, use) => {
     await page.goto('/');
     await page
-      .getByRole('dialog', { name: 'Welcome to Train Table' })
+      .getByRole('dialog', { name: 'Welcome to Clickety Tracks' })
       .getByRole('button', { name: 'Start building' })
       .click();
     await page.waitForFunction(() => window.__trainTable !== undefined);

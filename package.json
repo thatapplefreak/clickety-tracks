@@ -1,10 +1,11 @@
 {
-  "name": "train-table-builder",
+  "name": "clickety-tracks",
   "version": "0.1.0",
-  "description": "Browser-based 2D builder and simulator for 40mm wooden train track",
+  "description": "Build and run wooden train layouts in the browser",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:site": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && npm run build -- --base /clickety-tracks/ --outDir dist/clickety-tracks",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -15,11 +16,11 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "mcp": "tsx mcp/stdio.ts",
-    "mcp:http": "wrangler dev"
+    "mcp:http": "wrangler dev -c mcp/wrangler.jsonc"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/thatapplefreak/train-table-builder.git"
+    "url": "git+https://github.com/thatapplefreak/clickety-tracks.git"
   },
   "keywords": [],
   "author": "",
@@ -28,9 +29,9 @@
     "node": ">=22.12.0"
   },
   "bugs": {
-    "url": "https://github.com/thatapplefreak/train-table-builder/issues"
+    "url": "https://github.com/thatapplefreak/clickety-tracks/issues"
   },
-  "homepage": "https://github.com/thatapplefreak/train-table-builder#readme",
+  "homepage": "https://github.com/thatapplefreak/clickety-tracks#readme",
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0",

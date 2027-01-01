@@ -171,7 +171,12 @@ export function createServer(
 ): McpServer {
   const playback = options.playback ?? new MemoryPlaybackStore();
   const server = new McpServer(
-    { name: 'train-table-builder', version: '0.4.0' },
+    {
+      name: 'clickety-tracks',
+      title: 'Clickety Tracks',
+      description: 'Build and run wooden train layouts',
+      version: '0.4.0',
+    },
     { maxToolInputElements: 8_000 },
   );
 

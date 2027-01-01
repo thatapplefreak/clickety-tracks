@@ -36,6 +36,7 @@ export function parseStored(raw: string): LoadResult {
   }
 }
 
+// These keys keep the app's first name, so saves from before the rename still load.
 const STORAGE_KEY = 'train-table-builder.workspace.v2';
 const BACKUP_KEY = 'train-table-builder.workspace.backup';
 

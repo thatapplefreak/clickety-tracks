@@ -1,14 +1,12 @@
+// The static site. The MCP Worker has its own config in mcp/wrangler.jsonc. See docs/DEPLOY.md.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "train-table-mcp",
-  "main": "mcp/worker.ts",
+  "name": "clickety-tracks",
   "compatibility_date": "2026-12-31",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+  },
   "workers_dev": false,
   "preview_urls": false,
-  "observability": {
-    "enabled": true,
-    "traces": {
-      "enabled": true,
-    },
-  },
 }
