@@ -67,6 +67,6 @@ export function issueLabel(code: IssueCode): string {
     case 'off-table':
       return 'Off table';
     case 'shortfall':
-      return 'Shortfall';
+      return 'Not enough owned';
   }
 }

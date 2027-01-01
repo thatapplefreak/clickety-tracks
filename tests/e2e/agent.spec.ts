@@ -44,11 +44,13 @@ test('copies a prompt, and loads a pasted layout', async ({ page, context, table
   await box.fill('{"pieces": [{"typeId": "rocket", "x": 0, "y": 0}]}');
   await load.click();
   await expect(dialog.getByRole('alert')).toHaveText(
-    'Could not load the layout. pieces[0] has an unknown typeId "rocket"',
+    'Could not load the layout. Piece 1 has an unknown track type "rocket".',
   );
   await box.fill('not json');
   await load.click();
-  await expect(dialog.getByRole('alert')).toHaveText(/This is not valid JSON/);
+  await expect(dialog.getByRole('alert')).toHaveText(
+    /Check that you copied the entire layout/,
+  );
 
   const active = page.getByLabel('Active layout').locator('option:checked');
   const before = (await active.textContent())!;

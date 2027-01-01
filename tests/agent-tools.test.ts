@@ -180,15 +180,29 @@ describe('pasted layouts', () => {
   });
 
   it.each([
-    ['', 'Paste the layout JSON first'],
-    ['{"pieces": [', 'This is not valid JSON'],
-    ['[1]', 'must be a layout object'],
-    ['{"name": "x"}', 'needs a "pieces" list'],
-    ['{"pieces": [{"typeId": "rocket", "x": 0, "y": 0}]}', 'unknown typeId "rocket"'],
-    ['{"pieces": [{"typeId": "curve_large", "y": 0}]}', 'pieces[0].x: '],
+    ['', 'Paste a layout first.'],
+    ['{"pieces": [', 'Check that you copied the entire layout, including the braces.'],
+    ['[1]', 'Paste a complete layout or workspace.'],
+    ['{"name": "x"}', 'The layout needs a list of pieces.'],
+    ['{"pieces": [null]}', 'Piece 1 needs a track type and position.'],
+    ['{"pieces": [{}]}', 'Piece 1 needs a track type.'],
+    ['{"pieces": [{"typeId": "rocket"}]}', 'Piece 1 has an unknown track type "rocket".'],
+    [
+      '{"pieces": [{"typeId": "curve_large", "y": 0}]}',
+      'Piece 1’s x position must be a number.',
+    ],
+    [
+      '{"pieces": [{"typeId":"curve_large","x":0,"y":0},{"typeId":"curve_large","x":0,"y":1e999}]}',
+      'Piece 2’s y position must be a number.',
+    ],
+    [
+      JSON.stringify({ ...doc, activeLayoutId: 'missing' }),
+      'The selected layout is missing from this workspace.',
+    ],
     ['{"format": "other"}', 'This file is not a Clickety Tracks workspace'],
   ])('refuses %s', (text, message) => {
     expect(() => load(text)).toThrow(message);
+    expect(() => load(text)).not.toThrow(/typeId|pieces\[|activeLayoutId|Invalid input/);
   });
 });
 
