@@ -87,7 +87,11 @@ Each frame, `driveTrain` in `src/train/sim.ts` walks the track ahead and picks a
 
 ## Table objects
 
-Station, engine shed, and stop can be placed on the table. Placement is refused outside the table bounds, and the table rectangle is drawn in the 2D view.
+Stations, sheds, stops, trees, and hills can be placed on the table. Placement is refused outside the table bounds, and the table rectangle is drawn in the 2D view.
+
+Pieces and objects share `EditorRuntime.selectedId`. In 2D, `pickAt` in `src/editor/pick.ts` picks an object over track on the table, and raised track over an object, as they are drawn. In 3D the nearest mesh under the pointer wins. `src/editor/objects.ts` has the edits, each one undo step.
+
+Trains ignore objects. Tunnels are track pieces, not objects: one laid over joined track leaves the joints as they were, so trains still run through (`rebuildConnections` keeps joints that hold).
 
 ## MCP and persistence
 
@@ -101,6 +105,7 @@ Useful tools for an AI loading a collection:
 - `add_set_to_collection` expands a boxed set into owned piece counts
 - `create_layout`, `list_layouts`, `switch_layout`
 - `place_piece`, `attach_piece`, and `attach_chain` (connector ids, no coordinates required)
+- `list_objects`, `move_object`, `rotate_object`, `remove_object` for table objects
 - `toggle_switch`, `set_switch`, `get_usage`
 - `validate_layout` calls core `validateLayout` and returns located issues
 - `suggest_layouts` / `load_suggestion` go through `handleSuggestRequest`

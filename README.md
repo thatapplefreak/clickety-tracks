@@ -42,14 +42,14 @@ The browser tests need Chromium. Install it once with `npx playwright install ch
    - With **Safe running** off, nothing keeps trains apart. A train that stops at a station can be hit from behind by the next one, so turn **Safe running** on, or leave plenty of room, when you use station track.
    - **Safe running** holds whole pieces of track: a train waits until the next piece is clear. With too many trains for the track, or two that meet head-on with no siding, every train can end up waiting for good. Six trains on the 12-piece oval do this; five keep moving. The editor shows a message when it happens. Remove or reverse a train to free the others.
 7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`. Select, drag, snap-place, rotate, and delete pieces there; 2D and 3D stay in sync.
-8. Place a station, shed, or stop from **Table objects**. Placement outside the table is refused.
+8. Place a station, shed, stop, tree, or hill from **Table objects**. Placement outside the table is refused. In either view, click an object to select it, then drag it, rotate it 45°, duplicate it (`D`), or delete it.
 9. The collection panel shows used versus owned counts and warns when the layout uses more than you own.
 10. **Load a set** adds the track from a boxed set to your collection. An **Unconfirmed** badge marks sets whose contents are not fully known; hover it for the reason.
 11. Create, rename, duplicate, clear, and delete layouts from the **Layout** menu. Table width and depth are in the inspector.
 12. Work saves to IndexedDB. **Export** / **Import** in the **Layout** menu move a workspace. **Undo** and **Redo** are on the toolbar.
 13. **Reload MCP** in the **Layout** menu loads `data/workspace.json` while the dev server is running.
 
-Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `Delete` remove, `Esc` cancel placement or close the welcome card, Space play/pause, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo.
+Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `D` duplicate a table object, `Delete` remove, `Esc` cancel placement or close the welcome card, Space play/pause, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo.
 
 ## MCP server
 
@@ -60,7 +60,7 @@ npm run mcp:http
 
 The stdio server reads and writes `data/workspace.json` (override with `TRAIN_TABLE_DATA_DIR`). Importing `mcp/server.ts` does not start stdio. `npm run mcp:http` starts the local Streamable HTTP scaffold with `wrangler dev` at `/mcp`. That Worker is not deployed.
 
-Tools include `list_catalog`, `list_products`, `list_sets`, `match_products`, `import_collection`, `import_pasted_collection`, `add_set_to_collection`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `switch_layout`, `list_open_connectors`, `place_piece`, `attach_piece`, `attach_chain`, `remove_piece`, `toggle_switch`, `set_switch`, `close_loop`, `get_usage`, `validate_layout`, `validate_workspace`, `suggest_layouts`, `load_suggestion`, `run_trains`, `stop_trains`, `get_playback`, `uncouple_train`, `import_workspace`, and `export_workspace`.
+Tools include `list_catalog`, `list_products`, `list_sets`, `match_products`, `import_collection`, `import_pasted_collection`, `add_set_to_collection`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `switch_layout`, `list_open_connectors`, `place_piece`, `attach_piece`, `attach_chain`, `remove_piece`, `list_objects`, `move_object`, `rotate_object`, `remove_object`, `toggle_switch`, `set_switch`, `close_loop`, `get_usage`, `validate_layout`, `validate_workspace`, `suggest_layouts`, `load_suggestion`, `run_trains`, `stop_trains`, `get_playback`, `uncouple_train`, `import_workspace`, and `export_workspace`.
 
 `import_collection` fuzzy-matches messy product names and returns unmatched rows. `import_pasted_collection` accepts a pasted list such as `4x large curve, 2 brio switch`. `attach_piece` joins by connector id, so coordinates are optional. Collection-by-product lookups live in `src/catalog/api.ts` and `src/catalog/README.md`.
 
