@@ -74,7 +74,7 @@ export function bindInput(app: EditorRuntime): void {
         return;
       }
       app.pushUndo();
-      app.dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y };
+      app.dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y, z: hit.z };
       app.drawUi();
     } else {
       app.selectedId = null;
@@ -134,6 +134,7 @@ export function bindInput(app: EditorRuntime): void {
         app.dragging.id,
         world.x + app.dragging.dx,
         world.y + app.dragging.dy,
+        app.dragging.z,
       ),
     });
   });

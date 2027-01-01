@@ -47,7 +47,7 @@ export class EditorRuntime {
   snapOk = false;
   playing = true;
   speedMmS = 90;
-  dragging: { id: string; dx: number; dy: number } | null = null;
+  dragging: { id: string; dx: number; dy: number; z: number } | null = null;
   panning: { x: number; y: number } | null = null;
   pinch: { distance: number; angle: number } | null = null;
   pinchRotated = false;
