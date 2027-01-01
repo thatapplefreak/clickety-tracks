@@ -7,12 +7,18 @@ import {
   SOCKET_DIAMETER_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
-import { sampleCenterline } from '../geometry/paths';
-import { transformSegments, worldConnectors } from '../geometry/pose';
-import { levelMarks, pieceHeightMm, supportingRisers } from '../layout/elevation';
+import { worldConnectors } from '../geometry/pose';
+import { sampleElevatedRoute } from '../render3d/elevation';
+import {
+  isElevated,
+  levelMarks,
+  pieceHeightMm,
+  supportingRisers,
+} from '../layout/elevation';
 import { presetOf } from '../layout/objects';
 import {
   connectorKey,
+  LEVEL_GAP_MM,
   nearbyLikeGenderPairs,
   occupiedConnectors,
 } from '../layout/connections';
@@ -29,12 +35,36 @@ const SNAP = 0x2e9d57;
 const PEG = 0xd9a441;
 const SOCKET = 0x6b8cae;
 const CLASH = 0xb42318;
+const COVERED = 0x3a2a1c;
+
+// Scene z is height above the table in millimetres, so the depth test draws what is
+// higher on top. These lifts order things at one height. Each must clear the rise of a
+// ramp over the part's own length, and stay under the next level of track.
+/** Pegs, sockets, and markers, above the track they belong to. */
+const MARK_LIFT = 8;
+/** Trains, above the track and its markers. */
+const TRAIN_LIFT = 24;
+/** The preview of a piece being placed, above everything. */
+const GHOST_LIFT = 5000;
+const CAMERA_Z = 10_000;
+
+// Drawing order of the see-through parts. Trains come after the faded copies, so a copy
+// only shows through track and not through another train.
+const COVERED_ORDER = 1;
+const TRAIN_ORDER = 2;
+const GHOST_ORDER = 3;
 
 /** Table colours for each theme in style.css. */
 const SURFACES = {
   warm: { floor: 0xd9ccb4, table: 0xeee4d2, grid: 0xddd0b8, edge: 0x8a7057 },
   dusk: { floor: 0x1f1813, table: 0x463a2f, grid: 0x54473a, edge: 0x8a735c },
 };
+
+interface TrackPoint {
+  x: number;
+  y: number;
+  z: number;
+}
 
 export class TrackScene {
   readonly renderer: THREE.WebGLRenderer;
@@ -58,8 +88,9 @@ export class TrackScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setClearColor(SURFACES.warm.floor, 1);
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
-    this.camera.position.set(0, 0, 20);
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2 * CAMERA_Z);
+    this.camera.position.set(0, 0, CAMERA_Z);
+    this.ghostRoot.position.z = GHOST_LIFT;
     this.scene.add(this.trackRoot, this.trainRoot, this.ghostRoot);
     this.scene.add(new THREE.AmbientLight(0xffffff, 1));
     this.resize();
@@ -77,7 +108,7 @@ export class TrackScene {
     this.camera.top = halfH;
     this.camera.bottom = -halfH;
     this.camera.updateProjectionMatrix();
-    this.camera.position.set(this.panX, this.panY, 20);
+    this.camera.position.set(this.panX, this.panY, CAMERA_Z);
     this.camera.lookAt(this.panX, this.panY, 0);
   }
 
@@ -173,22 +204,18 @@ export class TrackScene {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** The piece nearest a point. Where track crosses over track, the one on top. */
   hitPiece(layout: Layout, x: number, y: number): PlacedPiece | null {
-    let best: PlacedPiece | null = null;
-    let bestDist = TRACK_WIDTH_MM * 0.7;
-    for (const piece of layout.pieces) {
-      for (const route of geometryOf(piece).routes) {
-        const points = sampleCenterline(transformSegments(piece, route.segments), 8);
-        for (const point of points) {
-          const dist = Math.hypot(point.x - x, point.y - y);
-          if (dist < bestDist) {
-            best = piece;
-            bestDist = dist;
-          }
-        }
-      }
-    }
-    return best;
+    const hits = layout.pieces
+      .map((piece) => ({ piece, ...nearestTrack(piece, x, y) }))
+      .filter((hit) => hit.dist < TRACK_WIDTH_MM * 0.7)
+      .sort((a, b) => a.dist - b.dist);
+    const nearest = hits[0];
+    if (!nearest) return null;
+    const over = hits
+      .filter((hit) => hit.dist < TRACK_WIDTH_MM / 2 && hit.z - nearest.z >= LEVEL_GAP_MM)
+      .sort((a, b) => b.z - a.z)[0];
+    return (over ?? nearest).piece;
   }
 
   private syncTrack(layout: Layout, selectedId: string | null): void {
@@ -215,9 +242,12 @@ export class TrackScene {
     this.drawGrid(layout, surface.grid);
     this.drawObjects(layout);
     const occupied = occupiedConnectors(layout.connections);
+    const raised = layout.pieces.some(isElevated);
     for (const piece of layout.pieces) {
       const group = new THREE.Group();
+      group.name = `track:${piece.id}`;
       this.drawPiece(group, piece, piece.id === selectedId, false);
+      if (raised) group.add(coveredTrack(piece));
       this.drawConnectors(group, piece, occupied);
       this.trackRoot.add(group);
       this.pieceGroups.set(piece.id, group);
@@ -226,8 +256,8 @@ export class TrackScene {
     this.drawSupports(layout);
     this.drawLevelHelper(layout);
     for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
-      this.trackRoot.add(clashMarker(pair.a.position.x, pair.a.position.y));
-      this.trackRoot.add(clashMarker(pair.b.position.x, pair.b.position.y));
+      this.trackRoot.add(clashMarker(pair.a.position.x, pair.a.position.y, pair.a.z));
+      this.trackRoot.add(clashMarker(pair.b.position.x, pair.b.position.y, pair.b.z));
     }
   }
 
@@ -318,26 +348,27 @@ export class TrackScene {
     const type = geometryOf(piece);
     const color = ghost ? (selected ? SNAP : 0xb7c7b0) : WOOD;
     for (const route of type.routes) {
-      const segments = transformSegments(piece, route.segments);
-      const points = sampleCenterline(segments, 5);
+      const points = sampleElevatedRoute(piece, route.segments, 5, route);
       parent.add(
         ribbonMesh(points, TRACK_WIDTH_MM, color, ghost ? 0.55 : 1, selected && !ghost),
       );
       parent.add(grooveLines(points));
     }
+    const height = pieceHeightMm(piece);
     if (type.category === 'buffer') {
       const bumper = outlinedRect(8, TRACK_WIDTH_MM + 6, 0x5c4030);
       bumper.position.set(
         piece.x + Math.cos(piece.rotation) * 24,
         piece.y + Math.sin(piece.rotation) * 24,
-        0.7,
+        height + 0.7,
       );
       bumper.rotation.z = piece.rotation + Math.PI / 2;
       parent.add(bumper);
     }
-    const height = pieceHeightMm(piece);
     if (height > 8 || type.category === 'ramp' || type.category === 'riser') {
-      parent.add(heightLabelAt(piece.x, piece.y + 22, `${Math.round(height)} mm`));
+      parent.add(
+        heightLabelAt(piece.x, piece.y + 22, `${Math.round(height)} mm`, height),
+      );
     }
     if (type.category === 'ramp') {
       parent.add(heightTick(piece, 'a'));
@@ -350,10 +381,10 @@ export class TrackScene {
       parent.add(rampShade(piece));
     }
     if (type.category === 'tunnel') {
-      parent.add(tunnelMark(piece));
+      parent.add(tunnelMark(piece, height));
     }
     if (type.switchable) {
-      parent.add(makeMarker(piece.x, piece.y, 0x8b3a3a));
+      parent.add(makeMarker(piece.x, piece.y, height, 0x8b3a3a));
     }
   }
 
@@ -385,20 +416,18 @@ export class TrackScene {
       if (mark.supported) continue;
       const piece = layout.pieces.find((item) => item.id === mark.pieceId);
       if (!piece) continue;
-      this.trackRoot.add(clashMarker(piece.x, piece.y));
+      this.trackRoot.add(clashMarker(piece.x, piece.y, mark.heightMm));
     }
   }
 
   private drawSupports(layout: Layout): void {
     for (const piece of layout.pieces) {
+      const z = pieceHeightMm(piece) + 0.4;
       for (const riser of supportingRisers(layout, piece)) {
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute(
           'position',
-          new THREE.Float32BufferAttribute(
-            [piece.x, piece.y, 0.4, riser.x, riser.y, 0.4],
-            3,
-          ),
+          new THREE.Float32BufferAttribute([piece.x, piece.y, z, riser.x, riser.y, z], 3),
         );
         this.trackRoot.add(
           new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x6b5344 })),
@@ -430,6 +459,10 @@ export class TrackScene {
     bodyColor = 0x3d6ea8,
   ): void {
     for (const pose of consistPoses(layout, train, history)) {
+      const group = new THREE.Group();
+      group.name = `train:${train.id}`;
+      group.position.set(pose.x, pose.y, pose.z + TRAIN_LIFT);
+      group.rotation.z = pose.heading;
       const length = pose.kind === 'engine' ? 78 : 62;
       const width = 32;
       const shape = new THREE.Shape();
@@ -439,42 +472,45 @@ export class TrackScene {
       shape.lineTo(length / 2 - 8, width / 2);
       shape.lineTo(-length / 2, width / 2);
       shape.closePath();
-      const body = new THREE.Mesh(
-        new THREE.ShapeGeometry(shape),
-        new THREE.MeshBasicMaterial({
-          color: pose.kind === 'engine' ? bodyColor : 0xc45c4a,
-        }),
-      );
-      body.position.set(pose.x, pose.y, 1.2);
-      body.rotation.z = pose.heading;
-      const squash = pose.squash ?? 1;
-      body.scale.set(1, squash, 1);
-      this.trainRoot.add(body);
+      const geometry = new THREE.ShapeGeometry(shape);
+      const color = pose.kind === 'engine' ? bodyColor : 0xc45c4a;
+      const body = new THREE.Mesh(geometry, trainMaterial(color));
+      body.position.z = 1.2;
+      body.scale.y = pose.squash ?? 1;
+      group.add(body);
       if ((pose.roll ?? 0) > 0.2) {
         const side = new THREE.Mesh(
           new THREE.PlaneGeometry(length * 0.92, 10 + (pose.roll ?? 0) * 8),
-          new THREE.MeshBasicMaterial({ color: 0x2b241c }),
+          trainMaterial(0x2b241c),
         );
-        side.position.set(
-          pose.x + Math.cos(pose.heading + Math.PI / 2) * 10,
-          pose.y + Math.sin(pose.heading + Math.PI / 2) * 10,
-          1.15,
-        );
-        side.rotation.z = pose.heading;
-        this.trainRoot.add(side);
+        side.position.set(0, 10, 1.15);
+        group.add(side);
       }
       if (pose.kind === 'engine') {
         const nose = new THREE.Mesh(
           new THREE.CircleGeometry(7, 12),
-          new THREE.MeshBasicMaterial({ color: 0x9aa0a6 }),
+          trainMaterial(0x9aa0a6),
         );
-        nose.position.set(
-          pose.x + Math.cos(pose.heading) * 34,
-          pose.y + Math.sin(pose.heading) * 34,
-          1.3,
-        );
-        this.trainRoot.add(nose);
+        nose.position.set(34, 0, 1.3);
+        group.add(nose);
       }
+      for (const part of group.children) part.renderOrder = TRAIN_ORDER;
+      const faded = new THREE.Mesh(
+        geometry.clone(),
+        new THREE.MeshBasicMaterial({ color, ...whereCovered(0.55) }),
+      );
+      const outline = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(shape.getPoints()),
+        new THREE.LineBasicMaterial({ color: COVERED, ...whereCovered(0.9) }),
+      );
+      for (const part of [faded, outline]) {
+        part.name = 'covered';
+        part.position.z = body.position.z;
+        part.scale.copy(body.scale);
+        part.renderOrder = COVERED_ORDER;
+        group.add(part);
+      }
+      this.trainRoot.add(group);
     }
   }
 
@@ -498,11 +534,62 @@ export class TrackScene {
   }
 }
 
+/** Distance from a point to a piece's centreline, and the height of the track there. */
+function nearestTrack(
+  piece: PlacedPiece,
+  x: number,
+  y: number,
+): { dist: number; z: number } {
+  let best = { dist: Infinity, z: 0 };
+  for (const route of geometryOf(piece).routes) {
+    for (const point of sampleElevatedRoute(piece, route.segments, 8, route)) {
+      const dist = Math.hypot(point.x - x, point.y - y);
+      if (dist < best.dist) best = { dist, z: point.z };
+    }
+  }
+  return best;
+}
+
+/** Material settings that draw only where something higher hides the part. */
+function whereCovered(opacity: number) {
+  return {
+    transparent: true,
+    opacity,
+    depthFunc: THREE.GreaterDepth,
+    depthWrite: false,
+  } as const;
+}
+
+/** Solid, but sorted with the see-through parts so that it follows the faded copies. */
+function trainMaterial(color: number): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ color, transparent: true });
+}
+
+/** Faint outline of a piece, seen where higher track crosses over it. */
+function coveredTrack(piece: PlacedPiece): THREE.LineSegments {
+  const positions = geometryOf(piece).routes.flatMap((route) => {
+    const points = sampleElevatedRoute(piece, route.segments, 5, route);
+    return [-TRACK_WIDTH_MM / 2, TRACK_WIDTH_MM / 2].flatMap((offset) =>
+      offsetLine(points, offset, MARK_LIFT + 2),
+    );
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const lines = new THREE.LineSegments(
+    geometry,
+    new THREE.LineBasicMaterial({ color: COVERED, ...whereCovered(0.6) }),
+  );
+  lines.name = 'covered';
+  lines.renderOrder = COVERED_ORDER;
+  return lines;
+}
+
 function drawEnd(
   connector: ReturnType<typeof worldConnectors>[0],
   joined: boolean,
 ): THREE.Group {
   const group = new THREE.Group();
+  group.position.z = connector.z + MARK_LIFT;
   const hx = Math.cos(connector.heading);
   const hy = Math.sin(connector.heading);
   if (connector.gender === 'male') {
@@ -555,6 +642,7 @@ function drawJoinedJoint(
   const male = a.gender === 'male' ? a : b;
   const female = a.gender === 'female' ? a : b;
   const group = new THREE.Group();
+  group.position.z = Math.max(a.z, b.z) + MARK_LIFT;
   const hx = Math.cos(male.heading);
   const hy = Math.sin(male.heading);
   const jointX = (male.position.x + female.position.x) / 2;
@@ -616,19 +704,19 @@ function outlinedRect(width: number, height: number, color: number): THREE.Group
   return group;
 }
 
-function clashMarker(x: number, y: number): THREE.Mesh {
+function clashMarker(x: number, y: number, z: number): THREE.Mesh {
   const mesh = new THREE.Mesh(
     new THREE.RingGeometry(8, 11, 16),
     new THREE.MeshBasicMaterial({ color: CLASH, side: THREE.DoubleSide }),
   );
-  mesh.position.set(x, y, 0.8);
+  mesh.position.set(x, y, z + MARK_LIFT + 1);
   return mesh;
 }
 
-function tunnelMark(piece: PlacedPiece): THREE.Group {
+function tunnelMark(piece: PlacedPiece, height: number): THREE.Group {
   const group = new THREE.Group();
   const body = outlinedRect(28, TRACK_WIDTH_MM + 10, 0x5c5348);
-  body.position.set(piece.x, piece.y, 0.55);
+  body.position.set(piece.x, piece.y, height + 0.55);
   body.rotation.z = piece.rotation;
   group.add(body);
   return group;
@@ -653,16 +741,16 @@ function rampShade(piece: PlacedPiece): THREE.Mesh {
       [
         a.position.x + ox,
         a.position.y + oy,
-        0.35,
+        a.z + 0.2,
         a.position.x - ox,
         a.position.y - oy,
-        0.35,
+        a.z + 0.2,
         b.position.x + ox,
         b.position.y + oy,
-        0.35,
+        b.z + 0.2,
         b.position.x - ox,
         b.position.y - oy,
-        0.35,
+        b.z + 0.2,
       ],
       3,
     ),
@@ -689,15 +777,20 @@ function heightLabel(
   const connector = worldConnectors(piece, geometryOf(piece)).find(
     (item) => item.connectorId === connectorId,
   )!;
-  return heightLabelAt(connector.position.x, connector.position.y + 18, text);
+  return heightLabelAt(
+    connector.position.x,
+    connector.position.y + 18,
+    text,
+    connector.z,
+  );
 }
 
-function heightLabelAt(x: number, y: number, text: string): THREE.Sprite {
+function heightLabelAt(x: number, y: number, text: string, z = 0): THREE.Sprite {
   const canvas = document.createElement('canvas');
   const size = drawLabel(canvas, text);
   const texture = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
-  sprite.position.set(x, y, 1.1);
+  sprite.position.set(x, y, z + MARK_LIFT + 2);
   sprite.scale.set(size.widthMm, size.heightMm, 1);
   return sprite;
 }
@@ -710,12 +803,12 @@ function heightTick(piece: PlacedPiece, connectorId: string): THREE.Mesh {
     new THREE.CircleGeometry(4 + connector.z / 16, 12),
     new THREE.MeshBasicMaterial({ color: connector.z > 1 ? 0x2f6fed : 0x3d5c4a }),
   );
-  mesh.position.set(connector.position.x, connector.position.y, 0.7);
+  mesh.position.set(connector.position.x, connector.position.y, connector.z + MARK_LIFT);
   return mesh;
 }
 
 function ribbonMesh(
-  points: { x: number; y: number }[],
+  points: TrackPoint[],
   width: number,
   color: number,
   opacity: number,
@@ -733,7 +826,8 @@ function ribbonMesh(
     const nx = (-dy / len) * half;
     const ny = (dx / len) * half;
     const point = points[i]!;
-    vertices.push(point.x + nx, point.y + ny, 0.1, point.x - nx, point.y - ny, 0.1);
+    const z = point.z + 0.1;
+    vertices.push(point.x + nx, point.y + ny, z, point.x - nx, point.y - ny, z);
     if (i < points.length - 1) {
       const a = i * 2;
       indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -749,6 +843,7 @@ function ribbonMesh(
     side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(geometry, material);
+  if (opacity < 1) mesh.renderOrder = GHOST_ORDER;
   mesh.add(
     new THREE.LineSegments(
       new THREE.EdgesGeometry(geometry),
@@ -758,30 +853,34 @@ function ribbonMesh(
   return mesh;
 }
 
-function grooveLines(points: { x: number; y: number }[]): THREE.LineSegments {
+/** Line segments along a piece, `offset` to one side and `lift` above the track. */
+function offsetLine(points: TrackPoint[], offset: number, lift: number): number[] {
   const positions: number[] = [];
-  for (const offset of [-13, 13]) {
-    for (let i = 0; i < points.length - 1; i += 1) {
-      const a = points[i]!;
-      const b = points[i + 1]!;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = (-dy / len) * offset;
-      const ny = (dx / len) * offset;
-      positions.push(a.x + nx, a.y + ny, 0.25, b.x + nx, b.y + ny, 0.25);
-    }
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = (-dy / len) * offset;
+    const ny = (dx / len) * offset;
+    positions.push(a.x + nx, a.y + ny, a.z + lift, b.x + nx, b.y + ny, b.z + lift);
   }
+  return positions;
+}
+
+function grooveLines(points: TrackPoint[]): THREE.LineSegments {
+  const positions = [-13, 13].flatMap((offset) => offsetLine(points, offset, 0.25));
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: GROOVE }));
 }
 
-function makeMarker(x: number, y: number, color: number): THREE.Mesh {
+function makeMarker(x: number, y: number, z: number, color: number): THREE.Mesh {
   const mesh = new THREE.Mesh(
     new THREE.CircleGeometry(6, 12),
     new THREE.MeshBasicMaterial({ color }),
   );
-  mesh.position.set(x, y, 0.5);
+  mesh.position.set(x, y, z + 0.5);
   return mesh;
 }
