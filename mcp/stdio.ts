@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { FilePlaybackStore } from './playback';
+import { FilePlaybackStore } from './file-playback';
 import { createServer } from './server';
 import { FileWorkspaceStore, storePath } from './store';
 
