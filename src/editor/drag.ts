@@ -1,25 +1,30 @@
+import { restsOnRiser } from '../layout/elevation';
 import { applySnap, findSnap } from '../layout/snap';
 import type { Layout, PlacedPiece } from '../layout/types';
 
-/** Move a dragged piece and resnap it without treating its own joints as occupied. */
+/**
+ * Move a dragged piece and resnap it without treating its own joints as occupied.
+ * A piece that snaps to nothing drops to the table unless a riser is under it.
+ * `startZ` is its height when the drag began, so the result does not depend on
+ * what the pointer passed over on the way.
+ */
 export function dragPiece(
   layout: Layout,
   pieceId: string,
   x: number,
   y: number,
+  startZ?: number,
 ): PlacedPiece[] {
-  const pieces = layout.pieces.map((piece) =>
-    piece.id === pieceId ? { ...piece, x, y } : piece,
-  );
-  const moving = pieces.find((piece) => piece.id === pieceId);
-  if (!moving) return layout.pieces;
-  const others = pieces.filter((piece) => piece.id !== moving.id);
+  const current = layout.pieces.find((piece) => piece.id === pieceId);
+  if (!current) return layout.pieces;
+  const moving = { ...current, x, y, z: startZ ?? current.z };
+  const others = layout.pieces.filter((piece) => piece.id !== pieceId);
   const openConnections = layout.connections.filter(
-    (connection) =>
-      connection.aPieceId !== moving.id && connection.bPieceId !== moving.id,
+    (connection) => connection.aPieceId !== pieceId && connection.bPieceId !== pieceId,
   );
   const snap = findSnap(moving, others, openConnections);
-  return snap
-    ? pieces.map((piece) => (piece.id === moving.id ? applySnap(moving, snap) : piece))
-    : pieces;
+  const moved = snap
+    ? applySnap(moving, snap)
+    : { ...moving, z: restsOnRiser(moving, others) ? moving.z : 0 };
+  return layout.pieces.map((piece) => (piece.id === pieceId ? moved : piece));
 }

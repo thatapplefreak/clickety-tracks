@@ -56,6 +56,7 @@ Ramps, bridges, and risers count as self-supporting. Other elevated pieces need 
 - `isElevated(piece)` height above 8 mm
 - `gradeSeparated(a, b)` height difference at least 8 mm
 - `supportingRisers(layout, piece)` nearby risers at the same height
+- `restsOnRiser(piece, others)` a riser deck is directly under the piece; a dragged piece that is not snapped drops to the table without one
 - `isSupported(layout, piece)`
 - `levelMarks(layout)` one row per piece: `pieceId`, `heightMm`, `elevated`, `supported`, `riserIds`
 - `isDescendingRamp(piece)` true when a ramp is flipped
@@ -66,6 +67,6 @@ There is no separate descending catalog type. A descending ramp is `ramp_ascendi
 
 Unflipped `ramp_ascending`: connector `a` is at 0 mm, connector `b` is at 64 mm.
 
-Flipped: local connector `z` becomes `rise - z`, so `a` is at 64 mm and `b` is at 0 mm. Mate the high end of the flipped ramp to the elevated exit. Flip is allowed on ramps so a placed piece can become a descent.
+Flipped: local connector `z` becomes `rise - z`, so `a` is at 64 mm and `b` is at 0 mm. Mate the high end of the flipped ramp to the elevated exit. Flip is allowed on ramps so a placed piece can become a descent. `updatePiece` keeps the joined end at its old height (`a` first, then `b`) and throws `CommandError` if a joint would break, so a ramp joined at both ends cannot be flipped. It also throws if the flip would put an end below the table, as when `a` is joined at table height.
 
 Joints match connector world `z` within 2 mm. A ramp high end cannot join table-height track.
