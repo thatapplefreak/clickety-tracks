@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { createServer } from '../mcp/server';
 import { MemoryPlaybackStore } from '../mcp/playback';
 import { MemoryStore } from '../src/persist/store';
-import { createWorkspace, emptyLayout } from '../src/layout/document';
+import { activeLayout, createWorkspace, emptyLayout } from '../src/layout/document';
 import { OBJECT_PRESETS, placeObject } from '../src/layout/objects';
+import { makePlacedPiece } from '../src/layout/piece';
 import { buildOvalLayout } from '../src/layout/samples';
 import { defaultCollection } from '../src/layout/collection';
 
@@ -71,6 +72,29 @@ function parseTool(result: unknown) {
 }
 
 describe('MCP tools', () => {
+  it('attaches the yellow water tower to track and takes it off when turned', async () => {
+    await withClient(async (client, store) => {
+      const track = makePlacedPiece('straight_long', { id: 'host', x: 0, y: 0 });
+      await store.save(createWorkspace({ ...emptyLayout('Test'), pieces: [track] }));
+      const call = async (name: string, args: Record<string, unknown>) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+      const placed = await call('place_object', {
+        model: 'water_tower_yellow',
+        x: 0,
+        y: 50,
+        rotationDeg: 90,
+      });
+      expect(placed.isError).toBe(false);
+      const stored = async () => activeLayout((await store.load()).document!).objects[0]!;
+      const tower = await stored();
+      expect(tower.attachedTo).toMatchObject({ pieceId: 'host', side: 1 });
+      expect(tower.rotation).toBeCloseTo(0);
+      expect(JSON.stringify(placed.data)).toContain('"attachedToPieceId":"host"');
+      await call('rotate_object', { objectId: tower.id, rotationDeg: 90 });
+      expect((await stored()).attachedTo).toBeUndefined();
+    });
+  });
+
   it('creates a server without starting stdio', async () => {
     const store = new MemoryStore();
     const server = createServer(store);

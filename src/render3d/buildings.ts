@@ -59,16 +59,21 @@ function taperedTower(
   return parts;
 }
 
-/** Tank on a braced tower, with its spout folded up. */
+/**
+ * Tank on a braced tower, with its spout folded up. The yellow one is taller, and has two
+ * magnets in the front edge of its base that hold it to the side of a track.
+ */
 function waterTowerParts(style: 'red' | 'yellow'): Part[] {
   const red = style === 'red';
   const roof = red ? PAINT.signRed : PAINT.yellow;
   const trim = red ? PAINT.black : PAINT.steel;
   const brace = red ? PAINT.woodDark : PAINT.silver;
   const post = red ? PAINT.cream : PAINT.wood;
-  const legs = { foot: 44, top: 28, height: 40, y: 12 };
-  return [
-    block([72, 12, 64], PAINT.beech, { y: 6 }),
+  const legs = { foot: 44, top: 28, height: red ? 40 : 42, y: 12 };
+  const stretch = red ? 1 : 1.175;
+  /** Height above the table of a point this far above the legs. */
+  const up = (mm: number): number => legs.y + legs.height + mm * stretch;
+  const tower = [
     ...taperedTower({ ...legs, color: red ? 0xd8c593 : 0x7a3b24 }, (slant) => [
       ...(red ? [] : boardLines(30, slant, PAINT.cream, 0, 7)),
       bar([-19.5, 2], [-12.4, slant - 1], 4.6, post, { z: 0.25 }),
@@ -78,17 +83,28 @@ function waterTowerParts(style: 'red' | 'yellow'): Part[] {
       bar([-17, 4], [11.5, slant - 4], 3.4, brace, { z: 0.5 }),
       bar([17, 4], [-11.5, slant - 4], 3.4, brace, { z: 0.5 }),
     ]),
-    turned([24, 22], 17, roof, { y: 60 }, 28),
-    turned(25.5, 4, trim, { y: 70 }, 28),
-    turned(20.4, 15, 0x3f9fc6, { y: 79 }, 24),
-    turned(20, 16, 0xcfe9ef, { y: 93 }, 24),
-    turned([26, 27], 9, roof, { y: 104 }, 28),
-    turned([8, 26], 15, roof, { y: 116 }, 28),
+    turned([24, 22], 17 * stretch, roof, { y: up(8) }, 28),
+    turned(25.5, 4 * stretch, trim, { y: up(18) }, 28),
+    turned(20.4, 15 * stretch, 0x3f9fc6, { y: up(27) }, 24),
+    turned(20, 16 * stretch, 0xcfe9ef, { y: up(41) }, 24),
+    turned([26, 27], 9 * stretch, roof, { y: up(52) }, 28),
+    turned([8, 26], 15 * stretch, roof, { y: up(64) }, 28),
     // Spout: a pivot, a pipe, and a round mouth.
-    block([16, 9, 9], trim, { y: 55, z: 25 }),
-    turned([5.6, 6.4], 26, trim, { y: 68, z: 28, rx: 0.05 }, 14),
-    turned(8.4, 15, trim, { rx: QUARTER, y: 84, z: 29 }, 18),
-    turned(6, 1, PAINT.dark, { rx: QUARTER, y: 84, z: 36.4 }, 18),
+    block([16, 9, 9], trim, { y: up(3), z: 25 }),
+    turned([5.6, 6.4], 26 * stretch, trim, { y: up(16), z: 28, rx: 0.05 }, 14),
+    turned(8.4, 15, trim, { rx: QUARTER, y: up(32), z: 29 }, 18),
+    turned(6, 1, PAINT.dark, { rx: QUARTER, y: up(32), z: 36.4 }, 18),
+  ];
+  if (red) return [block([72, 12, 64], PAINT.beech, { y: 6 }), ...tower];
+  const magnets = [-20, 20].flatMap((x) => [
+    turned(3.9, 0.4, PAINT.steel, { rx: QUARTER, x, y: 6, z: 34 }, 20),
+    turned(3.2, 0.8, PAINT.silver, { rx: QUARTER, x, y: 6, z: 34 }, 20),
+  ]);
+  return [
+    block([80, 12, 68], PAINT.beech, { y: 6 }),
+    ...magnets,
+    // Set back, so the spout stays clear of trains on the track in front.
+    ...place(tower, { z: -4 }),
   ];
 }
 
