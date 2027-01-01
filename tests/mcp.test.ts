@@ -582,6 +582,36 @@ describe('MCP tools', () => {
     });
   });
 
+  it('loads a boxed set layout that ranked below the others', async () => {
+    await withClient(async (client) => {
+      await client.callTool({
+        name: 'add_set_to_collection',
+        arguments: { setId: 'thomas.fisher.y4419', quantity: 1 },
+      });
+      const search = { seed: 1, maxResults: 1, timeBudgetMs: 500 };
+      const suggested = parseTool(
+        await client.callTool({ name: 'suggest_layouts', arguments: search }),
+      );
+      const setLayouts = suggested.data.setLayouts as {
+        templateId: string;
+        name: string;
+        official: { url: string };
+      }[];
+      const oval = setLayouts.find((item) => item.name === 'Oval Starter Set layout')!;
+      expect(oval.official.url).toBe(
+        'https://thomaswoodenrailway.fandom.com/wiki/Oval_Starter_Set',
+      );
+      const loaded = parseTool(
+        await client.callTool({
+          name: 'load_suggestion',
+          arguments: { ...search, suggestionId: oval.templateId },
+        }),
+      );
+      expect(loaded.isError).toBe(false);
+      expect((loaded.data.layout as { pieces: unknown[] }).pieces).toHaveLength(10);
+    });
+  });
+
   it('rejects oversized import_collection payloads', async () => {
     await withClient(async (client) => {
       const result = await client.callTool({
