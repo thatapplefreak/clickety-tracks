@@ -268,12 +268,11 @@ export class EditorRuntime {
   }
 
   async commit(next: WorkspaceDocument, refit = false): Promise<void> {
-    const hadPiece = this.selectedPiece() !== null;
     this.workspace = next;
     if (!this.selectedPiece() && !selectedObject(this)) {
-      // Only a piece that went hands the selection on. With nothing selected, or after
-      // an object went, Delete must not find a piece of track to take.
-      this.selectedId = hadPiece ? (this.layout().pieces[0]?.id ?? null) : null;
+      // What was selected went. Selecting something else would let a held or repeated
+      // Delete take more off the table.
+      this.selectedId = null;
     }
     if (refit || this.trains.length === 0) {
       this.refreshTrain();
