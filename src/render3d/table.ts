@@ -73,13 +73,15 @@ export function createTable({ widthMm, depthMm }: TableSize): THREE.Mesh {
   return mesh;
 }
 
-/** Plain floor that fades into the background, with the table's shade on it. */
+/**
+ * Plain floor that fades into the background, with the table's shade on it.
+ * `setFloorReach` gives it its size.
+ */
 export function createFloor({ widthMm, depthMm }: TableSize): THREE.Group {
   const group = new THREE.Group();
   group.name = 'floor';
-  const reach = Math.max(widthMm, depthMm) * 12;
   const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(reach, 48).rotateX(-Math.PI / 2),
+    new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: FLOOR_COLOR }),
   );
   const shade = createContactShade(widthMm * 1.7, depthMm * 1.8);
@@ -89,6 +91,11 @@ export function createFloor({ widthMm, depthMm }: TableSize): THREE.Group {
   group.add(floor, shade);
   group.position.y = FLOOR_Y;
   return group;
+}
+
+/** Spread the floor past the far plane, also at the sides of a wide view. */
+export function setFloorReach(floor: THREE.Group, farMm: number): void {
+  floor.children[0]!.scale.set(farMm * 1.5, 1, farMm * 1.5);
 }
 
 /** Free a table and floor. The paint and the shape of the shade are shared. */

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
 import { geometryOf } from '../catalog/geometry';
 import { presetOf } from '../layout/objects';
-import type { Layout, TableSize } from '../layout/types';
+import type { Layout } from '../layout/types';
 import { layoutToThree } from './coords';
 import { sampleElevatedRoute } from './elevation';
 import { pieceHeadroomMm } from './structures';
@@ -26,6 +26,45 @@ export const MIN_DISTANCE_MM = 140;
 export interface CameraFit {
   position: THREE.Vector3;
   target: THREE.Vector3;
+}
+
+/** A fitted camera and the limits that suit it. */
+export interface ViewFrame {
+  fit: CameraFit;
+  /** Table and layout together. The orbit target stays inside, seen from above. */
+  bounds: THREE.Box3;
+  /** Farthest the user may zoom out. Far enough to see the whole table. */
+  maxDistance: number;
+  /** Far plane. Nothing in `bounds` is beyond it at any zoom. */
+  far: number;
+}
+
+/** How many times farther than a view of everything the user may zoom out. */
+const ZOOM_OUT = 2.5;
+
+function tablePoints({ table }: Layout): THREE.Vector3[] {
+  const w = table.widthMm / 2;
+  const d = table.depthMm / 2;
+  return [-w, w].flatMap((x) => [-d, d].map((z) => new THREE.Vector3(x, 0, z)));
+}
+
+/** Fit the layout, and work out how far the view may move from there. */
+export function frameLayout(layout: Layout, fovDeg: number, aspect: number): ViewFrame {
+  const points = layoutPoints(layout);
+  const corners = tablePoints(layout);
+  const fit = fitCamera(points, fovDeg, aspect);
+  const table = fitCamera(corners, fovDeg, aspect);
+  const reach = Math.max(
+    fit.position.distanceTo(fit.target),
+    table.position.distanceTo(table.target),
+    layout.table.widthMm,
+    layout.table.depthMm,
+  );
+  // With the fitted target inside, clamping never turns a fitted view.
+  const bounds = new THREE.Box3().setFromPoints([...points, ...corners, fit.target]);
+  const span = bounds.getSize(new THREE.Vector3()).length();
+  const maxDistance = reach * ZOOM_OUT;
+  return { fit, bounds, maxDistance, far: maxDistance + span * 2 };
 }
 
 /** Points in the 3D scene that a view of the whole layout has to show. */
@@ -62,12 +101,7 @@ export function layoutPoints(layout: Layout): THREE.Vector3[] {
       add(object.x + dx, object.y + dy, object.z + OBJECT_HEIGHT_MM);
     }
   }
-  if (points.length === 0) {
-    const w = layout.table.widthMm / 2;
-    const d = layout.table.depthMm / 2;
-    for (const x of [-w, w]) for (const y of [-d, d]) add(x, y, 0);
-  }
-  return points;
+  return points.length > 0 ? points : tablePoints(layout);
 }
 
 /**
@@ -132,12 +166,12 @@ function limits(
   };
 }
 
-/** Keep the orbit target on the table, so panning cannot lose or sink the view. */
-export function clampTarget(target: THREE.Vector3, table: TableSize): THREE.Vector3 {
+/** Keep the orbit target over `bounds`, so panning cannot lose or sink the view. */
+export function clampTarget(target: THREE.Vector3, bounds: THREE.Box3): THREE.Vector3 {
   const clamp = THREE.MathUtils.clamp;
   return new THREE.Vector3(
-    clamp(target.x, -table.widthMm / 2, table.widthMm / 2),
+    clamp(target.x, bounds.min.x, bounds.max.x),
     clamp(target.y, 0, 120),
-    clamp(target.z, -table.depthMm / 2, table.depthMm / 2),
+    clamp(target.z, bounds.min.z, bounds.max.z),
   );
 }

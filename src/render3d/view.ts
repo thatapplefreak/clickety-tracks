@@ -5,10 +5,10 @@ import type { Layout, PlacedPiece, TrainState } from '../layout/types';
 import { batchMeshes, clearBatches } from './batch';
 import {
   clampTarget,
-  fitCamera,
-  layoutPoints,
+  frameLayout,
   MAX_POLAR_RAD,
   MIN_DISTANCE_MM,
+  type ViewFrame,
 } from './camera';
 import {
   CAR_RED,
@@ -33,7 +33,7 @@ import {
 } from './picking';
 import { createSceneObject, disposeSceneryModels } from './scenery';
 import { createStructure, disposeStructures } from './structures';
-import { createFloor, createTable, disposeTable } from './table';
+import { createFloor, createTable, disposeTable, setFloorReach } from './table';
 import {
   applyPieceTransform,
   createContact,
@@ -108,10 +108,13 @@ export class TrackView3D {
   private readonly sun = new THREE.DirectionalLight(0xfff3e0, 2.3);
   private lastKey = '';
   private lastGhostKey = '';
+  private limitsKey = '';
   private dragging: { id: string; heightMm: number } | null = null;
   private layout: Layout | null = null;
   /** The last fit, while the user has not moved away from it. */
   private fit: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
+  /** Where the orbit target may go. Set with the other limits of the view. */
+  private bounds = new THREE.Box3();
   private fittedLayoutId: string | null = null;
   private size = { width: 0, height: 0 };
   private impacts = new Map<string, ImpactMemory>();
@@ -176,25 +179,39 @@ export class TrackView3D {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    if (untouched && this.layout) this.fitLayout(this.layout);
+    if (!this.layout) return;
+    if (untouched) this.fitLayout(this.layout);
+    else this.setLimits(this.frame(this.layout));
   }
 
   fitLayout(layout: Layout): void {
-    const fit = fitCamera(layoutPoints(layout), this.camera.fov, this.camera.aspect);
-    const { widthMm, depthMm } = layout.table;
-    const far = Math.max(fit.position.distanceTo(fit.target), widthMm, depthMm);
-    this.controls.maxDistance = far * 2.5;
-    const fog = this.scene.fog as THREE.Fog;
-    fog.near = far * 2;
-    fog.far = far * 7;
-    this.camera.position.copy(fit.position);
-    this.controls.target.copy(clampTarget(fit.target, layout.table));
+    const frame = this.frame(layout);
+    this.setLimits(frame);
+    this.camera.position.copy(frame.fit.position);
+    this.controls.target.copy(clampTarget(frame.fit.target, frame.bounds));
     this.controls.update();
     this.fit = {
       position: this.camera.position.clone(),
       target: this.controls.target.clone(),
     };
     this.fittedLayoutId = layout.id;
+  }
+
+  private frame(layout: Layout): ViewFrame {
+    return frameLayout(layout, this.camera.fov, this.camera.aspect);
+  }
+
+  /** Let the view reach all of the table and layout, without moving the camera. */
+  private setLimits({ bounds, maxDistance, far }: ViewFrame): void {
+    this.bounds = bounds;
+    this.controls.maxDistance = maxDistance;
+    this.camera.far = far;
+    this.camera.updateProjectionMatrix();
+    // The floor fades out before the far plane would cut it.
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = maxDistance;
+    fog.far = far;
+    if (this.table) setFloorReach(this.table.floor, far);
   }
 
   private viewMoved(): boolean {
@@ -205,10 +222,10 @@ export class TrackView3D {
     );
   }
 
-  /** Move the camera with the orbit, but keep what it looks at on the table. */
-  private updateOrbit(layout: Layout): void {
+  /** Move the camera with the orbit, but keep its target over the table or layout. */
+  private updateOrbit(): void {
     this.controls.update();
-    const held = clampTarget(this.controls.target, layout.table);
+    const held = clampTarget(this.controls.target, this.bounds);
     this.camera.position.add(held.clone().sub(this.controls.target));
     this.controls.target.copy(held);
   }
@@ -216,7 +233,6 @@ export class TrackView3D {
   render(layout: Layout, trains: DrawnTrain[], state: TrackView3DState = {}): void {
     this.layout = layout;
     if (this.fittedLayoutId !== layout.id) this.fitLayout(layout);
-    this.updateOrbit(layout);
     const selectedId = state.selectedId ?? this.editor?.selectedId() ?? null;
     const ghost = state.ghost ?? this.editor?.ghost() ?? null;
     const snapOk = state.snapOk ?? this.editor?.snapOk() ?? false;
@@ -228,6 +244,12 @@ export class TrackView3D {
       this.lastKey = key;
       this.rebuild(layout, selectedId);
     }
+    // Not during a drag: narrower limits could move the view under the pointer.
+    if (key !== this.limitsKey && !this.dragging) {
+      this.limitsKey = key;
+      this.setLimits(this.frame(layout));
+    }
+    this.updateOrbit();
     this.syncGhost(ghost, snapOk);
     this.syncTrains(layout, trains);
     this.renderer.render(this.scene, this.camera);
@@ -292,6 +314,7 @@ export class TrackView3D {
       floor: createFloor(layout.table),
       key,
     };
+    setFloorReach(this.table.floor, this.camera.far);
     this.tableRoot.add(this.table.mesh, this.table.floor);
     this.aimSun(layout);
   }
