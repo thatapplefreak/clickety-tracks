@@ -5,6 +5,35 @@ import { expect, test } from './app';
 // Machines without a GPU draw 3D slowly, so these tests use a small window.
 test.use({ viewport: { width: 1000, height: 560 } });
 
+test('loads the 3D view the first time it is opened', async ({ page, table }) => {
+  // CI runners have no GPU, so 3D frames are slow.
+  test.slow();
+  let requests = 0;
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/scene3d\b/, async (route) => {
+    requests += 1;
+    await held;
+    await route.continue();
+  });
+  await table.pause();
+  expect(requests).toBe(0);
+
+  const loading = page.getByText('Loading 3D view…');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await expect(loading).toBeVisible();
+  // The rest of the editor still works meanwhile.
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  await expect(table.canvas2d).toBeVisible();
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await expect(loading).toBeVisible();
+
+  release();
+  await expect(loading).toBeHidden();
+  await table.open3d();
+  expect(requests).toBe(1);
+});
+
 test('places scenery in 3D and fits the view to the window shape', async ({
   page,
   table,
@@ -12,8 +41,7 @@ test('places scenery in 3D and fits the view to the window shape', async ({
   // CI runners have no GPU, so 3D frames are slow.
   test.slow();
   await table.pause();
-  await page.getByRole('button', { name: '3D', exact: true }).click();
-  await expect(table.canvas3d).toBeVisible();
+  await table.open3d();
   const box = async () => (await table.canvas3d.boundingBox())!;
   const start = (await box()).width;
 

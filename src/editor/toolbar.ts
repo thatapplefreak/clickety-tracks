@@ -230,13 +230,13 @@ export function bindToolbar(app: EditorRuntime): void {
         app.persistPrefs();
         app.drawUi();
         app.scene.resize();
-        app.scene3d.resize();
+        app.scene3d?.resize();
       } else if (action === 'toggle-right') {
         app.prefs = togglePanel(app.prefs, 'right', isNarrow());
         app.persistPrefs();
         app.drawUi();
         app.scene.resize();
-        app.scene3d.resize();
+        app.scene3d?.resize();
       } else if (action === 'open-collection') {
         app.ui.collectionDialog.showModal();
         app.drawUi();

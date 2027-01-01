@@ -31,6 +31,8 @@ export interface ShellState {
   placingTypeId: string | null;
   placingObjectId: string | null;
   view3d: boolean;
+  /** The 3D view's code is on its way. */
+  loading3d: boolean;
   playing: boolean;
   speedMmS: number;
   trains: TrainState[];
@@ -115,7 +117,12 @@ export function mountShell(root: HTMLElement): EditorDom {
     class: 'view3d-slot hidden',
     'data-view3d-slot': '',
   });
-  view3dSlot.append(canvas3d);
+  const view3dLoading = el(
+    'p',
+    { class: 'view3d-loading hidden', 'data-view3d-loading': '', role: 'status' },
+    'Loading 3D view…',
+  );
+  view3dSlot.append(canvas3d, view3dLoading);
 
   const fileInput = el('input', {
     type: 'file',
@@ -573,6 +580,8 @@ export function mountShell(root: HTMLElement): EditorDom {
     depthInput.value = String(state.layout.table.depthMm);
     canvas.classList.toggle('hidden', state.view3d);
     view3dSlot.classList.toggle('hidden', !state.view3d);
+    view3dSlot.setAttribute('aria-busy', String(state.loading3d));
+    view3dLoading.classList.toggle('hidden', !state.loading3d);
     const view2dBtn = top.querySelector<HTMLButtonElement>('[data-action="view2d"]');
     const view3dBtn = top.querySelector<HTMLButtonElement>('[data-action="view3d"]');
     view2dBtn?.setAttribute('aria-pressed', state.view3d ? 'false' : 'true');
