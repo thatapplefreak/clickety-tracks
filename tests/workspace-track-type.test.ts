@@ -43,8 +43,20 @@ describe('workspace pieces with a missing or unknown track type', () => {
     } catch (error) {
       message = (error as Error).message;
     }
-    expect(message).toBe('Layout 1’s piece 1’s track type must be text.');
+    expect(message).toBe('Layout 1’s piece 1’s track type is missing.');
     expect(message).not.toContain('undefined');
+    expect(message).not.toContain('must be text');
+  });
+
+  it('says a track type must be text when it is the wrong kind of value', () => {
+    const text = JSON.stringify(savedWith((piece) => (piece.typeId = 12)));
+    let message = '';
+    try {
+      parseLayoutText(text, table);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toBe('Layout 1’s piece 1’s track type must be text.');
   });
 
   it('names an unknown track type in plain words', () => {
