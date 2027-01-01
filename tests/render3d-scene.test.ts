@@ -338,6 +338,7 @@ describe('3D view', () => {
       hoverPlace: log('hoverPlace'),
       placeAt: log('placeAt'),
       placeObjectAt: () => false,
+      stopPlacing: () => false,
       rerailAt: () => false,
     } satisfies TrackView3DEditor;
     const target = Object.assign(new FakeCanvas(), {

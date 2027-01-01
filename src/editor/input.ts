@@ -92,10 +92,7 @@ function runShortcut(
         app.dismissWelcome();
         break;
       }
-      app.placingTypeId = null;
-      app.placingObjectId = null;
-      app.ghost = null;
-      app.drawUi();
+      app.stopPlacing();
       break;
     }
     case 'redo':
@@ -132,6 +129,7 @@ export function bindInput(app: EditorRuntime): void {
       app.panning = null;
       return;
     }
+    if (event.button === 2 && app.stopPlacing()) return;
     const world = app.scene.screenToWorld(event.clientX, event.clientY);
     if (event.button === 1 || event.button === 2 || event.shiftKey) {
       app.panning = { x: event.clientX, y: event.clientY };
