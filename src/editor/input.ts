@@ -8,7 +8,7 @@ import { isPressable, isTypingTarget } from './dom';
 import { shortcutFor, type ShortcutId } from '../ui/shortcuts';
 import { isDrag, pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
 import { snapRotation } from '../ui/train-speed';
-import { dragPiece } from './drag';
+import { dragPiece, withMovedPiece } from './drag';
 import { ghostTarget } from './ghost';
 import {
   deleteSelectedObject,
@@ -197,16 +197,15 @@ export function bindInput(app: EditorRuntime): void {
         }
         if (object) twistObject(app, object, turn);
         if (piece) {
-          app.workspace = replaceActiveLayout(app.workspace, {
-            ...app.layout(),
-            pieces: app
-              .layout()
-              .pieces.map((item) =>
-                item.id === app.selectedId
-                  ? { ...item, rotation: item.rotation + turn }
-                  : item,
-              ),
-          });
+          const pieces = app
+            .layout()
+            .pieces.map((item) =>
+              item.id === piece.id ? { ...item, rotation: item.rotation + turn } : item,
+            );
+          app.workspace = replaceActiveLayout(
+            app.workspace,
+            withMovedPiece(app.layout(), piece.id, pieces),
+          );
         }
       }
       app.pinch = { distance: sample.distance, angle: sample.angle };
@@ -231,10 +230,12 @@ export function bindInput(app: EditorRuntime): void {
     }
     const to = { x: world.x + app.dragging.dx, y: world.y + app.dragging.dy };
     if (dragObject(app, app.dragging.id, to.x, to.y)) return;
-    app.workspace = replaceActiveLayout(app.workspace, {
-      ...app.layout(),
-      pieces: dragPiece(app.layout(), app.dragging.id, to.x, to.y, app.dragging.z),
-    });
+    const { id, z } = app.dragging;
+    const pieces = dragPiece(app.layout(), id, to.x, to.y, z);
+    app.workspace = replaceActiveLayout(
+      app.workspace,
+      withMovedPiece(app.layout(), id, pieces),
+    );
   });
 
   const endPointer = (event: PointerEvent): void => {

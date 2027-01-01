@@ -6,6 +6,7 @@ import { CATALOG_REVISION, geometryFromTypeId } from '../catalog/geometry';
 import { defaultCollection, emptyCollection } from './collection';
 import { rebuildConnections, validateConnections } from './connections';
 import { newId } from './ids';
+import { detachOrphans } from './objects';
 import type { Collection, Layout, PlacedPiece, WorkspaceDocument } from './types';
 
 export const MAX_IMPORT_BYTES = 1_500_000;
@@ -118,6 +119,13 @@ const layoutSchema = z.object({
       y: finite,
       z: finite,
       rotation: finite,
+      attachedTo: z
+        .object({
+          pieceId: z.string(),
+          side: z.union([z.literal(1), z.literal(-1)]),
+          alongMm: finite.optional(),
+        })
+        .optional(),
     }),
   ),
   trains: z.array(
@@ -384,7 +392,8 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
   if (!parsed.layouts.some((layout) => layout.id === parsed.activeLayoutId)) {
     throw new Error('activeLayoutId does not match a layout');
   }
-  return parsed as WorkspaceDocument;
+  const workspace = parsed as WorkspaceDocument;
+  return { ...workspace, layouts: workspace.layouts.map(detachOrphans) };
 }
 
 function hydrateGeometry(raw: unknown): unknown {

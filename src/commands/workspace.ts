@@ -18,6 +18,7 @@ import {
 import { isClosedLoop } from '../layout/graph';
 import { duplicateTrack } from '../layout/duplicate';
 import { newId } from '../layout/ids';
+import { syncAllAttachedObjects } from '../layout/objects';
 import { makePlacedPiece } from '../layout/piece';
 import { geometryOf, isYSwitch } from '../catalog/geometry';
 import { worldConnector } from '../geometry/pose';
@@ -30,17 +31,19 @@ export class CommandError extends Error {}
 const POSE_KEYS = ['x', 'y', 'z', 'rotation', 'pitch', 'flipped'] as const;
 
 function touch(layout: Layout, pieces: PlacedPiece[]): Layout {
-  return {
+  return syncAllAttachedObjects({
     ...layout,
     revision: layout.revision + 1,
     pieces,
     connections: rebuildConnections(pieces, layout.connections),
-  };
+  });
 }
 
 /** `touch` after placing or moving a piece, which may bring open ends together. */
 function settle(layout: Layout, pieces: PlacedPiece[], pieceId: string): Layout {
-  return autoConnect({ ...layout, revision: layout.revision + 1, pieces }, pieceId);
+  return syncAllAttachedObjects(
+    autoConnect({ ...layout, revision: layout.revision + 1, pieces }, pieceId),
+  );
 }
 
 export function createEmptyWorkspace(): WorkspaceDocument {
@@ -276,7 +279,10 @@ export function closeActiveLoop(doc: WorkspaceDocument): WorkspaceDocument {
   if (!closed.closed) {
     throw new CommandError(closed.reason ?? 'Could not close the loop');
   }
-  return replaceActiveLayout(doc, { ...closed.layout, revision: layout.revision + 1 });
+  return replaceActiveLayout(
+    doc,
+    syncAllAttachedObjects({ ...closed.layout, revision: layout.revision + 1 }),
+  );
 }
 
 export function replaceLayout(doc: WorkspaceDocument, layout: Layout): WorkspaceDocument {

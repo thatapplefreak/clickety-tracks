@@ -1,6 +1,7 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { restsOnRiser } from '../layout/elevation';
+import { syncAttachedObjects } from '../layout/objects';
 import { applySnap, findSnap } from '../layout/snap';
 import type { Layout, PlacedPiece } from '../layout/types';
 
@@ -34,6 +35,15 @@ export function carryPiece(
   startZ: number,
 ): PlacedPiece[] {
   return movePiece(layout, pieceId, x, y, startZ, () => startZ);
+}
+
+/** The layout during a drag or twist of one piece, with what is attached to it. */
+export function withMovedPiece(
+  layout: Layout,
+  pieceId: string,
+  pieces: PlacedPiece[],
+): Layout {
+  return syncAttachedObjects({ ...layout, pieces }, pieceId);
 }
 
 function movePiece(

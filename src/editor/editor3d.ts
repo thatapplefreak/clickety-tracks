@@ -4,7 +4,7 @@ import { dropPiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
-import { carryPiece, dragPiece } from './drag';
+import { carryPiece, dragPiece, withMovedPiece } from './drag';
 import { ghostSnapsAt, ghostTarget } from './ghost';
 import { dragObject, placeObjectAt } from './objects';
 import type { EditorRuntime } from './runtime';
@@ -42,10 +42,11 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       if (!dragged) app.pushUndo();
       dragged = { x: x + app.dragging.dx, y: y + app.dragging.dy };
       if (dragObject(app, id, dragged.x, dragged.y)) return;
-      app.workspace = replaceActiveLayout(app.workspace, {
-        ...app.layout(),
-        pieces: carryPiece(app.layout(), id, dragged.x, dragged.y, app.dragging.z),
-      });
+      const pieces = carryPiece(app.layout(), id, dragged.x, dragged.y, app.dragging.z);
+      app.workspace = replaceActiveLayout(
+        app.workspace,
+        withMovedPiece(app.layout(), id, pieces),
+      );
     },
     endDrag: () => {
       if (!app.dragging) return;
