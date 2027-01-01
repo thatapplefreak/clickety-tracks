@@ -344,13 +344,15 @@ describe('MCP tools', () => {
     });
   });
 
-  it('does not call tools that can add on retry idempotent', async () => {
+  it('does not call tools that change something again on retry idempotent', async () => {
     await withClient(async (client) => {
       const { tools } = await client.listTools();
       for (const name of [
         'add_set_to_collection',
         'import_pasted_collection',
         'import_collection',
+        'run_trains',
+        'uncouple_train',
       ]) {
         const tool = tools.find((item) => item.name === name);
         expect(tool?.annotations?.idempotentHint).toBe(false);
