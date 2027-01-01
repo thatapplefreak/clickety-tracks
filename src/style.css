@@ -676,6 +676,29 @@ input[type='checkbox'] {
   white-space: normal;
 }
 
+.issue-group {
+  padding-left: 10px;
+  border-left: 3px solid var(--danger);
+}
+
+.issue-group.warning {
+  border-left-color: var(--warn);
+}
+
+.issue-summary {
+  padding: 2px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.issue-group[open] > .issue-summary {
+  margin-bottom: 8px;
+}
+
+.issue-group.error .issue-button {
+  background: var(--danger-soft);
+}
+
 .table-size {
   display: grid;
   grid-template-columns: 1fr 1fr;
