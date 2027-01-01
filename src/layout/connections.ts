@@ -10,6 +10,8 @@ import { newId } from './ids';
 import type { Connection, Layout, PlacedPiece } from './types';
 
 const CELL_MM = 40;
+/** Ends at least this far apart in height are on different levels. */
+const LEVEL_GAP_MM = 8;
 
 export function gendersMate(a: WorldConnector, b: WorldConnector): boolean {
   return a.gender !== b.gender;
@@ -214,6 +216,7 @@ export function nearbyLikeGenderPairs(pieces: PlacedPiece[]): {
       if (a.pieceId === b.pieceId) continue;
       if (!likeGenderClash(a, b)) continue;
       if (distance(a.position, b.position) > 22) continue;
+      if (Math.abs(a.z - b.z) >= LEVEL_GAP_MM) continue;
       const key = [
         connectorKey(a.pieceId, a.connectorId),
         connectorKey(b.pieceId, b.connectorId),

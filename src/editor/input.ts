@@ -74,7 +74,7 @@ export function bindInput(app: EditorRuntime): void {
         return;
       }
       app.pushUndo();
-      app.dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y };
+      app.dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y, z: hit.z };
       app.drawUi();
     } else {
       app.selectedId = null;
@@ -134,6 +134,7 @@ export function bindInput(app: EditorRuntime): void {
         app.dragging.id,
         world.x + app.dragging.dx,
         world.y + app.dragging.dy,
+        app.dragging.z,
       ),
     });
   });
@@ -215,14 +216,11 @@ export function bindInput(app: EditorRuntime): void {
       (event.key === 'f' || event.key === 'F') &&
       (app.selectedId || app.ghost)
     ) {
-      if (app.ghost) app.ghost = { ...app.ghost, flipped: !app.ghost.flipped };
-      else if (app.selectedId) {
-        const piece = app.layout().pieces.find((item) => item.id === app.selectedId)!;
-        app.pushUndo();
-        void app.commit(
-          updatePiece(app.workspace, app.selectedId, { flipped: !piece.flipped }),
-        );
-      }
+      if (app.ghost) {
+        app.ghost = { ...app.ghost, flipped: !app.ghost.flipped };
+        // Snap again so a ramp preview takes the height its new end needs.
+        app.placeGhost({ x: app.ghost.x, y: app.ghost.y });
+      } else void app.flipSelected();
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && app.selectedId) {
       app.pushUndo();
       void app.commit(deletePiece(app.workspace, app.selectedId));

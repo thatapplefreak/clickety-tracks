@@ -178,7 +178,7 @@ export function buildBridgeLayout(): Layout {
   pieces.push(
     makePlacedPiece('riser_64', {
       x: bridge.x,
-      y: bridge.y + 36,
+      y: bridge.y + 44,
     }),
   );
   return finish('Ramp to bridge', pieces);
@@ -215,7 +215,7 @@ export function buildTunnelLayout(): Layout {
   attach(pieces, 'ramp_ascending', bridge, 'b', 'a', true);
   pieces.push(
     makePlacedPiece('riser_64', {
-      x: bridge.x + 40,
+      x: bridge.x + 80,
       y: bridge.y + 40,
     }),
   );

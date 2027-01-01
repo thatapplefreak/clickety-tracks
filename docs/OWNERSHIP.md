@@ -37,7 +37,7 @@ Other agents consume these. Treat them as the contract.
 
 Mutations used by the editor and MCP: `placePiece`, `attachPiece`, `deletePiece`, `updatePiece`, `toggleSwitch`, `closeActiveLoop`, `replaceLayout`, `setCollectionQuantity`, `setCollectionBulk`.
 
-Undo is scoped. A layout undo restores one layout. A collection undo restores the collection. Revisions move forward.
+Undo is scoped. A layout undo restores one layout. A collection undo restores the collection. Redo has the same scope. Revisions move forward.
 
 ### Geometry and pose
 
