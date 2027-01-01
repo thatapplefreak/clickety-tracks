@@ -19,6 +19,16 @@ export function pinchSample(
   };
 }
 
+/** Pointer travel, in CSS pixels, below which a press is a tap and not a drag. */
+export const DRAG_THRESHOLD_PX = 4;
+
+export function isDrag(
+  start: { x: number; y: number },
+  now: { x: number; y: number },
+): boolean {
+  return Math.hypot(now.x - start.x, now.y - start.y) >= DRAG_THRESHOLD_PX;
+}
+
 export function pinchZoomFactor(previous: number, next: number): number {
   if (previous <= 0 || next <= 0) return 1;
   return previous / next;

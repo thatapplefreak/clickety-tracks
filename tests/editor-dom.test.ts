@@ -7,6 +7,7 @@ import { EditorRuntime } from '../src/editor/runtime';
 import { quantityOf, setQuantity } from '../src/layout/collection';
 import { emptyLayout, parseWorkspace } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
+import { buildOvalLayout } from '../src/layout/samples';
 import type { Collection } from '../src/layout/types';
 import { addTrain, setSafeRunning, setTrainOptions } from '../src/train/roster';
 import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
@@ -149,6 +150,8 @@ async function loadDeadEnd(): Promise<void> {
 
 describe('button names', () => {
   it('names each clear and delete button for what it removes', () => {
+    app.selectedId = app.layout().pieces[0]!.id;
+    app.drawUi();
     const names = [...app.root.querySelectorAll('button')]
       .map((item) => item.getAttribute('aria-label') ?? item.textContent)
       .filter((name) => /clear|blank|delete/i.test(name));
@@ -366,6 +369,23 @@ describe('train options', () => {
     expect(app.layout().safeRunning ?? false).toBe(false);
   });
 
+  it("keeps a train's options open when the list is drawn again", () => {
+    const id = app.layout().trains[0]!.id;
+    const toggle = () => find(`[data-action="toggle-train-options"][data-train="${id}"]`);
+    const hidden = () =>
+      find(`[data-train-options="${id}"]`).classList.contains('hidden');
+    expect(hidden()).toBe(true);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    toggle().click();
+    pick(`[data-train-pace="${id}"]`, 'slow');
+    app.drawUi();
+    expect(hidden()).toBe(false);
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    toggle().click();
+    app.drawUi();
+    expect(hidden()).toBe(true);
+  });
+
   it('uncouples the last car into a train of its own', () => {
     const count = app.trains.length;
     const { id, cars } = app.trains[0]!;
@@ -435,7 +455,8 @@ describe('train options', () => {
   });
 
   it('says when safe running holds every train, until one is removed', async () => {
-    let layout = setSafeRunning(app.layout(), true);
+    // Six trains are too many for the 12-piece oval.
+    let layout = setSafeRunning(buildOvalLayout(), true);
     while (layout.trains.length < 6) layout = addTrain(layout, []).layout;
     await app.commit(replaceLayout(app.workspace, layout), true);
     const { status } = app.ui;

@@ -1,0 +1,332 @@
+// @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getCatalogSet } from '../src/catalog/api';
+import { nextTrainName } from '../src/editor/toolbar';
+import { EditorRuntime } from '../src/editor/runtime';
+import { quantityOf } from '../src/layout/collection';
+import { makePlacedPiece } from '../src/layout/piece';
+import { DEFAULT_PREFS, loadPrefs, savePrefs } from '../src/ui/prefs';
+import { SHORTCUTS, shortcutFor } from '../src/ui/shortcuts';
+
+// WebGL is not available here. Everything else is the real editor.
+vi.mock('../src/editor/scene', () => ({
+  TrackScene: class {
+    fitLayout(): void {}
+    refitOnResize(): void {}
+    resize(): void {}
+    render(): void {}
+    screenToWorld(x: number, y: number) {
+      return { x, y };
+    }
+    hitPiece(layout: { pieces: unknown[] }) {
+      return layout.pieces[0];
+    }
+  },
+}));
+vi.mock('../src/editor/scene3d', () => ({
+  TrackScene3D: class {
+    resize(): void {}
+    render(): void {}
+  },
+}));
+
+const press = (key: string, extra: Partial<KeyboardEventInit> = {}) => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  shiftKey: false,
+  altKey: false,
+  ...extra,
+});
+
+describe('shortcuts', () => {
+  it('finds each listed key', () => {
+    for (const row of SHORTCUTS) {
+      for (const combo of row.keys) {
+        const last = combo.at(-1)!;
+        const key = { Space: ' ', Esc: 'Escape' }[last] ?? last;
+        const event = press(key, {
+          ctrlKey: combo.includes('Ctrl/Cmd'),
+          shiftKey: combo.includes('Shift'),
+        });
+        expect(shortcutFor(event), combo.join('+')).toBe(row.id);
+      }
+    }
+  });
+
+  it('leaves browser shortcuts such as Ctrl+R alone', () => {
+    for (const key of ['r', 'f', 't', '1', '2']) {
+      expect(shortcutFor(press(key, { ctrlKey: true }))).toBeNull();
+      expect(shortcutFor(press(key, { metaKey: true }))).toBeNull();
+    }
+  });
+});
+
+describe('train names', () => {
+  it('skips a number already in use', () => {
+    expect(nextTrainName(['Blue train', 'Green train'])).toBe('Train 3');
+    expect(nextTrainName(['Blue train', 'Train 3'])).toBe('Train 4');
+  });
+});
+
+describe('theme contrast', () => {
+  const css = readFileSync('src/style.css', 'utf8');
+  const tokens = (theme: string) => {
+    const block = css.slice(css.indexOf(`:root[data-theme='${theme}'] {`));
+    const body = block.slice(0, block.indexOf('}'));
+    return new Map(
+      [...body.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]),
+    );
+  };
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((at) => {
+      const value = parseInt(hex.slice(at, at + 2), 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (a: string, b: string) => {
+    const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (high! + 0.05) / (low! + 0.05);
+  };
+
+  it.each(['warm', 'dusk'])('keeps text readable in %s', (theme) => {
+    const colors = tokens(theme);
+    const check = (ink: string, surface: string, least: number) =>
+      expect(
+        contrast(colors.get(ink)!, colors.get(surface)!),
+        `${ink} on ${surface}`,
+      ).toBeGreaterThanOrEqual(least);
+    for (const surface of ['panel', 'card', 'btn', 'btn-hover', 'field']) {
+      check('ink', surface, 4.5);
+    }
+    for (const surface of ['panel', 'card', 'field']) check('muted', surface, 4.5);
+    for (const surface of ['panel', 'btn', 'danger-soft']) check('danger', surface, 4.5);
+    check('accent-ink', 'accent', 4.5);
+    check('accent-ink', 'accent-hover', 4.5);
+    check('accent', 'card', 4.5);
+    check('warn', 'warn-soft', 4.5);
+    check('warn', 'panel', 4.5);
+    check('bar-ink', 'bar-btn', 4.5);
+    check('bar-ink', 'bar-btn-hover', 4.5);
+    check('bar-muted', 'bar', 4.5);
+    check('field-line', 'field', 3);
+    check('focus', 'panel', 3);
+  });
+});
+
+describe('editor', () => {
+  let app: EditorRuntime;
+  const find = <T extends HTMLElement>(selector: string): T => {
+    const node = app.root.querySelector<T>(selector);
+    if (!node) throw new Error(`Missing ${selector}`);
+    return node;
+  };
+  const click = (action: string) => find(`[data-action="${action}"]`).click();
+  const key = (name: string, target: EventTarget = document.body) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+  const nameOf = (node: HTMLElement) =>
+    node.getAttribute('aria-label') ?? node.textContent;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    const root = document.createElement('div');
+    document.body.replaceChildren(root);
+    app = await EditorRuntime.create(root);
+    app.start();
+    return () => vi.unstubAllGlobals();
+  });
+
+  it('opens a fresh visit on the running sample with a welcome card', () => {
+    expect(app.layout().name).toBe('Over and under');
+    expect(app.playing).toBe(true);
+    expect(app.selectedId).toBeNull();
+    expect(app.trains.length).toBeGreaterThan(0);
+    const card = find('[data-onboarding]');
+    expect(card.classList.contains('hidden')).toBe(false);
+    for (const topic of ['Place track', 'Run trains', '2D / 3D', 'Load a set']) {
+      expect(card.textContent).toContain(topic);
+    }
+    click('dismiss-onboarding');
+    expect(card.classList.contains('hidden')).toBe(true);
+    expect(loadPrefs().dismissedOnboarding).toBe(true);
+    click('show-welcome');
+    expect(card.classList.contains('hidden')).toBe(false);
+  });
+
+  it('gives every train button and switch button its own name', async () => {
+    await app.commit({
+      ...app.workspace,
+      layouts: [
+        {
+          ...app.layout(),
+          pieces: [
+            ...app.layout().pieces,
+            makePlacedPiece('switch_left', { id: 'sw', x: 0, y: 0 }),
+          ],
+        },
+      ],
+    });
+    app.selectedId = 'sw';
+    app.drawUi();
+    const names = [
+      ...app.root.querySelectorAll<HTMLElement>(
+        '[data-action="toggle-switch"], [data-action="reverse-train"], [data-action="remove-train"], [data-action="uncouple-train"], [data-action="toggle-train-options"]',
+      ),
+    ].map(nameOf);
+    expect(names).toHaveLength(11);
+    expect(new Set(names).size).toBe(11);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'Reverse Blue train',
+        'Remove Blue train',
+        'Reverse Green train',
+        'Remove Green train',
+        'Uncouple last car of Blue train',
+        'Uncouple last car of Green train',
+        'Options for Blue train',
+        'Options for Green train',
+      ]),
+    );
+  });
+
+  it('opens and closes the shortcuts panel with ? and lists every shortcut', () => {
+    const help = find<HTMLDialogElement>('[data-help]');
+    key('?');
+    expect(help.open).toBe(true);
+    for (const row of SHORTCUTS) expect(help.textContent).toContain(row.action);
+    const pieces = app.layout().pieces.length;
+    app.selectedId = app.layout().pieces[0]!.id;
+    key('Delete');
+    expect(app.layout().pieces).toHaveLength(pieces);
+    key('?');
+    expect(help.open).toBe(false);
+    key('Delete');
+    expect(app.layout().pieces).toHaveLength(pieces - 1);
+  });
+
+  it('leaves Space to a focused button', () => {
+    key(' ', find('[data-action="undo"]'));
+    expect(app.playing).toBe(true);
+    key(' ');
+    expect(app.playing).toBe(false);
+  });
+
+  it('adds a set from the picker, and marks the unconfirmed ones', () => {
+    const before = quantityOf(app.workspace.collection, 'curve_large');
+    click('open-sets');
+    expect(app.ui.setsDialog.open).toBe(true);
+    const row = find('[data-set-list] [data-set-row="hape.e3777"]');
+    expect(row.querySelector('.unconfirmed')!.textContent).toBe(
+      `Unconfirmed ${getCatalogSet('hape.e3777')!.notes}`,
+    );
+    expect(find('[data-set-row="brio.33773"]').querySelector('.badge')).toBeNull();
+    row.querySelector('button')!.click();
+    expect(quantityOf(app.workspace.collection, 'curve_large')).toBe(before + 4);
+    expect(app.ui.setsDialog.querySelector('[data-set-report]')!.textContent).toContain(
+      'Added Curve Four-Pack',
+    );
+    expect(app.history.canUndo).toBe(true);
+  });
+
+  it('shows the unconfirmed reason in a collection search and after a paste', () => {
+    click('open-collection');
+    app.productSearch = 'e3777';
+    app.drawUi();
+    const note = getCatalogSet('hape.e3777')!.notes;
+    expect(find('[data-products] .unconfirmed').textContent).toContain(note);
+    app.ui.pasteBox.value = 'E3777';
+    click('import-paste');
+    expect(find('[data-paste-report] .unconfirmed').textContent).toContain(note);
+  });
+
+  it('adds an undo when a piece is dragged, not when it is selected', () => {
+    const { canvas } = app.ui;
+    canvas.setPointerCapture = () => undefined;
+    const pointer = (type: string, x: number) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, { pointerId: 1, clientX: x, clientY: 0, bubbles: true }),
+      );
+    pointer('pointerdown', 0);
+    pointer('pointerup', 0);
+    expect(app.history.canUndo).toBe(false);
+    pointer('pointerdown', 0);
+    pointer('pointermove', 500);
+    pointer('pointermove', 510);
+    pointer('pointerup', 510);
+    expect(app.history.canUndo).toBe(true);
+  });
+
+  it('takes pointer jitter on a piece as a tap', () => {
+    const { canvas } = app.ui;
+    canvas.setPointerCapture = () => undefined;
+    const pointer = (type: string, x: number, y: number) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true }),
+      );
+    const before = structuredClone(app.layout().pieces);
+    pointer('pointerdown', 100, 100);
+    pointer('pointermove', 102, 102);
+    pointer('pointermove', 98, 101);
+    pointer('pointerup', 98, 101);
+    expect(app.layout().pieces).toEqual(before);
+    expect(app.history.canUndo).toBe(false);
+    pointer('pointerdown', 100, 100);
+    pointer('pointermove', 100, 104);
+    pointer('pointerup', 100, 104);
+    expect(app.history.canUndo).toBe(true);
+  });
+
+  it('returns focus to the menu button after a menu command', async () => {
+    const toggle = find('[aria-controls="layout-menu"]');
+    const choose = (action: string) => {
+      toggle.click();
+      const item = find(`#layout-menu [data-action="${action}"]`);
+      item.focus();
+      item.click();
+    };
+    choose('dup-layout');
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await vi.waitFor(() => expect(app.workspace.layouts).toHaveLength(2));
+    // The dialog gives focus back to whatever had it when it opened.
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+    let opener: Element | null = null;
+    showModal.mockImplementation(() => {
+      opener = document.activeElement;
+    });
+    choose('new');
+    showModal.mockRestore();
+    expect(opener).toBe(toggle);
+  });
+
+  it('closes the welcome card with Escape, after any placement', () => {
+    const card = find('[data-onboarding]');
+    const hidden = () => card.classList.contains('hidden');
+    expect(card.compareDocumentPosition(find('.topbar'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    app.placingTypeId = 'straight_long';
+    key('Escape');
+    expect(app.placingTypeId).toBeNull();
+    expect(hidden()).toBe(false);
+    key('Escape');
+    expect(hidden()).toBe(true);
+    expect(loadPrefs().dismissedOnboarding).toBe(true);
+    expect(document.activeElement).toBe(app.ui.canvas);
+    click('show-welcome');
+    expect(document.activeElement).toBe(card);
+    expect(card.textContent).not.toContain('sample');
+  });
+
+  it('keeps a dismissed card away on the next visit', async () => {
+    savePrefs({ ...DEFAULT_PREFS, dismissedOnboarding: true });
+    const root = document.createElement('div');
+    document.body.replaceChildren(root);
+    app = await EditorRuntime.create(root);
+    app.start();
+    expect(find('[data-onboarding]').classList.contains('hidden')).toBe(true);
+  });
+});

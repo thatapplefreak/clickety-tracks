@@ -70,6 +70,18 @@ export function bindTrainControls(app: EditorRuntime): void {
     }
   });
 
+  app.root.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>(
+      '[data-action="toggle-train-options"]',
+    );
+    if (!button) return;
+    const options = app.root.querySelector(
+      `[data-train-options="${button.dataset.train}"]`,
+    );
+    const hidden = options?.classList.toggle('hidden') ?? true;
+    button.setAttribute('aria-expanded', String(!hidden));
+  });
+
   app.root.addEventListener('click', async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>(
       '[data-action="uncouple-train"]',

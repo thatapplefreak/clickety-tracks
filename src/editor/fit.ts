@@ -12,8 +12,11 @@ export interface FitView {
   viewHeight: number;
 }
 
-/** View that shows the whole layout. `aspect` is canvas width over height. */
-export function fitView(layout: Layout, aspect: number): FitView {
+/**
+ * View that shows the whole layout. `aspect` is canvas width over height, and `covered`
+ * is the share of the canvas height hidden under the train controls at the bottom.
+ */
+export function fitView(layout: Layout, aspect: number, covered = 0): FitView {
   const points = layout.pieces.flatMap((piece) =>
     worldConnectors(piece, geometryOf(piece)).map((connector) => connector.position),
   );
@@ -26,13 +29,15 @@ export function fitView(layout: Layout, aspect: number): FitView {
   const maxX = Math.max(...xs);
   const minY = Math.min(...ys);
   const maxY = Math.max(...ys);
+  const viewHeight = Math.max(
+    MIN_VIEW_HEIGHT_MM,
+    ((maxY - minY) * FIT_MARGIN) / (1 - covered),
+    ((maxX - minX) * FIT_MARGIN) / aspect,
+  );
   return {
     centerX: (minX + maxX) / 2,
-    centerY: (minY + maxY) / 2,
-    viewHeight: Math.max(
-      MIN_VIEW_HEIGHT_MM,
-      (maxY - minY) * FIT_MARGIN,
-      ((maxX - minX) * FIT_MARGIN) / aspect,
-    ),
+    // Look lower, so the layout sits in the middle of the part left uncovered.
+    centerY: (minY + maxY) / 2 - (viewHeight * covered) / 2,
+    viewHeight,
   };
 }

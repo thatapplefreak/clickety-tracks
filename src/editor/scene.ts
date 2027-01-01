@@ -29,6 +29,12 @@ const PEG = 0xd9a441;
 const SOCKET = 0x6b8cae;
 const CLASH = 0xb42318;
 
+/** Table colours for each theme in style.css. */
+const SURFACES = {
+  warm: { floor: 0xd9ccb4, table: 0xeee4d2, grid: 0xddd0b8, edge: 0x8a7057 },
+  dusk: { floor: 0x1f1813, table: 0x463a2f, grid: 0x54473a, edge: 0x8a735c },
+};
+
 export class TrackScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly camera: THREE.OrthographicCamera;
@@ -42,13 +48,15 @@ export class TrackScene {
   private panX = 80;
   private panY = 40;
   private lastTrackKey = '';
+  /** Pixels at the bottom of the canvas that the train controls cover. */
+  coveredPx: () => number = () => 0;
   /** Canvas size at the last fit. Null once the view has been panned or zoomed. */
   private fittedSize: { width: number; height: number } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor(0xe7dcc8, 1);
+    this.renderer.setClearColor(SURFACES.warm.floor, 1);
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
     this.camera.position.set(0, 0, 20);
     this.scene.add(this.trackRoot, this.trainRoot, this.ghostRoot);
@@ -102,7 +110,8 @@ export class TrackScene {
 
   fitLayout(layout: Layout): void {
     const aspect = (this.canvas.clientWidth || 800) / (this.canvas.clientHeight || 600);
-    const view = fitView(layout, aspect);
+    const covered = this.coveredPx() / (this.canvas.clientHeight || 600);
+    const view = fitView(layout, aspect, Math.min(0.4, covered));
     this.panX = view.centerX;
     this.panY = view.centerY;
     this.viewHeight = view.viewHeight;
@@ -193,13 +202,16 @@ export class TrackScene {
           (piece.flipped ? 1 : 0)) %
         1_000_000_007;
     }
-    const key = `${layout.id}:${selectedId ?? ''}:${poseHash}:${layout.connections.length}`;
+    const theme = document.documentElement.dataset.theme === 'dusk' ? 'dusk' : 'warm';
+    const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedId ?? ''}:${poseHash}:${layout.connections.length}`;
     if (key === this.lastTrackKey) return;
     this.lastTrackKey = key;
     this.clear(this.trackRoot);
     this.pieceGroups.clear();
-    this.drawGrid();
-    this.drawTable(layout);
+    const surface = SURFACES[theme];
+    this.renderer.setClearColor(surface.floor, 1);
+    this.drawTable(layout, surface);
+    this.drawGrid(layout, surface.grid);
     this.drawObjects(layout);
     const occupied = occupiedConnectors(layout.connections);
     for (const piece of layout.pieces) {
@@ -218,9 +230,15 @@ export class TrackScene {
     }
   }
 
-  private drawTable(layout: Layout): void {
+  private drawTable(layout: Layout, surface: (typeof SURFACES)['warm']): void {
     const hw = layout.table.widthMm / 2;
     const hd = layout.table.depthMm / 2;
+    const top = new THREE.Mesh(
+      new THREE.PlaneGeometry(hw * 2, hd * 2),
+      new THREE.MeshBasicMaterial({ color: surface.table }),
+    );
+    top.position.z = -0.3;
+    this.trackRoot.add(top);
     const points = [
       -hw,
       -hd,
@@ -250,7 +268,10 @@ export class TrackScene {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
     this.trackRoot.add(
-      new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0x6b5344 })),
+      new THREE.LineSegments(
+        geometry,
+        new THREE.LineBasicMaterial({ color: surface.edge }),
+      ),
     );
   }
 
@@ -271,22 +292,20 @@ export class TrackScene {
     }
   }
 
-  private drawGrid(): void {
-    const size = 2400;
+  private drawGrid(layout: Layout, color: number): void {
+    const hw = layout.table.widthMm / 2;
+    const hd = layout.table.depthMm / 2;
     const step = 54;
     const points: number[] = [];
-    for (let x = -size; x <= size; x += step) {
-      points.push(x, -size, -0.2, x, size, -0.2);
+    for (let x = -Math.floor(hw / step) * step; x <= hw; x += step) {
+      points.push(x, -hd, -0.2, x, hd, -0.2);
     }
-    for (let y = -size; y <= size; y += step) {
-      points.push(-size, y, -0.2, size, y, -0.2);
+    for (let y = -Math.floor(hd / step) * step; y <= hd; y += step) {
+      points.push(-hw, y, -0.2, hw, y, -0.2);
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-    this.grid = new THREE.LineSegments(
-      geometry,
-      new THREE.LineBasicMaterial({ color: 0xd3c4aa }),
-    );
+    this.grid = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color }));
     this.trackRoot.add(this.grid);
   }
 

@@ -839,11 +839,7 @@
       "name": "Straight and Curved Expansion Pack",
       "itemNumber": "LC99513",
       "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Straight_and_Curved_Expansion_Pack",
-      "aliases": [
-        "Thomas expansion pack",
-        "straight and curved expansion",
-        "Y4089"
-      ],
+      "aliases": ["Thomas expansion pack", "straight and curved expansion", "Y4089"],
       "pieces": [
         {
           "typeId": "curve_large",
