@@ -92,7 +92,7 @@ Each frame, `driveTrain` in `src/train/sim.ts` walks the track ahead and picks a
 
 Stations, sheds, stops, trees, and hills can be placed on the table. Placement is refused outside the table bounds, and the table rectangle is drawn in the 2D view.
 
-Pieces and objects share `EditorRuntime.selectedId`. In 2D, `pickAt` in `src/editor/pick.ts` compares the same heights, so an object is picked over track on the table and raised track over an object, as they are drawn. In 3D the nearest mesh under the pointer wins. `src/editor/objects.ts` has the edits, each one undo step. When the selected item goes, nothing is selected, so a held Delete takes one item.
+Pieces and objects share `EditorRuntime.selectedIds`: any number of pieces, or one object. `selectedId` is the one picked last, and setting it selects that item alone. `selectedPiece()` is null while several are selected, so tools for one piece do nothing then. In 2D, `pickAt` in `src/editor/pick.ts` compares the same heights, so an object is picked over track on the table and raised track over an object, as they are drawn. In 3D the nearest mesh under the pointer wins. `src/editor/objects.ts` has the object edits and `src/editor/selection.ts` the delete and duplicate of track, each one undo step. `duplicateTrack` in `src/layout/duplicate.ts` keeps the joints inside the copied group and looks for a free spot beside it. When the selected item goes, nothing is selected, so a held Delete takes one item.
 
 Trains ignore objects. Tunnels are track pieces, not objects: one laid over joined track leaves the joints as they were, so trains still run through (`rebuildConnections` keeps joints that hold). `validateLayout` does not report the tunnel's own ends or its overlap there (`tunnelsOverTrack`).
 
@@ -108,7 +108,7 @@ Useful tools for an AI loading a collection:
 - `add_set_to_collection` expands a boxed set into owned piece counts
 - `create_layout`, `list_layouts`, `switch_layout`
 - `place_piece`, `attach_piece`, and `attach_chain` (connector ids, no coordinates required)
-- `list_objects`, `move_object`, `rotate_object`, `remove_object` for table objects
+- `list_objects`, `place_object`, `move_object`, `rotate_object`, `remove_object` for table objects
 - `toggle_switch`, `set_switch`, `get_usage`
 - `validate_layout` calls core `validateLayout` and returns located issues
 - `suggest_layouts` / `load_suggestion` go through `handleSuggestRequest`

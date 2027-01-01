@@ -9,6 +9,7 @@ import { ghostSnapsAt, ghostTarget } from './ghost';
 import { dragObject, placeObjectAt } from './objects';
 import type { EditorRuntime } from './runtime';
 import type { TrackView3DEditor } from './scene3d';
+import { togglePieceSelected } from './selection';
 
 /** Connect the 3D view's pointer tools to the shared editor state and commands. */
 export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
@@ -22,6 +23,11 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
     select: (id) => {
       app.selectedId = id;
       app.drawUi();
+    },
+    toggleSelected: (id) => {
+      if (!app.layout().pieces.some((piece) => piece.id === id)) return false;
+      togglePieceSelected(app, id);
+      return true;
     },
     beginDrag: (id, x, y) => {
       const { pieces, objects } = app.layout();

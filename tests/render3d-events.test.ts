@@ -46,6 +46,7 @@ function fakeEditor() {
     ghost: vi.fn<TrackView3DEditor['ghost']>(() => null),
     snapOk: vi.fn<TrackView3DEditor['snapOk']>(() => false),
     select: vi.fn<TrackView3DEditor['select']>(),
+    toggleSelected: vi.fn<TrackView3DEditor['toggleSelected']>(() => false),
     beginDrag: vi.fn<TrackView3DEditor['beginDrag']>(),
     dragTo: vi.fn<TrackView3DEditor['dragTo']>(),
     endDrag: vi.fn<TrackView3DEditor['endDrag']>(),
@@ -102,6 +103,20 @@ afterEach(() => {
 
 describe('3D pointer events', () => {
   const high = makePlacedPiece('straight_long', { id: 'high', x: 0, y: 0, z: 64 });
+
+  it('adds a piece to the selection with Ctrl or Cmd, without a drag', () => {
+    const { editor, view, point } = setup(layoutOf(high));
+    editor.toggleSelected.mockReturnValue(true);
+    for (const mod of ['ctrlKey', 'metaKey']) {
+      point('pointerdown', 20, 5, 76, { [mod]: true });
+      expect(editor.toggleSelected).toHaveBeenLastCalledWith('high');
+      expect(view.controls.enabled).toBe(false);
+      point('pointerup', 20, 5, 76);
+      expect(view.controls.enabled).toBe(true);
+    }
+    expect(editor.select).not.toHaveBeenCalled();
+    expect(editor.beginDrag).not.toHaveBeenCalled();
+  });
 
   it('drags an elevated piece in the plane it was grabbed in', () => {
     const { canvas, editor, view, point } = setup(layoutOf(high));

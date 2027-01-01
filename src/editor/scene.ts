@@ -194,7 +194,7 @@ export class TrackScene {
 
   render(
     layout: Layout,
-    selectedId: string | null,
+    selectedIds: readonly string[],
     ghost: PlacedPiece | null,
     snapOk: boolean,
     trains: {
@@ -203,7 +203,7 @@ export class TrackScene {
       color?: number;
     }[],
   ): void {
-    this.syncTrack(layout, selectedId);
+    this.syncTrack(layout, selectedIds);
     this.clear(this.ghostRoot);
     this.clear(this.trainRoot);
     if (ghost) this.drawPiece(this.ghostRoot, ghost, snapOk, true);
@@ -213,7 +213,7 @@ export class TrackScene {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private syncTrack(layout: Layout, selectedId: string | null): void {
+  private syncTrack(layout: Layout, selectedIds: readonly string[]): void {
     let poseHash = layout.revision;
     for (const piece of layout.pieces) {
       poseHash =
@@ -232,7 +232,7 @@ export class TrackScene {
       )
       .join('|');
     const theme = document.documentElement.dataset.theme === 'dusk' ? 'dusk' : 'warm';
-    const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedId ?? ''}:${poseHash}:${layout.connections.length}:${objects}`;
+    const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedIds.join()}:${poseHash}:${layout.connections.length}:${objects}`;
     if (key === this.lastTrackKey) return;
     this.lastTrackKey = key;
     this.clear(this.trackRoot);
@@ -241,13 +241,13 @@ export class TrackScene {
     this.renderer.setClearColor(surface.floor, 1);
     this.drawTable(layout, surface);
     this.drawGrid(layout, surface.grid);
-    this.drawObjects(layout, selectedId);
+    this.drawObjects(layout, selectedIds);
     const occupied = occupiedConnectors(layout.connections);
     const covering = layout.objects.length > 0 || layout.pieces.some(isElevated);
     for (const piece of layout.pieces) {
       const group = new THREE.Group();
       group.name = `track:${piece.id}`;
-      this.drawPiece(group, piece, piece.id === selectedId, false);
+      this.drawPiece(group, piece, selectedIds.includes(piece.id), false);
       if (covering) group.add(coveredTrack(piece));
       this.drawConnectors(group, piece, occupied);
       this.trackRoot.add(group);
@@ -309,7 +309,7 @@ export class TrackScene {
     );
   }
 
-  private drawObjects(layout: Layout, selectedId: string | null): void {
+  private drawObjects(layout: Layout, selectedIds: readonly string[]): void {
     objectsBackToFront(layout).forEach((object, index, all) => {
       const preset = presetOf(object);
       const group = new THREE.Group();
@@ -322,7 +322,7 @@ export class TrackScene {
       body.position.set(object.x, object.y, z + (index / all.length) * OBJECT_SPREAD);
       body.rotation.z = object.rotation;
       group.add(body);
-      if (object.id === selectedId) {
+      if (selectedIds.includes(object.id)) {
         const outline = new THREE.Mesh(
           new THREE.PlaneGeometry(preset.widthMm + 8, preset.depthMm + 8),
           new THREE.MeshBasicMaterial({ color: SELECT }),

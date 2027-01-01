@@ -60,7 +60,7 @@ describe('2D draw order', () => {
   ): void {
     scene.render(
       shown,
-      null,
+      [],
       ghost,
       false,
       trains.map((train) => ({ train })),

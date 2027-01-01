@@ -39,6 +39,7 @@ import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
 import { selectedObject } from './objects';
+import { selectedPieces } from './selection';
 import { bindTrainControls } from './train-controls';
 import { TrainColors } from './train-colors';
 import { createEditor3D } from './editor3d';
@@ -63,7 +64,8 @@ export class EditorRuntime {
   prefs: UiPrefs;
   view3d = false;
   placingObjectId: string | null = null;
-  selectedId: string | null;
+  /** What is selected: pieces of track, or one table object. The last was picked last. */
+  selectedIds: string[] = [];
   placingTypeId: string | null = null;
   ghost: PlacedPiece | null = null;
   /** Height of the joint the ghost was last aimed at, if the view knew it. */
@@ -90,6 +92,15 @@ export class EditorRuntime {
   private lastMotions = '';
   private allWaitingS = 0;
   private loading3d = false;
+
+  /** The item picked last. Setting it selects that item alone. */
+  get selectedId(): string | null {
+    return this.selectedIds.at(-1) ?? null;
+  }
+
+  set selectedId(id: string | null) {
+    this.selectedIds = id === null ? [] : [id];
+  }
 
   private constructor(
     root: HTMLElement,
@@ -240,8 +251,10 @@ export class EditorRuntime {
     this.drawUi();
   }
 
+  /** The selected piece. Null when several are, as most tools work on one. */
   selectedPiece(): PlacedPiece | null {
-    return this.layout().pieces.find((piece) => piece.id === this.selectedId) ?? null;
+    const pieces = selectedPieces(this);
+    return pieces.length === 1 ? pieces[0]! : null;
   }
 
   /** Flip the selected piece. A refused ramp flip leaves the undo history alone. */
@@ -271,7 +284,7 @@ export class EditorRuntime {
 
   async commit(next: WorkspaceDocument, refit = false): Promise<void> {
     this.workspace = next;
-    if (!this.selectedPiece() && !selectedObject(this)) {
+    if (selectedPieces(this).length === 0 && !selectedObject(this)) {
       // What was selected went. Selecting something else would let a held or repeated
       // Delete take more off the table.
       this.selectedId = null;
@@ -408,6 +421,7 @@ export class EditorRuntime {
       workspace: this.workspace,
       layout: this.layout(),
       selected: this.selectedPiece(),
+      selectedCount: selectedPieces(this).length,
       selectedObject: selectedObject(this),
       placingTypeId: this.placingTypeId,
       placingObjectId: this.placingObjectId,
@@ -483,13 +497,13 @@ export class EditorRuntime {
     });
     if (this.view3d) {
       this.scene3d?.render(this.layout(), drawn, {
-        selectedId: this.selectedId,
+        selectedIds: this.selectedIds,
         ghost: this.ghost,
         snapOk: this.snapOk,
         events: this.lastEvents.filter((event) => event.type !== 'couple'),
       });
     } else {
-      this.scene.render(this.layout(), this.selectedId, this.ghost, this.snapOk, drawn);
+      this.scene.render(this.layout(), this.selectedIds, this.ghost, this.snapOk, drawn);
       drawIssueOverlay(
         this.ui.overlay,
         this.scene,

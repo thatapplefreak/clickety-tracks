@@ -116,7 +116,7 @@ describe('the outline of a selected object in 2D', () => {
     let hilly = placeObject(emptyLayout('Hill'), 'hill', 0, 0);
     for (let i = 0; i <= more; i += 1) hilly = placeObject(hilly, 'tree', 0, 0);
     const tree = hilly.objects[1]!;
-    scene.render(hilly, tree.id, null, false, []);
+    scene.render(hilly, [tree.id], null, false, []);
 
     const meshes: THREE.Mesh[] = [];
     scene.scene.traverse((item) => {

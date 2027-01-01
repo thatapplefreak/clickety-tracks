@@ -72,6 +72,8 @@ export interface TrackView3DEditor {
   ghost(): PlacedPiece | null;
   snapOk(): boolean;
   select(id: string | null): void;
+  /** Add a piece to the selection or take it out. False when `id` is not a piece. */
+  toggleSelected(id: string): boolean;
   beginDrag(id: string, x: number, y: number): void;
   dragTo(id: string, x: number, y: number): void;
   endDrag(): void;
@@ -87,6 +89,8 @@ export interface TrackView3DEditor {
 
 export interface TrackView3DState {
   selectedId?: string | null;
+  /** Everything selected, when that can be more than one item. */
+  selectedIds?: readonly string[];
   ghost?: PlacedPiece | null;
   snapOk?: boolean;
   events?: ViewSimEvent[];
@@ -259,15 +263,16 @@ export class TrackView3D {
     this.layout = layout;
     if (this.fittedLayoutId !== layout.id) this.fitLayout(layout);
     const selectedId = state.selectedId ?? this.editor?.selectedId() ?? null;
+    const selectedIds = state.selectedIds ?? (selectedId === null ? [] : [selectedId]);
     const ghost = state.ghost ?? this.editor?.ghost() ?? null;
     const snapOk = state.snapOk ?? this.editor?.snapOk() ?? false;
     if (state.events && state.events.length > 0) {
       this.impacts = rememberImpacts(this.impacts, state.events);
     }
-    const key = layoutKey(layout, selectedId);
+    const key = layoutKey(layout, selectedIds);
     if (key !== this.lastKey) {
       this.lastKey = key;
-      this.rebuild(layout, selectedId);
+      this.rebuild(layout, selectedIds);
     }
     // Not during a drag: narrower limits could move the view under the pointer.
     if (key !== this.limitsKey && !this.dragging) {
@@ -352,17 +357,17 @@ export class TrackView3D {
     this.aimSun(layout);
   }
 
-  private rebuild(layout: Layout, selectedId: string | null): void {
+  private rebuild(layout: Layout, selectedIds: readonly string[]): void {
     this.syncTable(layout);
     this.trackRoot.clear();
     const decor = new THREE.Group();
     this.objectRoot.clear();
     for (const object of layout.objects) {
-      const material = object.id === selectedId ? selectMaterial : paintMaterial;
+      const material = selectedIds.includes(object.id) ? selectMaterial : paintMaterial;
       this.objectRoot.add(createSceneObject(object, material));
     }
     for (const piece of layout.pieces) {
-      const material = piece.id === selectedId ? selectMaterial : paintMaterial;
+      const material = selectedIds.includes(piece.id) ? selectMaterial : paintMaterial;
       this.trackRoot.add(pieceGroup(piece, layout.pieces, material));
       const supports = createSupports(piece, layout.pieces, material);
       if (supports) this.trackRoot.add(supports);
@@ -481,6 +486,11 @@ export class TrackView3D {
           return;
         }
         const grab = this.grab(ndc, table);
+        if (grab && (event.ctrlKey || event.metaKey) && editor.toggleSelected(grab.id)) {
+          // The orbit controls would pan with this press.
+          this.controls.enabled = false;
+          return;
+        }
         if (grab) {
           editor.select(grab.id);
           editor.beginDrag(grab.id, grab.x, grab.y);
@@ -568,7 +578,7 @@ function isWrecked(train: TrainState): boolean {
   return motion === 'derailing' || motion === 'crashing' || motion === 'toppled';
 }
 
-function layoutKey(layout: Layout, selectedId: string | null): string {
+function layoutKey(layout: Layout, selectedIds: readonly string[]): string {
   const pieces = layout.pieces
     .map(
       (piece) =>
@@ -581,7 +591,7 @@ function layoutKey(layout: Layout, selectedId: string | null): string {
         `${object.id}:${object.kind}:${object.name}:${object.x}:${object.y}:${object.z}:${object.rotation}`,
     )
     .join('|');
-  return `${layout.id}:${layout.revision}:${layout.table.widthMm}:${layout.table.depthMm}:${selectedId ?? ''}:${pieces}:${objects}`;
+  return `${layout.id}:${layout.revision}:${layout.table.widthMm}:${layout.table.depthMm}:${selectedIds.join()}:${pieces}:${objects}`;
 }
 
 /** Track and structure of a piece at its place in the layout. */

@@ -44,7 +44,7 @@ Bundle sizes and load times are in `PERFORMANCE.md`.
 
 1. A first visit opens a sample with two trains running and a short welcome card. **Settings** can show the card again. An empty table offers more samples: oval, figure-8, ramp rise, ramp to bridge, over and under, or tunnel under bridge. Replacing a layout asks for confirmation. **Ready-made layouts** in the **Layout** menu opens a layout as a new one, from two groups: 21 pictured for official boxed sets, each with a link to its source, and 15 built around classic destinations, such as a sawmill, a quarry, a big station, or an airfield. Each opens on a 49.5 × 33.5 inch play table.
 2. Search or filter the piece palette, then click a piece and click the table. Thumbnails show peg and socket ends. A peg snaps only to a socket. Male-male or female-female needs an adapter.
-3. Select a piece to drag, rotate 45°, reverse ends, flip, or delete. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour. Double-click a switch, or press `T`, to toggle it.
+3. Select a piece to drag, rotate 45°, reverse ends, flip, duplicate (`D` or Ctrl/Cmd+D), or delete. Ctrl/Cmd+click more pieces to duplicate or delete them together; a copy is put in a free spot beside the original. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour. Double-click a switch, or press `T`, to toggle it.
 4. Ends that meet join by themselves. When the last piece of a loop leaves a small gap, the track shifts a little to share it, as wooden joints do. **Undo** takes back the piece and the shift together.
 5. Pan by dragging empty space. Zoom with the wheel or a pinch. Two-finger twist rotates the selected piece or table object.
 6. The train dock has **Play / Pause**, speed, add/remove train, and **Re-rail all**. A new layout starts two trains. Open ends derail; a buffer stop halts a train. Trains stop for a few seconds at station track. **Options** on a train's card sets its speed (slow, normal, fast) and how it takes switches, and has **Uncouple last car**. **Safe running** makes trains wait for each other instead of crashing. An engine that is uncoupled stays parked until you set its speed or reverse it.
@@ -58,7 +58,7 @@ Bundle sizes and load times are in `PERFORMANCE.md`.
 12. Work saves to IndexedDB. **Export** / **Import** in the **Layout** menu move a workspace. **Undo** and **Redo** are on the toolbar.
 13. **Reload MCP** in the **Layout** menu loads `data/workspace.json` while the dev server is running.
 
-Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `D` duplicate a table object, `Delete` or `Backspace` remove, `Esc` cancel placement or close the welcome card, Space play/pause, `1` 2D view, `2` 3D view, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo.
+Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `D` or Ctrl/Cmd+D duplicate, `Delete` or `Backspace` remove, `Esc` cancel placement or close the welcome card, Space play/pause, `1` 2D view, `2` 3D view, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo.
 
 ## MCP server
 
@@ -69,7 +69,7 @@ npm run mcp:http
 
 The stdio server reads and writes `data/workspace.json` (override with `CLICKETY_TRACKS_DATA_DIR`). Importing `mcp/server.ts` does not start stdio. `npm run mcp:http` starts the local Streamable HTTP scaffold with `wrangler dev` at `/mcp`. That Worker is not deployed.
 
-Tools include `list_catalog`, `list_products`, `list_sets`, `match_products`, `import_collection`, `import_pasted_collection`, `add_set_to_collection`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `switch_layout`, `list_open_connectors`, `place_piece`, `attach_piece`, `attach_chain`, `remove_piece`, `list_objects`, `move_object`, `rotate_object`, `remove_object`, `toggle_switch`, `set_switch`, `close_loop`, `get_usage`, `validate_layout`, `validate_workspace`, `suggest_layouts`, `load_suggestion`, `list_ready_layouts`, `load_ready_layout`, `run_trains`, `stop_trains`, `get_playback`, `uncouple_train`, `import_workspace`, and `export_workspace`.
+Tools include `list_catalog`, `list_products`, `list_sets`, `match_products`, `import_collection`, `import_pasted_collection`, `add_set_to_collection`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `switch_layout`, `list_open_connectors`, `place_piece`, `attach_piece`, `attach_chain`, `remove_piece`, `list_objects`, `place_object`, `move_object`, `rotate_object`, `remove_object`, `toggle_switch`, `set_switch`, `close_loop`, `get_usage`, `validate_layout`, `validate_workspace`, `suggest_layouts`, `load_suggestion`, `list_ready_layouts`, `load_ready_layout`, `run_trains`, `stop_trains`, `get_playback`, `uncouple_train`, `import_workspace`, and `export_workspace`.
 
 `import_collection` fuzzy-matches messy product names and returns unmatched rows. `import_pasted_collection` accepts a pasted list such as `4x large curve, 2 brio switch`. `attach_piece` joins by connector id, so coordinates are optional. Collection-by-product lookups live in `src/catalog/api.ts` and `src/catalog/README.md`.
 

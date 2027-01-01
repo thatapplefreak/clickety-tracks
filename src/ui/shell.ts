@@ -38,7 +38,10 @@ import { toppledCount } from './wreck-alerts';
 export interface ShellState {
   workspace: WorkspaceDocument;
   layout: Layout;
+  /** The selected piece of track, if it is the only one. */
   selected: PlacedPiece | null;
+  /** How many pieces of track are selected. */
+  selectedCount: number;
   selectedObject: SceneObject | null;
   placingTypeId: string | null;
   placingObjectId: string | null;
@@ -772,6 +775,14 @@ function renderInspector(host: HTMLElement, state: ShellState): void {
     );
     return;
   }
+  if (state.selectedCount > 1) {
+    host.append(
+      el('p', {}, `${state.selectedCount} pieces selected`),
+      button('duplicate-piece', 'Duplicate pieces'),
+      button('delete', 'Delete pieces', { class: 'danger' }),
+    );
+    return;
+  }
   if (!state.selected) {
     host.append(el('p', { class: 'muted' }, 'Select a piece or an object on the table.'));
     return;
@@ -781,6 +792,7 @@ function renderInspector(host: HTMLElement, state: ShellState): void {
     button('rotate', 'Rotate 45°'),
     button('reverse', 'Reverse ends'),
     button('flip', state.selected.geometry.category === 'ramp' ? 'Flip ramp' : 'Flip'),
+    button('duplicate-piece', 'Duplicate piece'),
     button('delete', 'Delete piece', { class: 'danger' }),
   );
   if (state.selected.geometry.switchable) {

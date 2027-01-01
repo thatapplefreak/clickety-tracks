@@ -1,7 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import {
-  deletePiece,
   replaceLayout,
   setCollectionQuantity,
   toggleSwitch,
@@ -40,6 +39,7 @@ import {
   rotateSelectedObject,
 } from './objects';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
+import { deleteSelectedPieces, duplicateSelectedPieces } from './selection';
 
 export function bindToolbar(app: EditorRuntime): void {
   app.root.addEventListener('click', async (event) => {
@@ -195,6 +195,8 @@ export function bindToolbar(app: EditorRuntime): void {
         app.showWelcome();
       } else if (action === 'duplicate-object') {
         duplicateSelectedObject(app);
+      } else if (action === 'duplicate-piece') {
+        duplicateSelectedPieces(app);
       } else if (action === 'rotate' && app.selectedId) {
         if (rotateSelectedObject(app, ROTATE_STEP)) return;
         app.pushUndo();
@@ -215,9 +217,7 @@ export function bindToolbar(app: EditorRuntime): void {
       } else if (action === 'flip') {
         await app.flipSelected();
       } else if (action === 'delete' && app.selectedId) {
-        if (deleteSelectedObject(app)) return;
-        app.pushUndo();
-        await app.commit(deletePiece(app.workspace, app.selectedId));
+        if (!deleteSelectedPieces(app)) deleteSelectedObject(app);
       } else if (action === 'toggle-switch' && app.selectedId) {
         const piece = app.selectedPiece();
         if (!piece?.geometry.switchable) {
