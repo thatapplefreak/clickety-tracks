@@ -20,19 +20,21 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`).
 
-| Script               | What it does                               |
-| -------------------- | ------------------------------------------ |
-| `npm run dev`        | Start the editor                           |
-| `npm run build`      | Typecheck and build the static app         |
-| `npm run build:site` | Build the hosted site, without source maps |
-| `npm run preview`    | Preview the production build               |
-| `npm test`           | Run unit tests                             |
-| `npm run test:e2e`   | Run browser tests (see below)              |
-| `npm run typecheck`  | Typecheck only                             |
-| `npm run lint`       | ESLint                                     |
-| `npm run format`     | Prettier                                   |
-| `npm run mcp`        | Start the local stdio MCP server           |
-| `npm run mcp:http`   | Start the local HTTP MCP server            |
+| Script                 | What it does                               |
+| ---------------------- | ------------------------------------------ |
+| `npm run dev`          | Start the editor                           |
+| `npm run build`        | Typecheck and build the static app         |
+| `npm run build:site`   | Build the hosted site, without source maps |
+| `npm run preview`      | Preview the production build               |
+| `npm test`             | Run unit tests                             |
+| `npm run test:watch`   | Run unit tests in watch mode               |
+| `npm run test:e2e`     | Run browser tests (see below)              |
+| `npm run typecheck`    | Typecheck only                             |
+| `npm run lint`         | ESLint                                     |
+| `npm run format`       | Prettier                                   |
+| `npm run format:check` | Check formatting with Prettier             |
+| `npm run mcp`          | Start the local stdio MCP server           |
+| `npm run mcp:http`     | Start the local HTTP MCP server            |
 
 The browser tests need Chromium. Install it once with `npx playwright install chromium`. They start their own server, so `npm run dev` can stay open. Run them with `E2E_WIDE_TEXT=1` too after a layout change: it checks that wide system fonts fit. CI runs both.
 
@@ -43,7 +45,7 @@ Bundle sizes and load times are in `PERFORMANCE.md`.
 ## Using the editor
 
 1. A first visit opens a sample with two trains running and a short welcome card. **Settings** can show the card again. An empty table offers more samples: oval, figure-8, ramp rise, ramp to bridge, over and under, or tunnel under bridge. Replacing a layout asks for confirmation. **Ready-made layouts** in the **Layout** menu opens a layout as a new one, from two groups: 21 pictured for official boxed sets, each with a link to its source, and 15 built around classic destinations, such as a sawmill, a quarry, a big station, or an airfield. Each opens on a 49.5 × 33.5 inch play table.
-2. Search or filter the piece palette, then click a piece and click the table. Thumbnails show peg and socket ends. A peg snaps only to a socket. Male-male or female-female needs an adapter.
+2. Search or filter the piece palette, then click a piece and click the table. Each click places another one until you press **Done placing** or `Esc`, click the piece in the palette again, or right-click the table. Thumbnails show peg and socket ends. A peg snaps only to a socket. Male-male or female-female needs an adapter.
 3. Select a piece to drag, rotate 45°, reverse ends, flip, duplicate (`D` or Ctrl/Cmd+D), or delete. Ctrl/Cmd+click more pieces to duplicate or delete them together; a copy is put in a free spot beside the original. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour. Double-click a switch, or press `T`, to toggle it. The lifting bridge goes up and down the same way in 2D, and with one click in 3D. A train that reaches a raised bridge comes off at the edge, or waits at its stop sign with **Safe running** on. The bridge has a second track of its own underneath, which stays open either way.
 4. Ends that meet join by themselves. When the last piece of a loop leaves a small gap, the track shifts a little to share it, as wooden joints do. **Undo** takes back the piece and the shift together.
 5. Pan by dragging empty space. Zoom with the wheel or a pinch. Two-finger twist rotates the selected piece or table object.
@@ -60,7 +62,7 @@ Bundle sizes and load times are in `PERFORMANCE.md`.
 
 14. **Use with AI** in the **More** menu, and in **Settings**, has a prompt to give to an AI and a box to paste a layout it wrote. See [AI agents in the browser](#ai-agents-in-the-browser).
 
-Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `D` or Ctrl/Cmd+D duplicate, `Delete` or `Backspace` remove, `Esc` cancel placement or close the welcome card, Space play/pause, `1` 2D view, `2` 3D view, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo.
+Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `D` or Ctrl/Cmd+D duplicate, `Delete` or `Backspace` remove, `Esc` stop placing or close the welcome card, Space play/pause, `1` 2D view, `2` 3D view, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo.
 
 ## AI agents in the browser
 

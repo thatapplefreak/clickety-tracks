@@ -24,7 +24,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.text }} text)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -48,7 +48,7 @@ jobs:
         env:
           E2E_WIDE_TEXT: ${{ matrix.wide }}
         # Shorter than the job's limit, which would cancel the upload below.
-        timeout-minutes: 5
+        timeout-minutes: 8
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

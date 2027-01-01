@@ -40,10 +40,6 @@ export function collectionFromInventory(inventory: Inventory, revision = 1): Col
   };
 }
 
-export function cloneInventory(inventory: Inventory): Inventory {
-  return { ...inventory };
-}
-
 export function countOf(inventory: Inventory, typeId: string): number {
   return inventory[typeId] ?? 0;
 }

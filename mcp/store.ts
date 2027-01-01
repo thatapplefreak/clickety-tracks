@@ -100,17 +100,3 @@ export class FileWorkspaceStore implements WorkspaceStore {
 export function storePath(): string {
   return WORKSPACE_PATH;
 }
-
-export function dataDir(): string {
-  return DATA_DIR;
-}
-
-export async function readStore(): Promise<WorkspaceDocument> {
-  const store = new FileWorkspaceStore();
-  const loaded = await store.load();
-  if (loaded.status === 'ok' && loaded.document) return loaded.document;
-  if (loaded.status === 'corrupt') {
-    throw new Error(`Workspace file is corrupt and was left unchanged: ${loaded.error}`);
-  }
-  throw new Error('No workspace file yet');
-}

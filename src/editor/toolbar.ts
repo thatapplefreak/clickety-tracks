@@ -54,6 +54,10 @@ export function bindToolbar(app: EditorRuntime): void {
     }
     const typeButton = target.closest<HTMLButtonElement>('[data-type]');
     if (typeButton) {
+      if (typeButton.dataset.type === app.placingTypeId) {
+        app.stopPlacing();
+        return;
+      }
       app.placingTypeId = typeButton.dataset.type ?? null;
       app.placingObjectId = null;
       app.ghost = null;
@@ -62,6 +66,10 @@ export function bindToolbar(app: EditorRuntime): void {
     }
     const objectButton = target.closest<HTMLButtonElement>('[data-object]');
     if (objectButton) {
+      if (objectButton.dataset.object === app.placingObjectId) {
+        app.stopPlacing();
+        return;
+      }
       app.placingObjectId = objectButton.dataset.object ?? null;
       app.placingTypeId = null;
       app.ghost = null;
@@ -77,7 +85,11 @@ export function bindToolbar(app: EditorRuntime): void {
     const action = target.closest<HTMLButtonElement>('[data-action]')?.dataset.action;
     if (!action) return;
     try {
-      if (action === 'oval') await app.loadSample(buildOvalLayout, 'oval');
+      if (action === 'done-placing') {
+        app.stopPlacing();
+        // The button is hidden now, so keyboard focus moves to the table.
+        (app.view3d ? app.ui.canvas3d : app.ui.canvas).focus();
+      } else if (action === 'oval') await app.loadSample(buildOvalLayout, 'oval');
       else if (action === 'figure8')
         await app.loadSample(buildFigureEightLayout, 'figure-8');
       else if (action === 'ramp') await app.loadSample(buildRampDemoLayout, 'ramp');

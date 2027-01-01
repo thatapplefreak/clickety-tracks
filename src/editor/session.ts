@@ -1,6 +1,5 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { UndoStack } from '../commands/undo';
 import { activeLayout } from '../layout/document';
 import type { Layout, TrainState, WorkspaceDocument } from '../layout/types';
 import type { WorkspaceStore } from '../persist/store';
@@ -42,13 +41,6 @@ export async function saveIfEnabled(
 ): Promise<void> {
   if (!enabled) return;
   await store.save(workspace);
-}
-
-export function undoWorkspace(
-  undo: UndoStack,
-  workspace: WorkspaceDocument,
-): WorkspaceDocument | null {
-  return undo.undo(workspace);
 }
 
 export function currentLayout(workspace: WorkspaceDocument): Layout {

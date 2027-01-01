@@ -88,6 +88,8 @@ export interface TrackView3DEditor {
   placeAt(x: number, y: number, z?: number): void;
   /** Put down the chosen table object. False when none is being placed. */
   placeObjectAt(x: number, y: number): boolean;
+  /** Stop placing a piece or object. False when none is being placed. */
+  stopPlacing(): boolean;
   rerailAt(x: number, y: number): boolean;
 }
 
@@ -477,6 +479,11 @@ export class TrackView3D {
     this.canvas.addEventListener(
       'pointerdown',
       (event) => {
+        if (event.button === 2 && editor.stopPlacing()) {
+          // The orbit controls would pan with this press.
+          this.controls.enabled = false;
+          return;
+        }
         if (event.button !== 0 || event.shiftKey) return;
         if (this.dragging) {
           this.dragging.pinched = true;

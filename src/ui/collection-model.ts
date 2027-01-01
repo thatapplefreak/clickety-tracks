@@ -264,7 +264,3 @@ export function addGenericPieces(
   }
   return next;
 }
-
-export function pieceName(typeId: string): string {
-  return tryGetPieceType(typeId)?.name ?? typeId;
-}

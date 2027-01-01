@@ -6,7 +6,7 @@ Scanned on 2027-01-01, with the versions in `package-lock.json`.
 
 ## In the site
 
-The build finds these from the modules that end up in `dist/`. Their full license texts are on `/legal/licenses/` and in `THIRD_PARTY_LICENSES.txt`.
+The build finds these from the modules that end up in `dist/`. The site build generates `dist/THIRD_PARTY_LICENSES.txt` from their full license texts. The file is linked from `/legal/licenses/` and is not checked into the repository.
 
 | Package  | Version | License | Why it is there                                         |
 | -------- | ------- | ------- | ------------------------------------------------------- |

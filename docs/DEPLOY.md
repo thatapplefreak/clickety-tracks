@@ -13,7 +13,7 @@ Workers Builds installs the dependencies before the build command. No secrets or
 - `build:site` builds for `/` and writes the site to `dist/`, without source maps. The root `wrangler.jsonc` uploads that folder.
 - `npm run build` writes to `dist/` too, with source maps. Do not deploy after it. If that happens, `public/.assetsignore` still keeps `*.map` files from being uploaded.
 - `404.html` is served for any path that does not exist.
-- `public/_headers` sends `no-transform` with every page. Without it, Cloudflare adds its Web Analytics script to the HTML. The pages' security policy blocks that script, and the privacy notice says the site has no analytics. `no-transform` also turns off compression, so `/assets/*` is left out.
+- `public/_headers` makes browsers revalidate pages and assets. Cloudflare Web Analytics is disabled for clicketytracks.app in the Cloudflare dashboard, so Cloudflare does not add its analytics script to the HTML. The privacy notice says the site has no analytics. Pages remain compressed.
 - Routes and custom domains are not in `wrangler.jsonc`. Set them for the Worker in the Cloudflare dashboard.
 
 To check a build locally, run `npm run build:site`, then `npx wrangler deploy --dry-run`. To open it, run `npm run preview`.
@@ -29,7 +29,7 @@ The repository is public under the LGPL-3.0, and the licenses page and the terms
 - When the wording of the privacy notice or the terms changes, change the effective date too.
 - The `email_off` comments stop Cloudflare from replacing the email address with a script, which the pages' security policy would block.
 
-The build lists every bundled package on `/legal/licenses/` and in `THIRD_PARTY_LICENSES.txt`. It fails if a package has no license, or one that `build/licenses.ts` does not allow. LGPL and MPL packages are allowed with a warning. License comments in the packages are kept in the minified files. The last scan is in [LICENSE_SCAN.md](LICENSE_SCAN.md).
+The site build lists every bundled package on `/legal/licenses/` and generates `dist/THIRD_PARTY_LICENSES.txt` with the full license texts. The licenses page links to this file at `/THIRD_PARTY_LICENSES.txt`. The build fails if a package has no license, or one that `build/licenses.ts` does not allow. LGPL and MPL packages are allowed with a warning. License comments in the packages are kept in the minified files. The last scan is in [LICENSE_SCAN.md](LICENSE_SCAN.md).
 
 ## Guide for AI agents
 
