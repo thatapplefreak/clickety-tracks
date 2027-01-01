@@ -48,3 +48,62 @@ describe('toasts', () => {
     expect(root.children).toHaveLength(0);
   });
 });
+
+describe('toast keyboard', () => {
+  const shown = () => [...root.children].map((toast) => toast.textContent);
+
+  function press(target: Element, init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  beforeEach(() => {
+    document.body.replaceChildren(root);
+    host.show('older');
+    host.show('newer', 'error');
+  });
+
+  it('removes the newest toast on each Escape, and leaves focus and the event alone', () => {
+    const button = document.createElement('button');
+    document.body.append(button);
+    button.focus();
+    expect(press(button).defaultPrevented).toBe(false);
+    expect(shown()).toEqual(['older']);
+    expect(document.activeElement).toBe(button);
+    press(button);
+    expect(shown()).toEqual([]);
+    press(button);
+    expect(shown()).toEqual([]);
+  });
+
+  it('ignores other keys and a held Escape', () => {
+    press(document.body, { key: 'Enter' });
+    press(document.body, { repeat: true });
+    expect(shown()).toEqual(['older', 'newer']);
+  });
+
+  it('leaves Escape to a text field, an open dialog and the focused welcome card', () => {
+    const input = document.createElement('input');
+    const card = document.createElement('section');
+    card.setAttribute('role', 'dialog');
+    document.body.append(input, card);
+    press(input);
+    press(card);
+    expect(shown()).toEqual(['older', 'newer']);
+
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    document.body.append(dialog);
+    press(document.body);
+    expect(shown()).toEqual(['older', 'newer']);
+    dialog.remove();
+    press(document.body);
+    expect(shown()).toEqual(['older']);
+  });
+});

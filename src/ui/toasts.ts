@@ -1,11 +1,25 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { el } from '../editor/dom';
+import { el, isTypingTarget } from '../editor/dom';
 
 export type ToastKind = 'info' | 'error' | 'warn';
 
+/** True when Escape belongs to a dialog: an open modal, or the welcome card with focus. */
+function inDialog(target: EventTarget | null): boolean {
+  if (document.querySelector('dialog[open]')) return true;
+  return target instanceof Element && target.closest('[role="dialog"]') !== null;
+}
+
 export class ToastHost {
-  constructor(private readonly root: HTMLElement) {}
+  constructor(private readonly root: HTMLElement) {
+    // Toasts never take focus, so Escape removes the newest one from wherever focus is. The
+    // event is left alone: Escape still stops placing a piece.
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
+      if (isTypingTarget(event.target) || inDialog(event.target)) return;
+      this.root.lastElementChild?.remove();
+    });
+  }
 
   show(
     message: string,
