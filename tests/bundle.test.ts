@@ -60,13 +60,16 @@ describe('production bundle', () => {
     try {
       const result = await build({ logLevel: 'error', build: { write: false } });
       const { output } = result as Rolldown.RolldownOutput;
-      const page = output.find((item) => item.fileName === 'index.html');
-      const html = page?.type === 'asset' ? String(page.source) : '';
-      const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(
-        (match) => match[1]!,
-      );
-      expect(urls.length).toBeGreaterThan(2);
-      expect(urls.filter((url) => !url.startsWith('/some/folder/'))).toEqual([]);
+      for (const name of ['index.html', '404.html']) {
+        const page = output.find((item) => item.fileName === name);
+        const html = page?.type === 'asset' ? String(page.source) : '';
+        // The canonical link is always the public address.
+        const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+          .map((match) => match[1]!)
+          .filter((url) => url !== 'https://clicketytracks.app/');
+        expect(urls.length).toBeGreaterThan(2);
+        expect(urls.filter((url) => !url.startsWith('/some/folder/'))).toEqual([]);
+      }
     } finally {
       vi.unstubAllEnvs();
     }

@@ -122,8 +122,11 @@ export default defineConfig({
   ],
   build: {
     outDir: 'dist',
+    // `build:site` turns these off.
     sourcemap: true,
     rolldownOptions: {
+      // Cloudflare serves 404.html for a path that does not exist.
+      input: ['index.html', '404.html'],
       output: {
         // Libraries change less often than the app, so browsers can keep them cached
         // between releases. The 2D table needs these too. Code that only the 3D view
