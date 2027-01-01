@@ -26,14 +26,10 @@ import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
 import { IndexedDbStore } from '../persist/store';
 import { placeObject } from '../layout/objects';
-import {
-  advanceTrain,
-  createTrainsOnLayout,
-  PathHistory,
-  poseOnTrain,
-} from '../train/follower';
-import { trafficDelta } from '../train/traffic';
-import { UndoStack } from '../commands/undo';
+import { createTrainsOnLayout, PathHistory } from '../train/follower';
+import { resetTrains, stepTrains } from '../train/sim';
+import { beginDerail, hitWreck, rerailTrain } from '../train/wreck';
+import { UndoStack, withCollectionUndo, withLayoutUndo } from '../commands/undo';
 import { isTypingTarget } from './dom';
 import { TrackScene } from './scene';
 import { TrackScene3D } from './scene3d';
@@ -87,10 +83,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
     undo.pushLayout(layout());
   }
 
-  function pushCollectionUndo(): void {
-    undo.pushCollection(workspace.collection);
-  }
-
   async function applyUndo(): Promise<void> {
     const next = undo.undo(workspace);
     if (!next) return;
@@ -126,10 +118,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
     selectedId = layout().pieces.some((piece) => piece.id === selectedId)
       ? selectedId
       : (layout().pieces[0]?.id ?? null);
-    if (
-      !trains.every((item) => layout().pieces.some((piece) => piece.id === item.pieceId))
-    ) {
+    if (refit || trains.length === 0) {
       refreshTrain();
+    } else {
+      trains = trains.map((item, index) => {
+        if (layout().pieces.some((piece) => piece.id === item.pieceId)) return item;
+        if ((item.motion ?? 'running') !== 'running') return item;
+        return beginDerail(layout(), item, histories[index]);
+      });
     }
     drawUi();
     await persist();
@@ -163,8 +159,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
       action === 'oval' &&
       confirmReplace('Replace the current layout with the oval sample?')
     ) {
-      pushUndo();
-      await commit(replaceLayout(workspace, buildOvalLayout()), true);
+      workspace = withLayoutUndo(undo, workspace, (doc) =>
+        replaceLayout(doc, buildOvalLayout()),
+      );
+      await commit(workspace, true);
     } else if (
       action === 'figure8' &&
       confirmReplace('Replace the current layout with the figure-8 sample?')
@@ -229,6 +227,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     } else if (action === 'play') {
       playing = !playing;
       ui.playButton.textContent = playing ? 'Pause' : 'Play';
+    } else if (action === 'rerail') {
+      trains = resetTrains(layout(), trains);
+      histories = trains.map((item) => {
+        const history = new PathHistory();
+        history.seed(layout(), item);
+        return history;
+      });
     } else if (action === 'rotate' && selectedId) {
       pushUndo();
       const piece = layout().pieces.find((item) => item.id === selectedId)!;
@@ -266,11 +271,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const input = event.target as HTMLInputElement;
     if (!input.dataset.qty) return;
     try {
-      pushCollectionUndo();
-      workspace = setCollectionQuantity(
-        workspace,
-        input.dataset.qty,
-        Number(input.value),
+      workspace = withCollectionUndo(undo, workspace, (doc) =>
+        setCollectionQuantity(doc, input.dataset.qty!, Number(input.value)),
       );
       drawUi();
       await persist();
@@ -332,6 +334,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (placingTypeId) {
       placeGhost(world);
       void commitGhost();
+      return;
+    }
+    const wreckHit = trains.findIndex((item) => hitWreck(item, world.x, world.y));
+    if (wreckHit >= 0) {
+      const restored = rerailTrain(layout(), trains[wreckHit]!);
+      if (restored) {
+        trains[wreckHit] = restored;
+        histories[wreckHit] = new PathHistory();
+        histories[wreckHit]!.seed(layout(), restored);
+      }
       return;
     }
     const hit = scene.hitPiece(layout(), world.x, world.y);
@@ -505,13 +517,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     if (playing) {
-      trains = trains.map((item, index) => {
-        const delta = trafficDelta(layout(), item, trains, speedMmS * dt);
-        const next = advanceTrain(layout(), item, delta);
-        const pose = poseOnTrain(layout(), next);
-        if (pose) histories[index]?.push(pose);
-        return next;
-      });
+      trains = stepTrains(layout(), trains, histories, speedMmS * dt, dt);
     }
     const drawn = trains.map((item, index) => {
       const entry: {

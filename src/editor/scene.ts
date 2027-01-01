@@ -294,6 +294,16 @@ export class TrackScene {
       );
       parent.add(grooveLines(points));
     }
+    if (type.category === 'buffer') {
+      const bumper = outlinedRect(8, TRACK_WIDTH_MM + 6, 0x5c4030);
+      bumper.position.set(
+        piece.x + Math.cos(piece.rotation) * 24,
+        piece.y + Math.sin(piece.rotation) * 24,
+        0.7,
+      );
+      bumper.rotation.z = piece.rotation + Math.PI / 2;
+      parent.add(bumper);
+    }
     if (type.category === 'ramp') {
       parent.add(heightTick(piece, 'a'));
       parent.add(heightTick(piece, 'b'));
@@ -341,7 +351,22 @@ export class TrackScene {
       );
       body.position.set(pose.x, pose.y, 1.2);
       body.rotation.z = pose.heading;
+      const squash = pose.squash ?? 1;
+      body.scale.set(1, squash, 1);
       this.trainRoot.add(body);
+      if ((pose.roll ?? 0) > 0.2) {
+        const side = new THREE.Mesh(
+          new THREE.PlaneGeometry(length * 0.92, 10 + (pose.roll ?? 0) * 8),
+          new THREE.MeshBasicMaterial({ color: 0x2b241c }),
+        );
+        side.position.set(
+          pose.x + Math.cos(pose.heading + Math.PI / 2) * 10,
+          pose.y + Math.sin(pose.heading + Math.PI / 2) * 10,
+          1.15,
+        );
+        side.rotation.z = pose.heading;
+        this.trainRoot.add(side);
+      }
       if (pose.kind === 'engine') {
         const nose = new THREE.Mesh(
           new THREE.CircleGeometry(7, 12),
@@ -394,11 +419,11 @@ function drawEnd(
     );
     neck.rotation.z = connector.heading;
     const peg = outlinedCircle(PEG_DIAMETER_MM / 2 + 0.6, PEG);
-    const pegOut = joined ? 4.5 : PEG_LENGTH_MM;
+    const pegOut = joined ? 1.2 : PEG_LENGTH_MM;
     peg.position.set(
       connector.position.x + hx * pegOut,
       connector.position.y + hy * pegOut,
-      0.62,
+      0.72,
     );
     group.add(neck, peg);
   } else {

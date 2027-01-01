@@ -1,7 +1,12 @@
 import { SNAP_DISTANCE_MM, SNAP_HEADING_RAD } from '../catalog/dimensions';
 import { geometryOf } from '../catalog/geometry';
 import type { ConnectorDef } from '../catalog/types';
-import { worldConnector, worldConnectors, type WorldConnector } from '../geometry/pose';
+import {
+  localPoint,
+  worldConnector,
+  worldConnectors,
+  type WorldConnector,
+} from '../geometry/pose';
 import { angleDelta, distance, rotate, vec, wrapAngle } from '../geometry/vec';
 import { connectorKey, gendersMate, occupiedConnectors } from './connections';
 import type { Connection, PlacedPiece } from './types';
@@ -99,24 +104,17 @@ export function applySnap(moving: PlacedPiece, snap: SnapCandidate): PlacedPiece
   };
 }
 
-/** Warn when the snapped piece would sit on top of another piece body. */
+/** Warn when the snapped piece body sits on another piece that is not joined to it. */
 export function overlapWarning(
   moving: PlacedPiece,
   placed: PlacedPiece[],
 ): string | null {
   const movingEnds = worldConnectors(moving, geometryOf(moving));
+  const movingPts = bodyPoints(moving);
   for (const other of placed) {
     if (other.id === moving.id) continue;
     if (Math.abs(moving.z - other.z) >= 8) continue;
     const otherEnds = worldConnectors(other, geometryOf(other));
-    const nearBody =
-      Math.hypot(moving.x - other.x, moving.y - other.y) < 36 ||
-      movingEnds.some((a) =>
-        otherEnds.some(
-          (b) =>
-            Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y) < 18,
-        ),
-      );
     const joined = movingEnds.some((a) =>
       otherEnds.some(
         (b) =>
@@ -124,7 +122,30 @@ export function overlapWarning(
           Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y) < 4,
       ),
     );
-    if (nearBody && !joined) return `Overlaps ${other.geometry.name}`;
+    if (joined) continue;
+    const otherPts = bodyPoints(other);
+    const hits = movingPts.some((a) =>
+      otherPts.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < 28),
+    );
+    if (hits) return `Overlaps ${other.geometry.name}`;
   }
   return null;
+}
+
+function bodyPoints(piece: PlacedPiece): { x: number; y: number }[] {
+  const points: { x: number; y: number }[] = [];
+  for (const route of geometryOf(piece).routes) {
+    const segs = route.segments;
+    for (const segment of segs) {
+      if (segment.kind === 'line') {
+        points.push(
+          localPoint(piece, { x: segment.x1, y: segment.y1 }),
+          localPoint(piece, { x: segment.x2, y: segment.y2 }),
+        );
+      } else {
+        points.push(localPoint(piece, { x: segment.cx, y: segment.cy }));
+      }
+    }
+  }
+  return points;
 }

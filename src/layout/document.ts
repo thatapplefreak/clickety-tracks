@@ -25,7 +25,15 @@ const connectorSchema = z.object({
 const geometrySchema = z.object({
   typeId: z.string().min(1),
   name: z.string(),
-  category: z.enum(['straight', 'curve', 'switch', 'crossing', 'ramp', 'adapter']),
+  category: z.enum([
+    'straight',
+    'curve',
+    'switch',
+    'crossing',
+    'ramp',
+    'adapter',
+    'buffer',
+  ]),
   connectors: z.array(connectorSchema).min(1),
   routes: z.array(
     z.object({
@@ -119,6 +127,12 @@ export const workspaceSchemaV2 = z.object({
   format: z.literal('train-table-builder'),
   version: z.literal(2),
   catalogRevision: z.string(),
+  catalog: z
+    .object({
+      revision: z.string(),
+      pieces: z.record(z.string(), geometrySchema),
+    })
+    .optional(),
   revision: z.number().int().nonnegative(),
   collection: z.object({
     revision: z.number().int().nonnegative(),
@@ -220,11 +234,16 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
   if (!layoutRaw || !Array.isArray(layoutRaw.pieces)) {
     throw new Error('v1 workspace is missing a layout');
   }
+  const seenIds = new Set<string>();
   const pieces: PlacedPiece[] = layoutRaw.pieces.map((item) => {
     const piece = item as Record<string, unknown>;
     const typeId = String(piece.typeId ?? '');
     if (!tryGetPieceType(typeId)) {
       throw new Error(`Unknown piece type in layout: ${typeId}`);
+    }
+    if (typeof piece.id === 'string') {
+      if (seenIds.has(piece.id)) throw new Error(`Duplicate piece id ${piece.id}`);
+      seenIds.add(piece.id);
     }
     if (![piece.x, piece.y, piece.rotation].every((value) => Number.isFinite(value))) {
       throw new Error('v1 piece is missing finite coordinates');
@@ -260,7 +279,8 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
         throw new Error('v1 collection quantity is invalid');
       }
       if (!tryGetPieceType(item.typeId)) {
-        throw new Error(`Unknown collection type ${item.typeId}`);
+        console.warn(`Skipping unknown v1 collection type ${item.typeId}`);
+        continue;
       }
       const product = collection.products.find((entry) => entry.typeId === item.typeId);
       if (product) product.quantity = Math.floor(item.quantity);
@@ -273,10 +293,38 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
     ),
     id: typeof layoutRaw.id === 'string' ? layoutRaw.id : newId('layout'),
     pieces,
-    connections: rebuildConnections(pieces),
+    connections: keepV1Connections(layoutRaw.connections, pieces),
   };
   const migrated = createWorkspace(layout, collection);
   return parseWorkspace(migrated);
+}
+
+function keepV1Connections(raw: unknown, pieces: PlacedPiece[]): Layout['connections'] {
+  if (!Array.isArray(raw) || raw.length === 0) return rebuildConnections(pieces);
+  const ids = new Set(pieces.map((piece) => piece.id));
+  const kept = raw.flatMap((item) => {
+    const connection = item as Record<string, unknown>;
+    if (
+      typeof connection.aPieceId !== 'string' ||
+      typeof connection.bPieceId !== 'string' ||
+      !ids.has(connection.aPieceId) ||
+      !ids.has(connection.bPieceId)
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: typeof connection.id === 'string' ? connection.id : newId('c'),
+        aPieceId: connection.aPieceId,
+        aConnectorId: String(connection.aConnectorId ?? 'a'),
+        bPieceId: connection.bPieceId,
+        bConnectorId: String(connection.bConnectorId ?? 'b'),
+        flexMm: Number(connection.flexMm ?? 0),
+        flexRad: Number(connection.flexRad ?? 0),
+      },
+    ];
+  });
+  return kept.length > 0 ? kept : rebuildConnections(pieces);
 }
 
 export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocument {
@@ -326,21 +374,30 @@ function hydrateGeometry(raw: unknown): unknown {
   if (!raw || typeof raw !== 'object') return raw;
   const doc = raw as WorkspaceDocument;
   if (!Array.isArray(doc.layouts)) return raw;
+  const snapshot = doc.catalog?.pieces ?? {};
   return {
     ...doc,
     layouts: doc.layouts.map((layout) => ({
       ...layout,
       pieces: layout.pieces.map((piece) => ({
         ...piece,
-        geometry: piece.geometry ?? geometryFromTypeId(piece.typeId),
+        geometry:
+          piece.geometry ?? snapshot[piece.typeId] ?? geometryFromTypeId(piece.typeId),
       })),
     })),
   };
 }
 
 export function serializeWorkspace(doc: WorkspaceDocument): string {
+  const catalogPieces: Record<string, PlacedPiece['geometry']> = {};
+  for (const layout of doc.layouts) {
+    for (const piece of layout.pieces) {
+      catalogPieces[piece.typeId] ??= piece.geometry ?? geometryFromTypeId(piece.typeId);
+    }
+  }
   const slim = {
     ...doc,
+    catalog: { revision: doc.catalogRevision, pieces: catalogPieces },
     layouts: doc.layouts.map((layout) => ({
       ...layout,
       pieces: layout.pieces.map(({ geometry: _geometry, ...piece }) => piece),

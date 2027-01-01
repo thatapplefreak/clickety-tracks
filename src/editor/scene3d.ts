@@ -50,16 +50,13 @@ export class TrackScene3D {
     trains: { train: TrainState; history?: PathHistory; color?: number }[],
   ): void {
     this.controls.update();
-    const key = JSON.stringify({
-      pieces: layout.pieces.map((piece) => [
-        piece.id,
-        piece.x,
-        piece.y,
-        piece.z,
-        piece.rotation,
-      ]),
-      objects: layout.objects,
-    });
+    let poseHash = layout.revision + layout.objects.length;
+    for (const piece of layout.pieces) {
+      poseHash =
+        (poseHash * 33 + piece.x + piece.y * 3 + piece.z * 5 + piece.rotation) %
+        1_000_000_007;
+    }
+    const key = `${layout.id}:${poseHash}`;
     if (key !== this.lastKey) {
       this.lastKey = key;
       this.rebuild(layout);
@@ -115,8 +112,9 @@ export class TrackScene3D {
             color: pose.kind === 'engine' ? (item.color ?? 0x3d6ea8) : 0xc45c4a,
           }),
         );
-        body.position.set(pose.x, pose.z + 22, -pose.y);
+        body.position.set(pose.x, pose.z + 22 - (pose.roll ?? 0) * 8, -pose.y);
         body.rotation.y = -pose.heading;
+        body.rotation.x = pose.roll ?? 0;
         group.add(body);
         if (pose.kind === 'engine') {
           const nose = new THREE.Mesh(

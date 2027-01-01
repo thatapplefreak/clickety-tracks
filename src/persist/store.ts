@@ -45,9 +45,13 @@ export class LocalStorageStore implements WorkspaceStore {
   }
 
   async save(document: WorkspaceDocument): Promise<void> {
+    const text = serializeWorkspace(document);
+    if (text.length > 1_500_000) {
+      throw new Error('Workspace is larger than the 1.5 MB save limit');
+    }
     const current = localStorage.getItem(STORAGE_KEY);
     if (current) localStorage.setItem(BACKUP_KEY, current);
-    localStorage.setItem(STORAGE_KEY, serializeWorkspace(document));
+    localStorage.setItem(STORAGE_KEY, text);
   }
 
   async backup(label: string): Promise<void> {
@@ -124,6 +128,8 @@ async function idbSet(value: string): Promise<void> {
 }
 
 export class MemoryStore implements WorkspaceStore {
+  private chain: Promise<unknown> = Promise.resolve();
+
   constructor(private value: string | null = null) {}
 
   async load(): Promise<LoadResult> {
@@ -132,7 +138,39 @@ export class MemoryStore implements WorkspaceStore {
   }
 
   async save(document: WorkspaceDocument): Promise<void> {
-    this.value = serializeWorkspace(document);
+    const run = this.chain.then(() => {
+      this.value = serializeWorkspace(document);
+    });
+    this.chain = run.catch(() => undefined);
+    await run;
+  }
+
+  async update(
+    mutator: (
+      document: WorkspaceDocument,
+    ) => Promise<WorkspaceDocument> | WorkspaceDocument,
+  ): Promise<WorkspaceDocument> {
+    const run = this.chain.then(async () => {
+      const loaded = await this.load();
+      if (loaded.status === 'corrupt') {
+        throw new Error(
+          `Stored workspace is corrupt and was not overwritten: ${loaded.error}`,
+        );
+      }
+      const { createEmptyWorkspace } = await import('../commands/workspace');
+      const current =
+        loaded.status === 'ok' && loaded.document
+          ? loaded.document
+          : createEmptyWorkspace();
+      const next = await mutator(current);
+      this.value = serializeWorkspace(next);
+      return next;
+    });
+    this.chain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   setRaw(raw: string): void {

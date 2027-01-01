@@ -31,6 +31,7 @@ export function defaultCollection(): Collection {
     adapter_male_male: 4,
     adapter_female_female: 4,
     ramp_ascending: 4,
+    buffer_stop: 4,
   };
   return {
     revision: 1,

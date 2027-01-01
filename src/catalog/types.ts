@@ -4,7 +4,7 @@ import type { Vec2 } from '../geometry/vec';
 export type ConnectorGender = 'male' | 'female';
 
 export type PieceCategory =
-  'straight' | 'curve' | 'switch' | 'crossing' | 'ramp' | 'adapter';
+  'straight' | 'curve' | 'switch' | 'crossing' | 'ramp' | 'adapter' | 'buffer';
 
 /**
  * A connector in the piece's local millimetre frame.

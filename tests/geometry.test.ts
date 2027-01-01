@@ -25,6 +25,7 @@ describe('catalog geometry', () => {
         'adapter_male_male',
         'adapter_female_female',
         'ramp_ascending',
+        'buffer_stop',
       ]),
     );
   });

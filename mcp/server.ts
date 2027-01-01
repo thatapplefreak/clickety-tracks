@@ -181,7 +181,8 @@ export function createServer(store: WorkspaceStore): McpServer {
     },
     async ({ name }) => {
       try {
-        await store.backup?.('before-create-layout');
+        const loaded = await store.load();
+        if (loaded.status === 'ok') await store.backup?.('before-create-layout');
         const layout = emptyLayout(name);
         await mutate(store, (doc) => replaceLayout(doc, layout));
         return text(layout);
@@ -256,7 +257,8 @@ export function createServer(store: WorkspaceStore): McpServer {
     },
     async ({ pieceId }) => {
       try {
-        await store.backup?.('before-remove-piece');
+        const loaded = await store.load();
+        if (loaded.status === 'ok') await store.backup?.('before-remove-piece');
         const next = await mutate(store, (doc) => deletePiece(doc, pieceId));
         return text(activeLayout(next));
       } catch (err) {

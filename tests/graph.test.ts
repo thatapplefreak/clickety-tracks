@@ -48,7 +48,7 @@ describe('track graph and samples', () => {
     expect(seen.size).toBe(layout.pieces.length);
   });
 
-  it('reverses at a dead end', () => {
+  it('does not reverse at a dead end', () => {
     const layout = buildOvalLayout();
     layout.connections = [];
     let train = createTrainOnLayout(layout)!;
@@ -56,7 +56,7 @@ describe('track graph and samples', () => {
     for (let i = 0; i < 40; i += 1) {
       train = advanceTrain(layout, train, 20);
     }
-    expect(train.direction).not.toBe(startDir);
+    expect(train.direction).toBe(startDir);
   });
 
   it('faces the engine along the direction of travel', () => {

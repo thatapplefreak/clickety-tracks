@@ -10,6 +10,8 @@ export interface ConsistPose {
   y: number;
   z: number;
   heading: number;
+  roll?: number;
+  squash?: number;
 }
 
 export interface PathSample {
@@ -46,16 +48,20 @@ export function createTrainOnLayout(
     distanceMm: chosen.reversed ? length : Math.min(length * 0.35, 40),
     direction: chosen.reversed ? -1 : 1,
     cars: layout.trains[trainIndex]?.cars ?? cars,
+    motion: 'running',
+    wreckT: 0,
   };
 }
 
 export function createTrainsOnLayout(layout: Layout): TrainState[] {
   const trains: TrainState[] = [];
   const count = Math.max(1, layout.trains.length);
-  for (let i = 0; i < count; i += 1) {
+  const roomForTwo = layout.pieces.length >= 6;
+  const spawnCount = roomForTwo ? count : Math.min(1, count);
+  for (let i = 0; i < spawnCount; i += 1) {
     const pieceIndex = Math.min(
       layout.pieces.length - 1,
-      Math.floor((layout.pieces.length * i) / count),
+      Math.floor((layout.pieces.length * i) / Math.max(1, spawnCount)),
     );
     const train = createTrainOnLayout(layout, DEFAULT_CARS, pieceIndex, i);
     if (train) trains.push(train);
@@ -103,6 +109,7 @@ export function advanceTrain(
   deltaMm: number,
 ): TrainState {
   if (layout.pieces.length === 0) return train;
+  if ((train.motion ?? 'running') !== 'running') return train;
   let next = { ...train };
   let remaining = Math.max(0, deltaMm);
   let guard = 0;
@@ -124,8 +131,8 @@ export function advanceTrain(
       remaining -= room;
       const hopped = enterNext(layout, next, route.to);
       if (!hopped) {
-        next = { ...next, distanceMm: length, direction: -1 };
-        continue;
+        next = { ...next, distanceMm: length };
+        break;
       }
       next = hopped;
     } else {
@@ -137,8 +144,8 @@ export function advanceTrain(
       remaining -= room;
       const hopped = enterNext(layout, next, route.from);
       if (!hopped) {
-        next = { ...next, distanceMm: 0, direction: 1 };
-        continue;
+        next = { ...next, distanceMm: 0 };
+        break;
       }
       next = hopped;
     }
@@ -232,6 +239,22 @@ export function consistPoses(
   train: TrainState,
   history?: PathHistory,
 ): ConsistPose[] {
+  if (
+    train.wreck &&
+    (train.motion === 'derailing' ||
+      train.motion === 'crashing' ||
+      train.motion === 'toppled')
+  ) {
+    return train.wreck.map((pose) => ({
+      kind: pose.kind,
+      x: pose.x + Math.cos(pose.heading + Math.PI / 2) * pose.sideOffsetMm,
+      y: pose.y + Math.sin(pose.heading + Math.PI / 2) * pose.sideOffsetMm,
+      z: pose.z,
+      heading: pose.heading + pose.yaw,
+      roll: pose.roll,
+      squash: pose.squash,
+    }));
+  }
   const poses: ConsistPose[] = [];
   let back = 0;
   for (const car of train.cars) {

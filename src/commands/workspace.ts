@@ -105,6 +105,10 @@ export function updatePiece(
   patch: Partial<PlacedPiece>,
 ): WorkspaceDocument {
   const layout = activeLayout(doc);
+  const current = layout.pieces.find((piece) => piece.id === pieceId);
+  if (current?.typeId === 'ramp_ascending' && patch.flipped !== undefined) {
+    throw new CommandError('Ramps cannot be flipped');
+  }
   return replaceActiveLayout(
     doc,
     touch(
