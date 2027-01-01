@@ -234,10 +234,6 @@ export const FLEX_DISTANCE_MM = 3;
 export const FLEX_HEADING_RAD = (5 * Math.PI) / 180;
 export const FLEX_HEIGHT_MM = 2;
 
-/** After a snap, connectors closer than this are treated as joined. */
-export const JOIN_DISTANCE_MM = FLEX_DISTANCE_MM;
-export const JOIN_HEADING_RAD = FLEX_HEADING_RAD;
-
 export const DIMENSION_SOURCES = [
   {
     title: 'Independent 40 mm wooden-track guide',

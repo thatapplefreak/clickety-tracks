@@ -83,7 +83,7 @@ const UNLOCK_RECIPES: { add: { typeId: string; quantity: number }[]; reason: str
     },
   ];
 
-export function missingAdds(
+function missingAdds(
   owned: Inventory,
   recipe: { typeId: string; quantity: number }[],
 ): { typeId: string; quantity: number }[] {
@@ -95,7 +95,7 @@ export function missingAdds(
   return missing;
 }
 
-export function applyAdds(
+function applyAdds(
   owned: Inventory,
   add: { typeId: string; quantity: number }[],
 ): Inventory {

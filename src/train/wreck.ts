@@ -318,10 +318,6 @@ export function dropThroughGaps(
   };
 }
 
-export function wreckPoses(train: TrainState): WreckPose[] {
-  return train.wreck ?? [];
-}
-
 export function rerailTrain(layout: Layout, train: TrainState): TrainState | null {
   const nearest = nearestTrack(layout, train);
   if (!nearest) return createTrainOnLayout(layout, train.cars, 0, 0);

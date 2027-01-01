@@ -449,7 +449,3 @@ export function consistPoses(
   }
   return poses;
 }
-
-export function ensureTrain(layout: Layout): Layout {
-  return layout;
-}
