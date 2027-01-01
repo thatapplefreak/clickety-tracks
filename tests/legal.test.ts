@@ -115,6 +115,23 @@ describe('legal pages in the build', () => {
 });
 
 describe('legal wording', () => {
+  it('keeps Cloudflare from adding analytics to the pages', () => {
+    const rules = readFileSync('public/_headers', 'utf8')
+      .split(/^(?=\/)/m)
+      .slice(1);
+    const cacheControl = Object.fromEntries(
+      rules.map((rule) => [
+        rule.split('\n', 1)[0],
+        /^ {2}! Cache-Control\n {2}Cache-Control: (.*)$/m.exec(rule)?.[1],
+      ]),
+    );
+    expect(cacheControl).toEqual({
+      '/*': 'public, max-age=0, must-revalidate, no-transform',
+      '/assets/*': 'public, max-age=0, must-revalidate',
+    });
+    expect(readFileSync('legal/privacy/index.html', 'utf8')).toContain('no analytics');
+  });
+
   // The repository is public under the LGPL-3.0, so no placeholder may remain.
   // `LEGAL_RELEASE=1` checks the same thing. See docs/DEPLOY.md.
   it('has no placeholder left', () => {
