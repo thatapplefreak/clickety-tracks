@@ -3,8 +3,13 @@ import { rebuildConnections } from '../layout/connections';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { carryPiece, dragPiece } from './drag';
+import { ghostSnapsAt, type GhostTarget } from './ghost';
 import type { EditorRuntime } from './runtime';
 import type { TrackView3DEditor } from './scene3d';
+
+function ghostTarget(x: number, y: number, z?: number): GhostTarget {
+  return z === undefined ? { x, y } : { x, y, z };
+}
 
 /** Connect the 3D view's pointer tools to the shared editor state and commands. */
 export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
@@ -52,11 +57,14 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       app.dragging = null;
       dragged = null;
     },
-    hoverPlace: (x, y) => {
-      app.placeGhost({ x, y });
+    snapsAt: (x, y, z) =>
+      app.placingTypeId !== null &&
+      ghostSnapsAt(app.layout(), app.placingTypeId, { x, y, z }, app.ghost),
+    hoverPlace: (x, y, z) => {
+      app.placeGhost(ghostTarget(x, y, z));
     },
-    placeAt: (x, y) => {
-      app.placeGhost({ x, y });
+    placeAt: (x, y, z) => {
+      app.placeGhost(ghostTarget(x, y, z));
       void app.commitGhost();
     },
     rerailAt: (x, y) => {

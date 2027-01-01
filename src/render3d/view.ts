@@ -9,10 +9,12 @@ import {
   hitTable,
   hitWreckedVehicle,
   nearestPiece,
+  openConnectorHeights,
   placementPoint,
   pointerNdc,
   type LayoutHit,
   type PieceHit,
+  type PlacementPoint,
 } from './picking';
 import { createSceneObject, createTable } from './table';
 import {
@@ -46,8 +48,11 @@ export interface TrackView3DEditor {
   beginDrag(id: string, x: number, y: number): void;
   dragTo(id: string, x: number, y: number): void;
   endDrag(): void;
-  hoverPlace(x: number, y: number): void;
-  placeAt(x: number, y: number): void;
+  /** Whether the piece being placed would join an open connector at height `z`. */
+  snapsAt(x: number, y: number, z: number): boolean;
+  /** `z` is the height of the joint aimed at. Without it, the lowest one wins. */
+  hoverPlace(x: number, y: number, z?: number): void;
+  placeAt(x: number, y: number, z?: number): void;
   rerailAt(x: number, y: number): boolean;
 }
 
@@ -280,16 +285,16 @@ export class TrackView3D {
       if (event.button !== 0 || event.shiftKey) return;
       const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
       const table = hitTable(this.camera, ndc);
-      const wreck = hitWreckedVehicle(this.camera, ndc, this.trainRoot) ?? table;
+      const wreck = hitWreckedVehicle(this.camera, ndc, this.trainRoot, this.trackRoot);
       if (wreck && editor.rerailAt(wreck.x, wreck.y)) {
         event.preventDefault();
         return;
       }
       if (editor.placingTypeId()) {
-        const place = placementPoint(this.camera, ndc, this.trackRoot);
+        const place = this.placement(ndc, editor);
         if (place) {
-          editor.hoverPlace(place.x, place.y);
-          editor.placeAt(place.x, place.y);
+          editor.hoverPlace(place.x, place.y, place.z);
+          editor.placeAt(place.x, place.y, place.z);
         }
         this.controls.enabled = false;
         return;
@@ -308,8 +313,8 @@ export class TrackView3D {
     this.canvas.addEventListener('pointermove', (event) => {
       const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
       if (editor.placingTypeId()) {
-        const place = placementPoint(this.camera, ndc, this.trackRoot);
-        if (place) editor.hoverPlace(place.x, place.y);
+        const place = this.placement(ndc, editor);
+        if (place) editor.hoverPlace(place.x, place.y, place.z);
         return;
       }
       if (!this.dragging) return;
@@ -323,6 +328,19 @@ export class TrackView3D {
     };
     this.canvas.addEventListener('pointerup', end);
     this.canvas.addEventListener('pointercancel', end);
+  }
+
+  private placement(
+    ndc: THREE.Vector2,
+    editor: TrackView3DEditor,
+  ): PlacementPoint | null {
+    return placementPoint(
+      this.camera,
+      ndc,
+      this.trackRoot,
+      this.layout ? openConnectorHeights(this.layout) : [],
+      (x, y, z) => editor.snapsAt(x, y, z),
+    );
   }
 
   /**
