@@ -19,6 +19,7 @@ import { EditorHistory } from '../ui/history';
 import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
 import { mountShell, setStatus, type EditorDom, type ShellState } from '../ui/shell';
+import { flipPiece } from './flip';
 import { ghostPose } from './ghost';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
@@ -47,7 +48,7 @@ export class EditorRuntime {
   snapOk = false;
   playing = true;
   speedMmS = 90;
-  dragging: { id: string; dx: number; dy: number } | null = null;
+  dragging: { id: string; dx: number; dy: number; z: number } | null = null;
   panning: { x: number; y: number } | null = null;
   pinch: { distance: number; angle: number } | null = null;
   pinchRotated = false;
@@ -172,6 +173,22 @@ export class EditorRuntime {
     return this.layout().pieces.find((piece) => piece.id === this.selectedId) ?? null;
   }
 
+  /** Flip the selected piece. A refused ramp flip leaves the undo history alone. */
+  async flipSelected(): Promise<void> {
+    const piece = this.selectedPiece();
+    if (!piece) return;
+    let next: WorkspaceDocument;
+    try {
+      next = flipPiece(this.workspace, this.history, piece.id);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not flip piece';
+      setStatus(this.ui.status, message, 'error');
+      this.ui.toast.show(message, 'error');
+      return;
+    }
+    await this.commit(next);
+  }
+
   drawUi(): void {
     this.ui.render(this.shellState());
   }
@@ -236,6 +253,7 @@ export class EditorRuntime {
         this.ghost.y,
         this.ghost.rotation,
         this.ghost.flipped,
+        this.ghost.z,
       ),
     );
     this.selectedId =

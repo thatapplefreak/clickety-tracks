@@ -21,13 +21,19 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       const piece = app.layout().pieces.find((item) => item.id === id);
       if (!piece) return;
       app.pushUndo();
-      app.dragging = { id, dx: piece.x - x, dy: piece.y - y };
+      app.dragging = { id, dx: piece.x - x, dy: piece.y - y, z: piece.z };
     },
     dragTo: (id, x, y) => {
       if (!app.dragging || app.dragging.id !== id) return;
       app.workspace = replaceActiveLayout(app.workspace, {
         ...app.layout(),
-        pieces: dragPiece(app.layout(), id, x + app.dragging.dx, y + app.dragging.dy),
+        pieces: dragPiece(
+          app.layout(),
+          id,
+          x + app.dragging.dx,
+          y + app.dragging.dy,
+          app.dragging.z,
+        ),
       });
     },
     endDrag: () => {
