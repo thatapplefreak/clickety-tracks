@@ -26,13 +26,18 @@ export function localHeading(piece: PlacedPiece, heading: number): number {
   return wrapAngle(mirrored + piece.rotation);
 }
 
+/** Height of an end above the piece's own `z`. A flip swaps a ramp's ends. */
+export function connectorLift(piece: PlacedPiece, connector: ConnectorDef): number {
+  const rise = piece.geometry?.riseMm ?? 0;
+  const z = connector.z ?? 0;
+  return piece.flipped && rise > 0 ? rise - z : z;
+}
+
 export function worldConnector(
   piece: PlacedPiece,
   connector: ConnectorDef,
 ): WorldConnector {
-  const rise = piece.geometry?.riseMm ?? 0;
-  const localZ =
-    piece.flipped && rise > 0 ? rise - (connector.z ?? 0) : (connector.z ?? 0);
+  const localZ = connectorLift(piece, connector);
   return {
     pieceId: piece.id,
     connectorId: connector.id,

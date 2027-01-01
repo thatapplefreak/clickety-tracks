@@ -6,13 +6,14 @@ import {
 import { geometryOf } from '../catalog/geometry';
 import { sampleCenterline } from '../geometry/paths';
 import { transformSegments, worldConnector } from '../geometry/pose';
+import { profileHeight } from '../geometry/profile';
 import {
   connectorGap,
   gendersMate,
   rebuildConnections,
   validateConnections,
 } from '../layout/connections';
-import { isSupported } from '../layout/elevation';
+import { isSupported, routeProfile } from '../layout/elevation';
 import { unusedConnectors } from '../layout/graph';
 import type { Layout, PlacedPiece } from '../layout/types';
 import { exceedsInventory, usedCounts } from './inventory';
@@ -209,17 +210,13 @@ function nearJoint(
 export function pieceSamples(piece: PlacedPiece): { x: number; y: number; z: number }[] {
   const geometry = geometryOf(piece);
   const points: { x: number; y: number; z: number }[] = [];
-  const rise = geometry.riseMm ?? 0;
   for (const route of geometry.routes) {
     const world = transformSegments(piece, route.segments);
     const centerline = sampleCenterline(world, 10);
+    const profile = routeProfile(piece, route);
     centerline.forEach((point, index) => {
       const t = centerline.length <= 1 ? 0 : index / (centerline.length - 1);
-      const along =
-        route.from === 'a' || route.from === 'w' || route.from === 'stem' ? t : 1 - t;
-      const localZ = rise > 0 ? rise * along : 0;
-      const z = piece.z + (piece.flipped && rise > 0 ? rise - localZ : localZ);
-      points.push({ x: point.x, y: point.y, z });
+      points.push({ x: point.x, y: point.y, z: piece.z + profileHeight(profile, t) });
     });
   }
   if (points.length === 0) {

@@ -1,17 +1,35 @@
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
 import { geometryOf } from '../catalog/geometry';
+import type { RouteDef } from '../catalog/types';
 import { sampleCenterline } from '../geometry/paths';
-import { transformSegments, worldConnectors } from '../geometry/pose';
+import { connectorLift, transformSegments, worldConnectors } from '../geometry/pose';
+import type { SideProfile } from '../geometry/profile';
 import type { Vec2 } from '../geometry/vec';
 import type { Layout, PlacedPiece } from './types';
 
 const SUPPORT_RADIUS_MM = 48;
 const TABLE_HEIGHT_MM = 8;
 
+/** Side profile of a route above the piece's own `z`, in its stored direction. */
+export function routeProfile(piece: PlacedPiece, route: RouteDef): SideProfile {
+  const geometry = geometryOf(piece);
+  const lift = (id: string): number | null => {
+    const end = geometry.connectors.find((item) => item.id === id);
+    return end ? connectorLift(piece, end) : null;
+  };
+  const from = lift(route.from);
+  const to = lift(route.to);
+  // A dead end has no connector, so its track stays level.
+  const startMm = from ?? to ?? 0;
+  return { startMm, endMm: to ?? startMm, peakMm: geometry.peakMm ?? 0 };
+}
+
+/** Deck height in the middle of the piece. */
 export function pieceHeightMm(piece: PlacedPiece): number {
   const ends = worldConnectors(piece, geometryOf(piece));
   if (ends.length === 0) return piece.z;
-  return ends.reduce((sum, connector) => sum + connector.z, 0) / ends.length;
+  const level = ends.reduce((sum, connector) => sum + connector.z, 0) / ends.length;
+  return level + (geometryOf(piece).peakMm ?? 0);
 }
 
 export function isElevated(piece: PlacedPiece): boolean {

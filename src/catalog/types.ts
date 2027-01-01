@@ -86,6 +86,8 @@ export interface PieceType {
   defaultSwitch?: 'main' | 'diverge' | 'left' | 'right';
   /** Rise from the `a` end to the `b` end, millimetres. */
   riseMm?: number;
+  /** Height of a hill's middle above the line between its ends, millimetres. */
+  peakMm?: number;
 }
 
 export interface BrandMapping {

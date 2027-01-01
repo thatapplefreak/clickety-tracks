@@ -63,7 +63,8 @@ export function toppledVehiclePose(layout: Layout, pose: ConsistPose): TopplePos
   const trackHeading = surface?.heading ?? pose.heading;
   const elevated = surface !== null && surface.z > TRACK_HEIGHT_MM;
   // On the table the body ends up level, so a ramp's slope fades out as it falls.
-  const pitch = (surface?.pitch ?? 0) * (elevated ? 1 : 1 - tip);
+  const rest = surface ? restOnDeck(samples, surface, size.lengthMm / 2) : LEVEL;
+  const pitch = rest.pitch * (elevated ? 1 : 1 - tip);
   const surfaceTurn = new THREE.Quaternion()
     .setFromAxisAngle(Y_AXIS, headingToYaw(trackHeading))
     .multiply(new THREE.Quaternion().setFromAxisAngle(Z_AXIS, pitch));
@@ -87,7 +88,7 @@ export function toppledVehiclePose(layout: Layout, pose: ConsistPose): TopplePos
     // Centre the lying body over the track so it is balanced on the wood.
     const offset = new THREE.Vector3(0, 0, (size.heightMm / 2) * Math.sin(roll))
       .applyQuaternion(turn)
-      .add(new THREE.Vector3(along, TRACK_HEIGHT_MM + lift - wheelDrop, 0))
+      .add(new THREE.Vector3(along, TRACK_HEIGHT_MM + rest.lift + lift - wheelDrop, 0))
       .applyQuaternion(surfaceTurn);
     const base = layoutToThree(surface.x, surface.y, surface.z);
     return {
@@ -96,10 +97,10 @@ export function toppledVehiclePose(layout: Layout, pose: ConsistPose): TopplePos
     };
   }
 
-  const rest = clearTable(samples, pose);
+  const clear = clearTable(samples, pose);
   const moved = Math.min(1, tip / SLIDE_END);
-  const along = rest.along * moved;
-  const left = rest.left * moved;
+  const along = clear.along * moved;
+  const left = clear.left * moved;
   const fall = THREE.MathUtils.smoothstep(tip, SLIDE_END, 1);
   const railTop = pose.z + TRACK_HEIGHT_MM;
   const cos = Math.cos(pose.heading);
@@ -131,6 +132,42 @@ function surfaceUnder(
     }
   }
   return best;
+}
+
+const LEVEL = { pitch: 0, lift: 0 };
+/** Samples this close to the line through the body are on the track under it. */
+const SAME_LINE_MM = 8;
+
+/**
+ * How a stiff body lies on a curved ramp: along the line between the deck under its two
+ * ends, lifted until no deck between them is above it. `lift` is square to that line.
+ */
+function restOnDeck(
+  samples: ElevatedSample[],
+  surface: ElevatedSample,
+  half: number,
+): { pitch: number; lift: number } {
+  const cos = Math.cos(surface.heading);
+  const sin = Math.sin(surface.heading);
+  const under: { along: number; up: number }[] = [];
+  for (const sample of samples) {
+    const dx = sample.x - surface.x;
+    const dy = sample.y - surface.y;
+    const along = dx * cos + dy * sin;
+    const up = sample.z - surface.z;
+    // No ramp climbs as steeply as 1 in 1, so higher track is another level.
+    if (Math.abs(along) > half || Math.abs(up) > Math.abs(along) + 1) continue;
+    if (Math.abs(dy * cos - dx * sin) < SAME_LINE_MM) under.push({ along, up });
+  }
+  if (under.length < 2) return LEVEL;
+  const rear = under.reduce((a, b) => (b.along < a.along ? b : a));
+  const front = under.reduce((a, b) => (b.along > a.along ? b : a));
+  const run = front.along - rear.along;
+  if (run < 1) return { pitch: surface.pitch, lift: 0 };
+  const slope = (front.up - rear.up) / run;
+  const pitch = Math.atan(slope);
+  const over = Math.max(...under.map(({ along, up }) => up - along * slope));
+  return { pitch, lift: over * Math.cos(pitch) };
 }
 
 /**

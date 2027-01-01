@@ -127,6 +127,21 @@ function trainAt(piece: PlacedPiece, distanceMm: number, direction: 1 | -1): Tra
 }
 
 describe('toppled vehicle pose', () => {
+  it('lies clear of the wood all along a curved ramp and a hill', () => {
+    for (const typeId of ['ramp_ascending', 'bridge_stone']) {
+      const piece = makePlacedPiece(typeId, { x: 0, y: 0 });
+      const layout = layoutOf(piece);
+      const route = geometryOf(piece).routes[0]!;
+      for (const at of sampleElevatedRoute(piece, route.segments, 9, route)) {
+        // Lower down, the vehicle falls to the table instead.
+        if (at.z < 20) continue;
+        const pose: ConsistPose = { kind: 'engine', ...at, roll: FLAT };
+        const points = solidPoints(bodyOf(layout, pose));
+        expect(overlapMm(layout, points), `${typeId} at ${at.x}`).toBeLessThan(1.1);
+      }
+    }
+  });
+
   it('lays an engine on the table beside a straight', () => {
     const layout = layoutOf(makePlacedPiece('straight_long', { x: 0, y: 0 }));
     const pose: ConsistPose = {

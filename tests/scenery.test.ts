@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { HILL_RISE_MM, TRACK_HEIGHT_MM } from '../src/catalog/dimensions';
 import { emptyLayout } from '../src/layout/document';
 import { OBJECT_PRESETS, placeObject, presetOf } from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
-import { buildTunnelLayout } from '../src/layout/samples';
 import type { PlacedPiece } from '../src/layout/types';
 import { batchMeshes, clearBatches } from '../src/render3d/batch';
 import { paintMaterial } from '../src/render3d/materials';
-import { createSceneObject } from '../src/render3d/scenery';
-import { createStructure, openTunnelEnds } from '../src/render3d/structures';
+import { createSceneObject, objectHeightMm } from '../src/render3d/scenery';
+import { createStructure } from '../src/render3d/structures';
 import { createSupports } from '../src/render3d/trackMesh';
 import { grainAt } from '../src/render3d/woodTexture';
 
@@ -23,6 +23,7 @@ describe('table objects', () => {
       const body = createSceneObject(object).children[0]!;
       const box = new THREE.Box3().setFromObject(body);
       const size = box.getSize(new THREE.Vector3());
+      expect(objectHeightMm(object)).toBeCloseTo(box.max.y);
       expect(box.min.y).toBeGreaterThan(-0.01);
       expect(box.min.y).toBeLessThan(0.5);
       expect(size.y).toBeGreaterThan(40);
@@ -65,6 +66,7 @@ describe('track structures', () => {
     'bridge_arch',
     'bridge_double_suspension',
     'bridge_suspension',
+    'bridge_grey',
     'station_track',
   ])('lets a train run through %s', (typeId) => {
     expect(trainPathHits(makePlacedPiece(typeId), -400)).toEqual([]);
@@ -81,18 +83,6 @@ describe('track structures', () => {
     expect(createStructure(makePlacedPiece('curve_large'))).toBeNull();
   });
 
-  it('puts stone portals only where a tunnel opens', () => {
-    const { pieces } = buildTunnelLayout();
-    const [first, middle, last] = pieces as [PlacedPiece, PlacedPiece, PlacedPiece];
-    expect(openTunnelEnds(first, pieces)).toEqual(['a']);
-    expect(openTunnelEnds(middle, pieces)).toEqual([]);
-    expect(openTunnelEnds(last, pieces)).toEqual(['b']);
-    expect(openTunnelEnds(middle, [middle])).toEqual(['a', 'b']);
-    // The stacked case: a tunnel above another does not close it.
-    const above = { ...middle, id: 'above', z: 64 };
-    expect(openTunnelEnds(middle, [middle, above])).toEqual(['a', 'b']);
-  });
-
   it('puts the platform on the other side of a flipped station track', () => {
     const middleOf = (flipped: boolean) =>
       new THREE.Box3()
@@ -107,8 +97,10 @@ describe('track structures', () => {
   it('holds up a ramp that starts on the table, but not flat track', () => {
     const piers = createSupports(makePlacedPiece('ramp_ascending'))!.children;
     const tops = piers.map((pier) => new THREE.Box3().setFromObject(pier).max.y);
-    expect(tops).toHaveLength(2);
-    expect(tops[0]!).toBeLessThan(tops[1]!);
+    // Only its high end is off the table.
+    expect(tops).toHaveLength(1);
+    expect(tops[0]!).toBeGreaterThan(60);
+    expect(createSupports(makePlacedPiece('ramp_end'))).toBeNull();
     expect(createSupports(makePlacedPiece('straight_long'))).toBeNull();
   });
 
@@ -116,6 +108,38 @@ describe('track structures', () => {
     expect(createSupports(makePlacedPiece('riser_64', { x: 0, y: 0 }))).toBeNull();
     const raised = createSupports(makePlacedPiece('riser_64', { x: 0, y: 0, z: 64 }))!;
     expect(new THREE.Box3().setFromObject(raised).max.y).toBeCloseTo(64);
+  });
+});
+
+describe('solid hills and raised bridges', () => {
+  /** True when a straight line across the piece at this height meets no wood. */
+  const openAcross = (typeId: string, x: number, y: number): boolean => {
+    const mesh = createStructure(makePlacedPiece(typeId))!;
+    mesh.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(x, y, 300),
+      new THREE.Vector3(0, 0, -1),
+    );
+    return ray.intersectObject(mesh).length === 0;
+  };
+
+  it.each(['bridge_stone', 'bridge_lifting'])('lets a train pass under %s', (typeId) => {
+    // The span of the lifting bridge is a little off the middle.
+    const middle = typeId === 'bridge_lifting' ? 21 : 0;
+    for (const x of [-20, -8, 0, 8, 20]) {
+      for (const y of [6, 20, 40]) expect(openAcross(typeId, middle + x, y)).toBe(true);
+    }
+    expect(openAcross(typeId, 90, 20)).toBe(false);
+  });
+
+  it('puts the hill on the table and its wood up to the track', () => {
+    const box = new THREE.Box3().setFromObject(
+      createStructure(makePlacedPiece('ramp_hill'))!,
+    );
+    expect(box.min.y).toBeCloseTo(0);
+    expect(box.max.y).toBeGreaterThan(HILL_RISE_MM);
+    expect(box.max.y).toBeLessThan(HILL_RISE_MM + TRACK_HEIGHT_MM);
+    expect(createSupports(makePlacedPiece('ramp_hill'))).toBeNull();
   });
 });
 

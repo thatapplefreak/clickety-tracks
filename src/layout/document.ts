@@ -70,6 +70,7 @@ const geometrySchema = z.object({
   switchable: z.boolean(),
   defaultSwitch: z.enum(['main', 'diverge', 'left', 'right']).optional(),
   riseMm: finite.optional(),
+  peakMm: finite.optional(),
 });
 
 const pieceSchema = z.object({

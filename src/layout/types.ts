@@ -13,6 +13,7 @@ export interface PieceGeometry {
   switchable: boolean;
   defaultSwitch?: SwitchState;
   riseMm?: number;
+  peakMm?: number;
 }
 
 export interface Pose3 {

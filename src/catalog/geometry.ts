@@ -2,7 +2,7 @@ import { getPieceType } from './catalog';
 import type { PieceType } from './types';
 import type { PieceGeometry, PlacedPiece } from '../layout/types';
 
-export const CATALOG_REVISION = '40mm-wooden-2027-01-c';
+export const CATALOG_REVISION = '40mm-wooden-2027-01-d';
 
 export function snapshotGeometry(type: PieceType): PieceGeometry {
   const geometry: PieceGeometry = {
@@ -18,6 +18,7 @@ export function snapshotGeometry(type: PieceType): PieceGeometry {
   };
   if (type.defaultSwitch) geometry.defaultSwitch = type.defaultSwitch;
   if (type.riseMm !== undefined) geometry.riseMm = type.riseMm;
+  if (type.peakMm !== undefined) geometry.peakMm = type.peakMm;
   return geometry;
 }
 
