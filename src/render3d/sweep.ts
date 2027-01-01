@@ -7,7 +7,7 @@ import {
 } from '../catalog/dimensions';
 import { layoutToThree } from './coords';
 import type { ElevatedSample } from './elevation';
-import { GROOVE, WOOD } from './materials';
+import { GROOVE, PEG, SOCKET, WOOD } from './materials';
 import { trackProfile, type ProfilePoint } from './profile';
 import { GRAIN_LENGTH_MM, GRAIN_WIDTH_MM } from './woodTexture';
 
@@ -42,16 +42,34 @@ function vertex(frame: Frame, point: ProfilePoint): THREE.Vector3 {
     .addScaledVector(frame.up, point.h);
 }
 
+/** Colours of the track itself. */
+export interface TrackFinish {
+  body: number;
+  groove: number;
+  peg: number;
+  socket: number;
+}
+
+export const WOOD_FINISH: TrackFinish = {
+  body: WOOD,
+  groove: GROOVE,
+  peg: PEG,
+  socket: SOCKET,
+};
+
 /** Sweep the 40 mm grooved profile along elevated centreline samples. */
-export function sweepTrack(samples: ElevatedSample[]): THREE.BufferGeometry {
+export function sweepTrack(
+  samples: ElevatedSample[],
+  finish: TrackFinish = WOOD_FINISH,
+): THREE.BufferGeometry {
   const profile = trackProfile();
   const frames = samples.map(frameAt);
   const positions: number[] = [];
   const colors: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  const wood = new THREE.Color(WOOD);
-  const groove = new THREE.Color(GROOVE);
+  const wood = new THREE.Color(finish.body);
+  const groove = new THREE.Color(finish.groove);
 
   for (let i = 0; i < frames.length; i += 1) {
     const frame = frames[i]!;
@@ -75,8 +93,9 @@ export function sweepTrack(samples: ElevatedSample[]): THREE.BufferGeometry {
     }
   }
 
-  cap(positions, colors, uvs, indices, frames[0]!, profile, true);
-  cap(positions, colors, uvs, indices, frames[frames.length - 1]!, profile, false);
+  cap(positions, colors, uvs, indices, frames[0]!, profile, wood, true);
+  const last = frames[frames.length - 1]!;
+  cap(positions, colors, uvs, indices, last, profile, wood, false);
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -99,10 +118,10 @@ function cap(
   indices: number[],
   frame: Frame,
   profile: ProfilePoint[],
+  wood: THREE.Color,
   start: boolean,
 ): void {
   const base = positions.length / 3;
-  const wood = new THREE.Color(WOOD);
   for (const point of profile) {
     const v = vertex(frame, point);
     positions.push(v.x, v.y, v.z);

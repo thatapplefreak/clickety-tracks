@@ -54,6 +54,8 @@
  * - Centreline radius = inner radius + half of the 40 mm width
  *   (182 + 20 = 202, 90 + 20 = 110, 180 + 20 = 200, 185 + 20 = 205).
  * - End-ramp rise is not published; 12 mm (one track height) is assumed.
+ * - Ascending track is level at both ends with a smooth S-curve between them. The
+ *   hill and stone bridge are smooth bumps whose sizes are estimated from photos.
  * - Real joints flex; snapping therefore allows a few millimetres of slop,
  *   then writes an exact mate so the graph stays consistent.
  */
@@ -136,6 +138,11 @@ export const BRIDGE_SHORT_MM = 144;
 export const BRIDGE_MEDIUM_MM = 216;
 export const BRIDGE_LONG_MM = 324;
 export const BRIDGE_EXTRA_LONG_MM = 360;
+/** Estimated from photos of the real pieces. The top is at the two-level height. */
+export const STONE_BRIDGE_LENGTH_MM = 360;
+export const STONE_BRIDGE_RISE_MM = RAMP_RISE_MM;
+export const HILL_LENGTH_MM = STRAIGHT_LONG_MM;
+export const HILL_RISE_MM = 36;
 export const ADAPTER_2IN_MM = STRAIGHT_2IN_MM;
 export const STATION_TRACK_MM = STRAIGHT_MEDIUM_MM;
 export const ENGINE_SHED_TRACK_MM = STRAIGHT_MEDIUM_MM;

@@ -4,52 +4,10 @@ import type { SceneObject } from '../layout/types';
 import { layoutToThree } from './coords';
 import { contactMaterial, paintMaterial } from './materials';
 import { ball, block, board, carve, ModelCache, turned, type Part } from './model';
-
-/** Paint colours of the toy buildings and plants. */
-export const PAINT = {
-  cream: 0xf2e3c2,
-  red: 0xc23b2c,
-  brick: 0xb0543a,
-  blue: 0x2f639c,
-  slate: 0x56697a,
-  stone: 0xb9b2a4,
-  stoneLight: 0xd8d0bf,
-  glass: 0xa9d3e4,
-  white: 0xf7f3e8,
-  dark: 0x33291f,
-  wood: 0xd9ad72,
-  woodDark: 0x8d5f38,
-  leaf: 0x5f9a3c,
-  leafLight: 0x83b84e,
-  pine: 0x2c6b46,
-  pineLight: 0x3b8257,
-  grass: 0x7fae4c,
-  grassDark: 0x5d8f3c,
-} as const;
+import { PAINT } from './paint';
+import { gableRoof } from './parts';
 
 const QUARTER = Math.PI / 2;
-
-/** Roof with a gable at each end. The ridge runs along X. `y` is the eaves height. */
-function gableRoof(
-  length: number,
-  width: number,
-  rise: number,
-  color: number,
-  y: number,
-  z = 0,
-): Part[] {
-  const thick = 4;
-  const slope = Math.atan2(rise, width / 2);
-  const slab = Math.hypot(rise, width / 2) + 4;
-  const sides = [-1, 1].map((side) =>
-    block([length, thick, slab], color, {
-      rx: side * slope,
-      y: y + rise / 2 + thick / 2 - 1,
-      z: z + side * (width / 4 + 1),
-    }),
-  );
-  return [...sides, block([length + 2, 4, 6], color, { y: y + rise + 3, z })];
-}
 
 /**
  * Shed with an open arch at its -X end, or at both ends. An engine on track along X
@@ -158,35 +116,60 @@ function stopParts(): Part[] {
   ];
 }
 
-export function treeParts(scale = 1, x = 0, y = 0, z = 0): Part[] {
-  const at = (dx: number, dy: number, dz: number) => ({
-    x: x + dx * scale,
-    y: y + dy * scale,
-    z: z + dz * scale,
-  });
-  return [
-    turned([3.4 * scale, 5 * scale], 34 * scale, PAINT.woodDark, at(0, 17, 0), 10),
-    ball(20 * scale, PAINT.leaf, at(0, 46, 0), 0.95),
-    ball(14 * scale, PAINT.leafLight, at(7, 60, 5)),
-    ball(12 * scale, PAINT.leaf, at(-9, 56, -6)),
-  ];
+/** Toy tree cut from one thick board, standing on its own foot. */
+function boardTree(
+  outline: [x: number, y: number][],
+  color: number,
+  scale: number,
+  at: { x: number; y: number; z: number },
+): Part[] {
+  const shape = new THREE.Shape();
+  const right = outline.map(([x, y]) => new THREE.Vector2(x * scale, y * scale));
+  const left = [...right].reverse().map(({ x, y }) => new THREE.Vector2(-x, y));
+  shape.setFromPoints([...right, ...left]);
+  return [board(shape, 15 * scale, color, at, 1.2 * scale)];
 }
 
-export function pineParts(scale = 1, x = 0, y = 0, z = 0): Part[] {
-  const tier = (radius: number, height: number, up: number, color: number): Part =>
-    turned(
-      [1.5 * scale, radius * scale],
-      height * scale,
-      color,
-      { x, y: y + up * scale, z },
-      12,
-    );
-  return [
-    turned(4 * scale, 18 * scale, PAINT.woodDark, { x, y: y + 9 * scale, z }, 10),
-    tier(20, 32, 30, PAINT.pine),
-    tier(16, 28, 48, PAINT.pineLight),
-    tier(11, 24, 65, PAINT.pine),
+/** Smooth drop-shaped tree. Points run up the right side from the foot. */
+export function treeParts(scale = 1, x = 0, y = 0, z = 0): Part[] {
+  const outline: [number, number][] = [
+    [12, 0],
+    [12, 3],
+    [7, 9],
+    [7, 12],
+    [15, 17],
+    [18, 22],
+    [18.5, 27],
+    [16, 42],
+    [11, 64],
+    [8, 75],
+    [4.5, 79.5],
+    [0.5, 80.5],
   ];
+  return boardTree(outline, PAINT.board, scale, { x, y, z });
+}
+
+/** Tree with scalloped edges. */
+export function pineParts(scale = 1, x = 0, y = 0, z = 0): Part[] {
+  const outline: [number, number][] = [
+    [11, 0],
+    [11, 4],
+    [5.5, 8],
+    [5.5, 11],
+  ];
+  const tiers = 6;
+  for (let tier = 0; tier < tiers; tier += 1) {
+    const reach = 18 - tier * 2.5;
+    const foot = 11 + tier * 10;
+    outline.push(
+      [reach - 3, foot + 0.5],
+      [reach, foot + 3.5],
+      [reach - 0.8, foot + 7],
+      [reach - 4, foot + 9.6],
+    );
+  }
+  outline.push([0.5, 73]);
+  return boardTree(outline, PAINT.pine, scale, { x, y, z });
 }
 
 /** Mound with a flat foot. */
@@ -266,6 +249,15 @@ export function createContactShade(width: number, depth: number): THREE.Mesh {
   return mesh;
 }
 
+function modelOf(id: ObjectModel): THREE.BufferGeometry {
+  return models.get(id, () => carve(MODELS[id]()));
+}
+
+/** Height of an object's model above the table. */
+export function objectHeightMm(object: SceneObject): number {
+  return modelOf(presetOf(object).id).boundingBox!.max.y;
+}
+
 /** Toy model of a table object at its place in the layout. */
 export function createSceneObject(object: SceneObject): THREE.Group {
   const preset = presetOf(object);
@@ -274,10 +266,7 @@ export function createSceneObject(object: SceneObject): THREE.Group {
   const at = layoutToThree(object.x, object.y, object.z);
   group.position.set(at.x, at.y, at.z);
   group.rotation.y = object.rotation;
-  const body = new THREE.Mesh(
-    models.get(preset.id, () => carve(MODELS[preset.id]())),
-    paintMaterial,
-  );
+  const body = new THREE.Mesh(modelOf(preset.id), paintMaterial);
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body, createContactShade(preset.widthMm * 1.3, preset.depthMm * 1.35));

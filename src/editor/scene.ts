@@ -9,7 +9,13 @@ import {
 } from '../catalog/dimensions';
 import { sampleCenterline } from '../geometry/paths';
 import { transformSegments, worldConnectors } from '../geometry/pose';
-import { levelMarks, pieceHeightMm, supportingRisers } from '../layout/elevation';
+import { profileHeight } from '../geometry/profile';
+import {
+  levelMarks,
+  pieceHeightMm,
+  supportingRisers,
+  routeProfile,
+} from '../layout/elevation';
 import { presetOf } from '../layout/objects';
 import {
   connectorKey,
@@ -347,6 +353,8 @@ export class TrackScene {
           heightLabel(piece, connector.connectorId, `${Math.round(connector.z)} mm`),
         );
       }
+    }
+    if (type.category === 'ramp' || type.peakMm !== undefined) {
       parent.add(rampShade(piece));
     }
     if (type.category === 'tunnel') {
@@ -634,47 +642,32 @@ function tunnelMark(piece: PlacedPiece): THREE.Group {
   return group;
 }
 
+/** Colour by height along a ramp or hill, dark at table level and light at the top. */
 function rampShade(piece: PlacedPiece): THREE.Mesh {
-  const a = worldConnectors(piece, geometryOf(piece)).find(
-    (item) => item.connectorId === 'a',
-  )!;
-  const b = worldConnectors(piece, geometryOf(piece)).find(
-    (item) => item.connectorId === 'b',
-  )!;
+  const route = geometryOf(piece).routes[0]!;
+  const points = sampleCenterline(transformSegments(piece, route.segments), 8);
+  const profile = routeProfile(piece, route);
+  const heights = points.map((_, i) => profileHeight(profile, i / (points.length - 1)));
+  const top = Math.max(...heights, 1);
+  const low = new THREE.Color(0.45, 0.32, 0.18);
+  const high = new THREE.Color(0.95, 0.82, 0.45);
+  const nx = -Math.sin(piece.rotation) * 16;
+  const ny = Math.cos(piece.rotation) * 16;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  points.forEach((point, i) => {
+    const color = low.clone().lerp(high, heights[i]! / top);
+    positions.push(point.x + nx, point.y + ny, 0.35, point.x - nx, point.y - ny, 0.35);
+    colors.push(...color.toArray(), ...color.toArray());
+    if (i === 0) return;
+    const at = i * 2;
+    indices.push(at - 2, at - 1, at, at - 1, at + 1, at);
+  });
   const geometry = new THREE.BufferGeometry();
-  const nx = -(b.position.y - a.position.y);
-  const ny = b.position.x - a.position.x;
-  const len = Math.hypot(nx, ny) || 1;
-  const ox = (nx / len) * 16;
-  const oy = (ny / len) * 16;
-  geometry.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(
-      [
-        a.position.x + ox,
-        a.position.y + oy,
-        0.35,
-        a.position.x - ox,
-        a.position.y - oy,
-        0.35,
-        b.position.x + ox,
-        b.position.y + oy,
-        0.35,
-        b.position.x - ox,
-        b.position.y - oy,
-        0.35,
-      ],
-      3,
-    ),
-  );
-  geometry.setAttribute(
-    'color',
-    new THREE.Float32BufferAttribute(
-      [0.45, 0.32, 0.18, 0.45, 0.32, 0.18, 0.95, 0.82, 0.45, 0.95, 0.82, 0.45],
-      3,
-    ),
-  );
-  geometry.setIndex([0, 1, 2, 1, 3, 2]);
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
   return new THREE.Mesh(
     geometry,
     new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55 }),

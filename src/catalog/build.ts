@@ -17,6 +17,8 @@ import {
   CURVE_LARGE_CENTERLINE_RADIUS_MM,
   CURVE_SMALL_CENTERLINE_RADIUS_MM,
   ENGINE_SHED_TRACK_MM,
+  HILL_LENGTH_MM,
+  HILL_RISE_MM,
   RAMP_END_LENGTH_MM,
   RAMP_END_RISE_MM,
   RAMP_LENGTH_MM,
@@ -24,6 +26,8 @@ import {
   RISER_HEIGHT_MM,
   RISER_LENGTH_MM,
   STATION_TRACK_MM,
+  STONE_BRIDGE_LENGTH_MM,
+  STONE_BRIDGE_RISE_MM,
   STRAIGHT_2IN_MM,
   STRAIGHT_4IN_MM,
   STRAIGHT_5_75IN_MM,
@@ -55,9 +59,9 @@ function connectorEnd(
   heading: number,
   gender: ConnectorDef['gender'],
   z = 0,
-  pitch = 0,
 ): ConnectorDef {
-  return { id, x, y, z, heading, pitch, gender };
+  // Ramps and hills level out at their ends, so every end is flat.
+  return { id, x, y, z, heading, pitch: 0, gender };
 }
 
 function straightConnectors(
@@ -66,12 +70,11 @@ function straightConnectors(
   genderB: ConnectorDef['gender'] = 'male',
   zA = 0,
   zB = 0,
-  pitch = 0,
 ): ConnectorDef[] {
   const half = lengthMm / 2;
   return [
-    connectorEnd('a', -half, 0, Math.PI, genderA, zA, pitch),
-    connectorEnd('b', half, 0, 0, genderB, zB, pitch),
+    connectorEnd('a', -half, 0, Math.PI, genderA, zA),
+    connectorEnd('b', half, 0, 0, genderB, zB),
   ];
 }
 
@@ -574,14 +577,13 @@ function makeRamp(
   aka: string,
 ): PieceType {
   const half = lengthMm / 2;
-  const pitch = Math.atan2(riseMm, lengthMm);
   return {
     id,
     name,
     shortName,
     aka,
     category: 'ramp',
-    connectors: straightConnectors(lengthMm, 'female', 'male', 0, riseMm, pitch),
+    connectors: straightConnectors(lengthMm, 'female', 'male', 0, riseMm),
     routes: [
       {
         id: 'through',
@@ -593,6 +595,48 @@ function makeRamp(
     ],
     switchable: false,
     riseMm,
+  };
+}
+
+/** A bump with both ends at the same height and its top in the middle. */
+function makeHill(
+  id: string,
+  name: string,
+  shortName: string,
+  lengthMm: number,
+  peakMm: number,
+  category: 'ramp' | 'bridge',
+): PieceType {
+  return {
+    id,
+    name,
+    shortName,
+    aka: `${lengthMm} mm, ${peakMm} mm high`,
+    category,
+    connectors: straightConnectors(lengthMm),
+    routes: [straightRoute(lengthMm)],
+    switchable: false,
+    peakMm,
+  };
+}
+
+/** Bridge with a deck that stands on its own brick piers, a level above the table. */
+function makeLiftingBridge(): PieceType {
+  return {
+    id: 'bridge_lifting',
+    name: 'Lifting bridge',
+    shortName: 'Lift bridge',
+    aka: `${BRIDGE_MEDIUM_MM} mm, ${RISER_HEIGHT_MM} mm high`,
+    category: 'bridge',
+    connectors: straightConnectors(
+      BRIDGE_MEDIUM_MM,
+      'female',
+      'male',
+      RISER_HEIGHT_MM,
+      RISER_HEIGHT_MM,
+    ),
+    routes: [straightRoute(BRIDGE_MEDIUM_MM)],
+    switchable: false,
   };
 }
 
@@ -887,6 +931,23 @@ export function buildPieceTypes(): PieceType[] {
       BRIDGE_EXTRA_LONG_MM,
       'bridge',
     ),
+    makeHill(
+      'bridge_stone',
+      'Arched stone bridge',
+      'Stone bridge',
+      STONE_BRIDGE_LENGTH_MM,
+      STONE_BRIDGE_RISE_MM,
+      'bridge',
+    ),
+    makeLiftingBridge(),
+    makeStraight(
+      'bridge_grey',
+      'Grey plastic bridge track',
+      'Grey bridge',
+      '8 in / 203.2 mm',
+      STRAIGHT_8IN_MM,
+      'bridge',
+    ),
     makeAdapter('adapter_male_male', 'Male-male adapter', 'M-M adapter', 'male'),
     makeAdapter(
       'adapter_female_female',
@@ -934,6 +995,7 @@ export function buildPieceTypes(): PieceType[] {
       RAMP_END_RISE_MM,
       '54 mm, assumed 12 mm rise',
     ),
+    makeHill('ramp_hill', 'Hill', 'Hill', HILL_LENGTH_MM, HILL_RISE_MM, 'ramp'),
     makeRiser(),
     makeStraight(
       'tunnel_portal',

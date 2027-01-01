@@ -1,6 +1,8 @@
 import { geometryOf } from '../catalog/geometry';
 import { routeLength, sampleRoute } from '../geometry/paths';
-import { transformSegments, worldZ } from '../geometry/pose';
+import { connectorLift, transformSegments, worldZ } from '../geometry/pose';
+import { profileHeight, profilePitch, type SideProfile } from '../geometry/profile';
+import { routeProfile } from '../layout/elevation';
 import type { PathSeg, RouteDef } from '../catalog/types';
 import type { PlacedPiece } from '../layout/types';
 
@@ -14,40 +16,15 @@ export interface ElevatedSample {
   distanceMm: number;
 }
 
-function riseOf(piece: PlacedPiece): number {
-  return geometryOf(piece).riseMm ?? 0;
+function profileOf(piece: PlacedPiece, route?: RouteDef): SideProfile | null {
+  const chosen = route ?? geometryOf(piece).routes[0];
+  return chosen ? routeProfile(piece, chosen) : null;
 }
 
-function connectorZ(piece: PlacedPiece, connectorId: string): number {
-  const connector = geometryOf(piece).connectors.find((item) => item.id === connectorId);
-  const z = connector?.z ?? 0;
-  const rise = riseOf(piece);
-  if (piece.flipped && rise > 0) return rise - z;
-  return z;
-}
-
-/**
- * Local elevation of a ramp (or flat piece) at parameter t along a→b.
- * Flip swaps the high and low ends.
- */
-export function localRiseAt(piece: PlacedPiece, t: number): number {
-  const rise = riseOf(piece);
-  if (rise <= 0) return 0;
-  const clamped = Math.min(1, Math.max(0, t));
-  return piece.flipped ? rise * (1 - clamped) : rise * clamped;
-}
-
-/** Local deck height along a route, using connector z when the piece is a riser. */
+/** Deck height above the piece's own `z` at route parameter t. */
 export function localHeightAt(piece: PlacedPiece, t: number, route?: RouteDef): number {
-  const rise = riseOf(piece);
-  if (rise > 0) return localRiseAt(piece, t);
-  const geometry = geometryOf(piece);
-  const chosen = route ?? geometry.routes[0];
-  if (!chosen) return 0;
-  const z0 = connectorZ(piece, chosen.from);
-  const z1 = connectorZ(piece, chosen.to);
-  const clamped = Math.min(1, Math.max(0, t));
-  return z0 + (z1 - z0) * clamped;
+  const profile = profileOf(piece, route);
+  return profile ? profileHeight(profile, t) : 0;
 }
 
 /** World elevation of the track surface centre at route parameter t. */
@@ -60,17 +37,12 @@ export function elevationAt(
   return worldZ(piece, localHeightAt(piece, t, route), localX);
 }
 
-export function rampPitch(piece: PlacedPiece, route?: RouteDef): number {
-  const geometry = geometryOf(piece);
-  const chosen = route ?? geometry.routes[0];
-  const length = chosen ? routeLength(chosen.segments) || 1 : 1;
-  const z0 = chosen ? connectorZ(piece, chosen.from) : 0;
-  const z1 = chosen ? connectorZ(piece, chosen.to) : 0;
-  const rise = riseOf(piece);
-  if (rise <= 0 && Math.abs(z1 - z0) < 0.01) return piece.pitch;
-  const sign = piece.flipped && rise > 0 ? -1 : 1;
-  const delta = rise > 0 ? rise * sign : z1 - z0;
-  return Math.atan2(delta, length) + piece.pitch;
+/** Climb of the deck at route parameter t, radians. */
+export function pitchAt(piece: PlacedPiece, t: number, route?: RouteDef): number {
+  const chosen = route ?? geometryOf(piece).routes[0];
+  if (!chosen) return piece.pitch;
+  const profile = routeProfile(piece, chosen);
+  return profilePitch(profile, t, routeLength(chosen.segments)) + piece.pitch;
 }
 
 function sampleCount(lengthMm: number, stepMm: number): number {
@@ -87,7 +59,6 @@ export function sampleElevatedRoute(
   const world = transformSegments(piece, segments);
   const length = routeLength(world);
   const count = sampleCount(length, stepMm);
-  const pitch = rampPitch(piece, route);
   const samples: ElevatedSample[] = [];
   for (let i = 0; i < count; i += 1) {
     const distanceMm = length === 0 ? 0 : (length * i) / (count - 1);
@@ -98,7 +69,7 @@ export function sampleElevatedRoute(
       y: sample.position.y,
       z: elevationAt(piece, t, 0, route),
       heading: sample.heading,
-      pitch,
+      pitch: pitchAt(piece, t, route),
       distanceMm,
     });
   }
@@ -128,13 +99,9 @@ export function pieceLengthMm(piece: PlacedPiece): number {
   return routeLength(route.segments);
 }
 
-/** Highest connector or ramp deck, used to size riser posts. */
+/** Highest point of the deck. */
 export function deckHeightMm(piece: PlacedPiece): number {
   const geometry = geometryOf(piece);
-  let maxZ = piece.z;
-  for (const connector of geometry.connectors) {
-    maxZ = Math.max(maxZ, piece.z + connectorZ(piece, connector.id));
-  }
-  if (riseOf(piece) > 0) maxZ = Math.max(maxZ, piece.z + riseOf(piece));
-  return maxZ;
+  const ends = geometry.connectors.map((connector) => connectorLift(piece, connector));
+  return piece.z + Math.max(0, ...ends) + (geometry.peakMm ?? 0);
 }
