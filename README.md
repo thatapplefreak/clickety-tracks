@@ -1,6 +1,6 @@
-# Train Table
+# Clickety Tracks
 
-Browser-based 2D builder and simulator for **40 mm wooden train track**. Snap peg-and-socket track on a top-down table, keep a local collection, and run a train around the layout.
+Build and run wooden train layouts in the browser, with **40 mm wooden train track**. Snap peg-and-socket track on a top-down table, keep a local collection, and run a train around the layout.
 
 The long-term product is a 2D/3D editor. This prototype stays local-only: no accounts, no backend, no cloud sync.
 
@@ -18,18 +18,21 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`).
 
-| Script             | What it does                       |
-| ------------------ | ---------------------------------- |
-| `npm run dev`      | Start the editor                   |
-| `npm run build`    | Typecheck and build the static app |
-| `npm run preview`  | Preview the production build       |
-| `npm test`         | Run unit tests                     |
-| `npm run test:e2e` | Run browser tests (see below)      |
-| `npm run lint`     | ESLint                             |
-| `npm run format`   | Prettier                           |
-| `npm run mcp`      | Start the local stdio MCP server   |
+| Script               | What it does                                |
+| -------------------- | ------------------------------------------- |
+| `npm run dev`        | Start the editor                            |
+| `npm run build`      | Typecheck and build the static app          |
+| `npm run build:site` | Build to be served from `/clickety-tracks/` |
+| `npm run preview`    | Preview the production build                |
+| `npm test`           | Run unit tests                              |
+| `npm run test:e2e`   | Run browser tests (see below)               |
+| `npm run lint`       | ESLint                                      |
+| `npm run format`     | Prettier                                    |
+| `npm run mcp`        | Start the local stdio MCP server            |
 
 The browser tests need Chromium. Install it once with `npx playwright install chromium`. They start their own server, so `npm run dev` can stay open. Run them with `E2E_WIDE_TEXT=1` too after a layout change: it checks that wide system fonts fit. CI runs both.
+
+To serve the app from another folder, set `BASE_PATH` when you build, such as `BASE_PATH=/trains/ npm run build`. It defaults to `/`. To preview `build:site`, run `npm run preview -- --base /clickety-tracks/`.
 
 Bundle sizes and load times are in `PERFORMANCE.md`.
 
@@ -60,7 +63,7 @@ npm run mcp
 npm run mcp:http
 ```
 
-The stdio server reads and writes `data/workspace.json` (override with `TRAIN_TABLE_DATA_DIR`). Importing `mcp/server.ts` does not start stdio. `npm run mcp:http` starts the local Streamable HTTP scaffold with `wrangler dev` at `/mcp`. That Worker is not deployed.
+The stdio server reads and writes `data/workspace.json` (override with `CLICKETY_TRACKS_DATA_DIR`). Importing `mcp/server.ts` does not start stdio. `npm run mcp:http` starts the local Streamable HTTP scaffold with `wrangler dev` at `/mcp`. That Worker is not deployed.
 
 Tools include `list_catalog`, `list_products`, `list_sets`, `match_products`, `import_collection`, `import_pasted_collection`, `add_set_to_collection`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `switch_layout`, `list_open_connectors`, `place_piece`, `attach_piece`, `attach_chain`, `remove_piece`, `list_objects`, `move_object`, `rotate_object`, `remove_object`, `toggle_switch`, `set_switch`, `close_loop`, `get_usage`, `validate_layout`, `validate_workspace`, `suggest_layouts`, `load_suggestion`, `list_ready_layouts`, `load_ready_layout`, `run_trains`, `stop_trains`, `get_playback`, `uncouple_train`, `import_workspace`, and `export_workspace`.
 

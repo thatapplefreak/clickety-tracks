@@ -1,6 +1,6 @@
 # Architecture
 
-Train Table is a local-first TypeScript app. The browser editor, the geometry library, and the MCP server share one catalog, one command layer, and one workspace JSON format.
+Clickety Tracks is a local-first TypeScript app. The browser editor, the geometry library, and the MCP server share one catalog, one command layer, and one workspace JSON format.
 
 ## Goals
 

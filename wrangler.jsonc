@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "train-table-mcp",
+  "name": "clickety-tracks-mcp",
   "main": "mcp/worker.ts",
   "compatibility_date": "2026-12-31",
   "workers_dev": false,

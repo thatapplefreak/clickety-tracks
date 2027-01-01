@@ -26,7 +26,7 @@ export async function handleMcpHttpRequest(
 ): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/' || url.pathname === '') {
-    return new Response('Train Table MCP. POST Streamable HTTP to /mcp.\n', {
+    return new Response('Clickety Tracks MCP. POST Streamable HTTP to /mcp.\n', {
       headers: { 'content-type': 'text/plain; charset=utf-8' },
     });
   }
