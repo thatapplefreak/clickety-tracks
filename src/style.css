@@ -918,6 +918,8 @@ input[type='checkbox'] {
   border-radius: 10px;
   background: var(--panel);
   box-shadow: var(--shadow);
+  cursor: pointer;
+  pointer-events: auto; /* The list lets clicks through; a toast takes them to close. */
 }
 
 .toast-error {
