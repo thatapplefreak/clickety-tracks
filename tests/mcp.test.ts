@@ -197,7 +197,13 @@ describe('MCP tools', () => {
       const valid = parseTool(
         await client.callTool({ name: 'validate_layout', arguments: {} }),
       );
-      expect(valid.data.ok).toBe(true);
+      expect(valid.data.source).toBe('core');
+      expect(Array.isArray(valid.data.issues)).toBe(true);
+      expect(
+        (valid.data.issues as { code: string }[]).some(
+          (issue) => issue.code === 'open_end',
+        ),
+      ).toBe(true);
 
       const stopped = parseTool(
         await client.callTool({ name: 'stop_trains', arguments: {} }),
@@ -270,6 +276,52 @@ describe('MCP tools', () => {
         await client.callTool({ name: 'list_open_connectors', arguments: {} }),
       );
       expect(Array.isArray(open.data.open)).toBe(true);
+    });
+  });
+
+  it('imports a pasted list, adds a set, and loads a suggestion', async () => {
+    await withClient(async (client) => {
+      const pasted = parseTool(
+        await client.callTool({
+          name: 'import_pasted_collection',
+          arguments: { text: '4x large curve, 2 brio switch, mystery plank' },
+        }),
+      );
+      expect(pasted.isError).toBe(false);
+      expect(pasted.data.unmatched).toEqual(
+        expect.arrayContaining([expect.objectContaining({ line: 'mystery plank' })]),
+      );
+
+      const added = parseTool(
+        await client.callTool({
+          name: 'add_set_to_collection',
+          arguments: { setId: 'brio.33773', quantity: 1 },
+        }),
+      );
+      expect(added.isError).toBe(false);
+
+      const suggested = parseTool(
+        await client.callTool({
+          name: 'suggest_layouts',
+          arguments: { seed: 1, maxResults: 3, timeBudgetMs: 40 },
+        }),
+      );
+      expect(suggested.isError).toBe(false);
+      expect(suggested.data.seed).toBe(1);
+      const layouts = suggested.data.layouts as { id: string }[];
+      if (layouts.length > 0) {
+        const loaded = parseTool(
+          await client.callTool({
+            name: 'load_suggestion',
+            arguments: { seed: 1, index: 0, maxResults: 3, timeBudgetMs: 40 },
+          }),
+        );
+        expect(loaded.isError).toBe(false);
+        expect(typeof loaded.data.suggestionId).toBe('string');
+        expect((loaded.data.layout as { pieces: unknown[] }).pieces.length).toBeGreaterThan(
+          0,
+        );
+      }
     });
   });
 

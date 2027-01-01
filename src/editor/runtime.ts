@@ -3,11 +3,12 @@ import { activeLayout, createWorkspace } from '../layout/document';
 import { buildOvalLayout } from '../layout/samples';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
-import { PathHistory } from '../train/follower';
+import { createTrainsOnLayout, PathHistory } from '../train/follower';
 import {
   currentLayout,
   derailMissingPieces,
   saveIfEnabled,
+  seedHistories,
   spawnTrains,
 } from './session';
 import type { SimEvent } from '../train/events';
@@ -19,7 +20,11 @@ import { EditorHistory } from '../ui/history';
 import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
 import { mountShell, setStatus, type EditorDom, type ShellState } from '../ui/shell';
+import { drawIssueOverlay } from '../ui/overlay';
+import { validateEditorLayout } from '../ui/validation';
+import { wreckAlert } from '../ui/wreck-alerts';
 import { ghostPose } from './ghost';
+import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
 
@@ -34,6 +39,7 @@ export class EditorRuntime {
   readonly scene: TrackScene;
   readonly scene3d: TrackScene3D;
   readonly history = new EditorHistory();
+  readonly panels = new EditorPanels(this);
   readonly pointers = new Map<number, { x: number; y: number }>();
 
   workspace: WorkspaceDocument;
@@ -52,6 +58,8 @@ export class EditorRuntime {
   pinchRotated = false;
   trains: TrainState[];
   lastEvents: SimEvent[] = [];
+  lastWreckAlert = '';
+  productSearch = '';
   histories: PathHistory[];
   savesEnabled: boolean;
   private lastFrame = performance.now();
@@ -165,6 +173,30 @@ export class EditorRuntime {
       };
     });
     this.histories = spawned.histories;
+  }
+
+  /** Put every train back on the track, spread out, keeping its own settings. */
+  rerailAll(): void {
+    const placed = createTrainsOnLayout(this.layout());
+    this.trains = this.trains.map((train, index) => {
+      const next = placed[index] ?? placed[0];
+      if (!next) return train;
+      const restored: TrainState = {
+        ...next,
+        id: train.id,
+        cars: train.cars,
+        direction: train.direction,
+        motion: 'running',
+      };
+      const speed = train.speedMmS ?? next.speedMmS;
+      const target = train.targetSpeedMmS ?? next.targetSpeedMmS;
+      if (speed !== undefined) restored.speedMmS = speed;
+      if (target !== undefined) restored.targetSpeedMmS = target;
+      return restored;
+    });
+    this.histories = seedHistories(this.layout(), this.trains);
+    this.lastWreckAlert = '';
+    this.drawUi();
   }
 
   selectedPiece(): PlacedPiece | null {
@@ -291,6 +323,8 @@ export class EditorRuntime {
       prefs: this.prefs,
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
+      issues: validateEditorLayout(this.layout(), this.workspace.collection),
+      productSearch: this.productSearch,
     };
   }
 
@@ -310,7 +344,13 @@ export class EditorRuntime {
       this.lastEvents = stepped.events;
       this.workspace = stepped.workspace;
     }
-    void this.lastEvents;
+    const alert = wreckAlert(this.lastEvents);
+    if (alert && alert !== this.lastWreckAlert) {
+      this.ui.toast.show(alert, 'warn', 6000);
+      setStatus(this.ui.status, alert, 'warn');
+      this.drawUi();
+    }
+    this.lastWreckAlert = alert ?? '';
     const drawn = this.trains.map((item, index) => {
       const entry: {
         train: TrainState;
@@ -325,8 +365,15 @@ export class EditorRuntime {
       return entry;
     });
     if (this.view3d) this.scene3d.render(this.layout(), drawn);
-    else
+    else {
       this.scene.render(this.layout(), this.selectedId, this.ghost, this.snapOk, drawn);
+      drawIssueOverlay(
+        this.ui.overlay,
+        this.scene,
+        this.ui.canvas,
+        validateEditorLayout(this.layout(), this.workspace.collection),
+      );
+    }
     requestAnimationFrame((next) => this.frame(next));
   }
 

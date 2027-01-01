@@ -23,5 +23,16 @@ export function validateCatalog(): string[] {
     }
   }
   errors.push(...validateProductFile(raw));
+  const productIds = new Set(CATALOG.products.map((product) => product.id));
+  for (const set of CATALOG.sets) {
+    for (const piece of set.pieces) {
+      if (!ids.has(piece.typeId)) {
+        errors.push(`Set ${set.id} maps to unknown type ${piece.typeId}`);
+      }
+      if (piece.productId && !productIds.has(piece.productId)) {
+        errors.push(`Set ${set.id} names unknown product ${piece.productId}`);
+      }
+    }
+  }
   return errors;
 }
