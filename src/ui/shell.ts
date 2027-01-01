@@ -717,15 +717,6 @@ function renderProducts(host: HTMLElement, state: ShellState): void {
       el('span', {}, row.name),
       el('span', {}, row.itemNumber),
     );
-    const link = el(
-      'a',
-      {
-        href: row.wikiUrl,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-      },
-      'Reference',
-    );
     const input = el('input', {
       type: 'number',
       min: '0',
@@ -733,7 +724,21 @@ function renderProducts(host: HTMLElement, state: ShellState): void {
       'data-product-qty': row.productId,
       'aria-label': `Owned ${row.maker} ${row.name} ${row.itemNumber}`,
     });
-    item.append(text, link, input);
+    item.append(text);
+    if (row.wikiUrl) {
+      item.append(
+        el(
+          'a',
+          {
+            href: row.wikiUrl,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+          },
+          'Reference',
+        ),
+      );
+    }
+    item.append(input);
     host.append(item);
   }
 }
