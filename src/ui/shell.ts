@@ -493,7 +493,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     const warnings = overuseWarnings(state.layout, state.workspace.collection);
     if (warnings.length === 0) {
       if (status.dataset.kind === 'overuse') clearStatus(status);
-    } else if (status.dataset.kind !== 'warn') {
+    } else if (!['warn', 'waiting'].includes(status.dataset.kind ?? '')) {
       const list = warnings.map(
         (row) => `${row.piece.shortName} ${row.used}/${row.owned}`,
       );
@@ -797,8 +797,11 @@ function renderIssues(host: HTMLElement, state: ShellState): void {
   host.append(list);
 }
 
-/** `warn` is a wreck message and `overuse` is redrawn from the collection. */
-export type StatusKind = 'info' | 'error' | 'warn' | 'overuse';
+/**
+ * `warn` is a wreck message, `waiting` is safe running holding every train, and
+ * `overuse` is redrawn from the collection.
+ */
+export type StatusKind = 'info' | 'error' | 'warn' | 'waiting' | 'overuse';
 
 export function setStatus(
   status: HTMLElement,

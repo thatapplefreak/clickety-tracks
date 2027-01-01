@@ -8,7 +8,7 @@ import { quantityOf, setQuantity } from '../src/layout/collection';
 import { emptyLayout, parseWorkspace } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
 import type { Collection } from '../src/layout/types';
-import { setTrainOptions } from '../src/train/roster';
+import { addTrain, setSafeRunning, setTrainOptions } from '../src/train/roster';
 import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
 
 // WebGL is not available here. Everything else is the real editor.
@@ -432,5 +432,22 @@ describe('train options', () => {
     expect(app.layout().trains.at(-1)!.parked).toBeUndefined();
     app.refreshTrain();
     expect(split().parked).toBeFalsy();
+  });
+
+  it('says when safe running holds every train, until one is removed', async () => {
+    let layout = setSafeRunning(app.layout(), true);
+    while (layout.trains.length < 6) layout = addTrain(layout, []).layout;
+    await app.commit(replaceLayout(app.workspace, layout), true);
+    const { status } = app.ui;
+    runFrames(20);
+    expect(status.dataset.kind).toBeUndefined();
+    runFrames(100);
+    expect(status.dataset.kind).toBe('waiting');
+    expect(status.textContent).toContain('Every train is waiting');
+    app.drawUi();
+    expect(status.dataset.kind).toBe('waiting');
+    find('[data-action="remove-train"]').click();
+    runFrames(100);
+    expect(status.textContent).toBe('');
   });
 });

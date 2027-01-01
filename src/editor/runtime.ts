@@ -5,7 +5,7 @@ import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
 import { PathHistory } from '../train/follower';
 import { rerailAll } from '../train/wreck';
-import { trainStatus } from '../train/roster';
+import { everyTrainWaiting, trainStatus } from '../train/roster';
 import {
   currentLayout,
   derailMissingPieces,
@@ -30,7 +30,7 @@ import {
 } from '../ui/shell';
 import { drawIssueOverlay } from '../ui/overlay';
 import { createLayoutValidator } from '../ui/validation';
-import { toppledCount, wreckAlert } from '../ui/wreck-alerts';
+import { ALL_WAITING, toppledCount, wreckAlert } from '../ui/wreck-alerts';
 import { flipPiece } from './flip';
 import { ghostPose, type GhostTarget } from './ghost';
 import { EditorPanels } from './panels';
@@ -40,6 +40,9 @@ import { bindTrainControls } from './train-controls';
 import { createEditor3D } from './editor3d';
 
 const TRAIN_COLORS = [0x3d6ea8, 0x3d8a5a, 0xb08a3c, 0x6b5b4b, 0xa15c38, 0x3d6b62];
+
+/** How long every train must wait before the editor says so. */
+const ALL_WAITING_S = 1;
 
 export const ROTATE_STEP = Math.PI / 4;
 
@@ -78,6 +81,7 @@ export class EditorRuntime {
   private readonly validate = createLayoutValidator();
   private lastFrame = performance.now();
   private lastMotions = '';
+  private allWaitingS = 0;
 
   private constructor(
     root: HTMLElement,
@@ -390,6 +394,7 @@ export class EditorRuntime {
       this.drawUi();
     }
     this.lastWreckAlert = alert ?? '';
+    this.showAllWaiting(this.playing ? dt : 0);
     // Only the labels change, so a speed slider being dragged is not replaced.
     const motions = this.trains.map(trainStatus).join();
     if (motions !== this.lastMotions) {
@@ -426,6 +431,28 @@ export class EditorRuntime {
       );
     }
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  /** Say so while safe running holds every train, as none of them can then move on. */
+  private showAllWaiting(dt: number): void {
+    const { status } = this.ui;
+    if (!everyTrainWaiting(this.trains)) {
+      this.allWaitingS = 0;
+      if (status.dataset.kind === 'waiting') {
+        clearStatus(status);
+        this.drawUi();
+      }
+      return;
+    }
+    const before = this.allWaitingS;
+    this.allWaitingS += dt;
+    if (this.allWaitingS < ALL_WAITING_S) return;
+    // A wreck message stays up, and later messages may replace this one.
+    const { kind } = status.dataset;
+    const starting = before < ALL_WAITING_S && kind !== 'warn';
+    if (starting || !kind || kind === 'overuse') {
+      setStatus(status, ALL_WAITING, 'waiting');
+    }
   }
 
   private bindMcpHotReload(): void {
