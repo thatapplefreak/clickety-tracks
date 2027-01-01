@@ -19,6 +19,8 @@ const CRASH_DISTANCE_MM = 78;
 const KNOCKBACK_MM = 22;
 const SAME_HEIGHT_MM = 8;
 const CAR_WIDTH_MM = 32;
+/** Roll of a fully toppled vehicle. Views draw this as lying flat on its side. */
+export const TOPPLED_ROLL_RAD = (Math.PI / 2) * 0.96;
 
 export function isBufferStop(layout: Layout, train: TrainState): boolean {
   const piece = layout.pieces.find((item) => item.id === train.pieceId);
@@ -334,7 +336,7 @@ function animatePose(
     ...pose,
     x: pose.x + slide * 0.35,
     y: pose.y + slideY * 0.35,
-    roll: tip * (Math.PI / 2) * 0.96,
+    roll: tip * TOPPLED_ROLL_RAD,
     yaw: jack,
     sideOffsetMm: 14 * tip,
     squash: 1 - 0.42 * tip,

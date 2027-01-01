@@ -1,13 +1,20 @@
 import { makePlacedPiece } from '../layout/piece';
-import { applySnap, findSnap, overlapWarning } from '../layout/snap';
+import { applySnap, findSnap, overlapWarning, type SnapCandidate } from '../layout/snap';
 import type { Layout, PlacedPiece } from '../layout/types';
 
-export function ghostPose(
+/** Pointer position. `z` is the height of the joint aimed at, if the view knows it. */
+export interface GhostTarget {
+  x: number;
+  y: number;
+  z?: number;
+}
+
+function snapGhost(
   layout: Layout,
   typeId: string,
-  world: { x: number; y: number },
+  world: GhostTarget,
   previous: PlacedPiece | null,
-): { ghost: PlacedPiece; snapOk: boolean; overlap: string | null } {
+): { moving: PlacedPiece; snap: SnapCandidate | null } {
   const moving = makePlacedPiece(typeId, {
     id: 'ghost',
     x: world.x,
@@ -15,11 +22,33 @@ export function ghostPose(
     rotation: previous?.rotation ?? 0,
     flipped: previous?.flipped ?? false,
   });
-  const snap = findSnap(moving, layout.pieces, layout.connections);
+  // The height only picks between joints. A piece that misses them all is on the table.
+  const aimed = { ...moving, z: world.z ?? moving.z };
+  return { moving, snap: findSnap(aimed, layout.pieces, layout.connections) };
+}
+
+export function ghostPose(
+  layout: Layout,
+  typeId: string,
+  world: GhostTarget,
+  previous: PlacedPiece | null,
+): { ghost: PlacedPiece; snapOk: boolean; overlap: string | null } {
+  const { moving, snap } = snapGhost(layout, typeId, world, previous);
   const ghost = snap ? applySnap(moving, snap) : moving;
   return {
     ghost,
     snapOk: Boolean(snap),
     overlap: overlapWarning(ghost, layout.pieces),
   };
+}
+
+/** Whether a new piece here would join a connector at height `z`. */
+export function ghostSnapsAt(
+  layout: Layout,
+  typeId: string,
+  world: { x: number; y: number; z: number },
+  previous: PlacedPiece | null,
+): boolean {
+  const { snap } = snapGhost(layout, typeId, world, previous);
+  return snap !== null && Math.abs(snap.target.z - world.z) < 1;
 }

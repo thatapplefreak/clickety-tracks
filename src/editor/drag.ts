@@ -15,6 +15,33 @@ export function dragPiece(
   y: number,
   startZ?: number,
 ): PlacedPiece[] {
+  return movePiece(layout, pieceId, x, y, startZ, (moving, others) =>
+    restsOnRiser(moving, others) ? moving.z : 0,
+  );
+}
+
+/**
+ * `dragPiece` for a drag still in progress in 3D: a piece that snaps to nothing stays
+ * at `startZ`, in the plane the pointer moves in. Call `dragPiece` on release.
+ */
+export function carryPiece(
+  layout: Layout,
+  pieceId: string,
+  x: number,
+  y: number,
+  startZ: number,
+): PlacedPiece[] {
+  return movePiece(layout, pieceId, x, y, startZ, () => startZ);
+}
+
+function movePiece(
+  layout: Layout,
+  pieceId: string,
+  x: number,
+  y: number,
+  startZ: number | undefined,
+  looseZ: (moving: PlacedPiece, others: PlacedPiece[]) => number,
+): PlacedPiece[] {
   const current = layout.pieces.find((piece) => piece.id === pieceId);
   if (!current) return layout.pieces;
   const moving = { ...current, x, y, z: startZ ?? current.z };
@@ -23,8 +50,6 @@ export function dragPiece(
     (connection) => connection.aPieceId !== pieceId && connection.bPieceId !== pieceId,
   );
   const snap = findSnap(moving, others, openConnections);
-  const moved = snap
-    ? applySnap(moving, snap)
-    : { ...moving, z: restsOnRiser(moving, others) ? moving.z : 0 };
+  const moved = snap ? applySnap(moving, snap) : { ...moving, z: looseZ(moving, others) };
   return layout.pieces.map((piece) => (piece.id === pieceId ? moved : piece));
 }

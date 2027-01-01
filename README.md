@@ -36,7 +36,7 @@ Open the URL Vite prints (usually `http://localhost:5173`).
 4. If a loop almost meets, click **Close loop**.
 5. Pan by dragging empty space. Zoom with the wheel or a pinch. Two-finger twist rotates the selected piece.
 6. The train dock has **Play / Pause**, speed, add/remove train, and **Re-rail**. A new layout starts two trains. Open ends derail; a buffer stop halts a train.
-7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`.
+7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`. Select, drag, snap-place, rotate, and delete pieces there; 2D and 3D stay in sync.
 8. Place a station, shed, or stop from **Table objects**. Placement outside the table is refused.
 9. The collection panel shows used versus owned counts and warns when the layout uses more than you own.
 10. Create, rename, duplicate, and delete layouts from the toolbar. Table width and depth are in the inspector.
