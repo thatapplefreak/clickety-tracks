@@ -137,6 +137,7 @@ const layoutSchema = z.object({
   safeRunning: z.boolean().optional(),
 });
 
+// `format` keeps the app's first name, so files exported before the rename still open.
 export const workspaceSchemaV2 = z.object({
   format: z.literal('train-table-builder'),
   version: z.literal(2),

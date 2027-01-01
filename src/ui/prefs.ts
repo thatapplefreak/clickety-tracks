@@ -9,6 +9,7 @@ export interface UiPrefs {
   dismissedOnboarding: boolean;
 }
 
+// Keeps the app's first name, so saved settings still load.
 const KEY = 'train-table.ui-prefs';
 
 export const DEFAULT_PREFS: UiPrefs = {

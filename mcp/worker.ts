@@ -1,6 +1,6 @@
 /**
  * Local Cloudflare Worker scaffold for Streamable HTTP MCP.
- * Run with `npm run mcp:http` (`wrangler dev`). Do not deploy from this repo.
+ * Run with `npm run mcp:http` (`wrangler dev -c mcp/wrangler.jsonc`). Do not deploy from this repo.
  *
  * Workspace state lives in isolate memory for local development. A later
  * remote deployment would swap in a per-user store.

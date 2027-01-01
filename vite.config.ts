@@ -3,7 +3,18 @@ import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 function dataDir(): string {
-  return process.env.TRAIN_TABLE_DATA_DIR ?? path.resolve('data');
+  // The second name is from before the app was renamed. mcp/store.ts reads both too.
+  return (
+    process.env.CLICKETY_TRACKS_DATA_DIR ??
+    process.env.TRAIN_TABLE_DATA_DIR ??
+    path.resolve('data')
+  );
+}
+
+/** The folder the app is served from, such as `/clickety-tracks/`. */
+function basePath(): string {
+  const folder = (process.env.BASE_PATH ?? '').replace(/^\/+|\/+$/g, '');
+  return folder ? `/${folder}/` : '/';
 }
 
 function readOptional(file: string): string | null {
@@ -29,12 +40,14 @@ function mcpLiveBridge(): Plugin {
     name: 'mcp-live-bridge',
     apply: 'serve',
     configureServer(server) {
+      // These run before Vite strips the base from the URL.
+      const { base } = server.config;
       const dir = dataDir();
       mkdirSync(dir, { recursive: true });
       const workspaceFile = path.join(dir, 'workspace.json');
       const playbackFile = path.join(dir, 'playback.json');
 
-      server.middlewares.use('/mcp-workspace.json', (_req, res) => {
+      server.middlewares.use(`${base}mcp-workspace.json`, (_req, res) => {
         const raw = readOptional(workspaceFile);
         if (!raw) {
           res.statusCode = 404;
@@ -45,7 +58,7 @@ function mcpLiveBridge(): Plugin {
         res.end(raw);
       });
 
-      server.middlewares.use('/mcp-playback.json', (_req, res) => {
+      server.middlewares.use(`${base}mcp-playback.json`, (_req, res) => {
         const raw = readOptional(playbackFile) ?? '{"running":true,"revision":1}';
         res.setHeader('Content-Type', 'application/json');
         res.end(raw);
@@ -89,9 +102,10 @@ function mcpLiveBridge(): Plugin {
 
 export default defineConfig({
   root: '.',
+  base: basePath(),
   publicDir: 'public',
   // The e2e server sets its own, so it can run beside `npm run dev`.
-  cacheDir: process.env.TRAIN_TABLE_VITE_CACHE_DIR ?? 'node_modules/.vite',
+  cacheDir: process.env.CLICKETY_TRACKS_VITE_CACHE_DIR ?? 'node_modules/.vite',
   server: {
     port: 5173,
     strictPort: true,
