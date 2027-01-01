@@ -3,7 +3,7 @@ import { routeLength, sampleRoute } from '../geometry/paths';
 import { chooseRoute, findRoute, nextHop, orientedRouteSegments } from '../layout/graph';
 import { worldConnectors } from '../geometry/pose';
 import { newId } from '../layout/ids';
-import type { Layout, TrainCar, TrainState } from '../layout/types';
+import type { Layout, TrackSpot, TrainCar, TrainState } from '../layout/types';
 
 export interface ConsistPose {
   kind: TrainCar['kind'];
@@ -20,6 +20,19 @@ export interface PathSample {
   y: number;
   z: number;
   heading: number;
+}
+
+/** Space between two coupled vehicles. */
+export const COUPLER_GAP_MM = 6;
+
+/** Nose of the first vehicle to the back of the last one. */
+export function consistLength(cars: TrainCar[]): number {
+  const gaps = COUPLER_GAP_MM * Math.max(0, cars.length - 1);
+  return cars.reduce((sum, car) => sum + car.lengthMm, gaps);
+}
+
+export function hasEngine(train: { cars: TrainCar[] }): boolean {
+  return train.cars.some((car) => car.kind === 'engine');
 }
 
 const DEFAULT_CARS: TrainCar[] = [
@@ -44,17 +57,21 @@ export function createTrainOnLayout(
   const length = routeLength(orientedRouteSegments(piece, chosen.route, false));
   const saved = layout.trains[trainIndex];
   const direction = saved?.direction ?? (chosen.reversed ? -1 : 1);
+  const placedCars = saved?.cars ?? cars;
+  // Cars with no engine stand where they are put.
+  const speed = hasEngine({ cars: placedCars }) ? (saved?.speedMmS ?? 90) : 0;
   return {
     id: saved?.id ?? newId('train'),
     pieceId: piece.id,
     routeId: chosen.route.id,
     distanceMm: chosen.reversed ? length : Math.min(length * 0.35, 40),
     direction,
-    cars: saved?.cars ?? cars,
+    cars: placedCars,
     motion: 'running',
     wreckT: 0,
-    speedMmS: saved?.speedMmS ?? 90,
+    speedMmS: speed,
     targetSpeedMmS: saved?.speedMmS ?? 90,
+    ...(saved?.speedMmS === undefined ? {} : { savedSpeedMmS: saved.speedMmS }),
   };
 }
 
@@ -185,19 +202,65 @@ export function poseOnTrain(layout: Layout, train: TrainState): ConsistPose | nu
   };
 }
 
+/** The spot this far behind a train's nose, found by walking back along the track. */
+export function spotBehind(layout: Layout, train: TrackSpot, backMm: number): TrackSpot {
+  const back = advanceTrain(
+    layout,
+    {
+      id: '',
+      cars: [],
+      pieceId: train.pieceId,
+      routeId: train.routeId,
+      distanceMm: train.distanceMm,
+      direction: opposite(train.direction),
+    },
+    backMm,
+  );
+  return {
+    pieceId: back.pieceId,
+    routeId: back.routeId,
+    distanceMm: back.distanceMm,
+    direction: opposite(back.direction),
+  };
+}
+
+export function poseAt(layout: Layout, spot: TrackSpot): ConsistPose | null {
+  return poseOnTrain(layout, { id: '', cars: [], ...spot });
+}
+
+export function opposite(direction: 1 | -1): 1 | -1 {
+  return direction > 0 ? -1 : 1;
+}
+
 /** Record recent engine poses so cars keep the path they actually travelled. */
 export class PathHistory {
-  private samples: PathSample[] = [];
+  private samples: (PathSample & { spot?: TrackSpot })[] = [];
 
   clear(): void {
     this.samples = [];
   }
 
-  push(pose: ConsistPose, minStepMm = 0.4): void {
+  push(pose: ConsistPose, minStepMm = 0.4, spot?: TrackSpot): void {
     const last = this.samples[this.samples.length - 1];
     const moved = last ? Math.hypot(pose.x - last.x, pose.y - last.y) : Infinity;
     if (last && moved < minStepMm) return;
-    this.samples.push({ x: pose.x, y: pose.y, z: pose.z, heading: pose.heading });
+    const { x, y, z, heading } = pose;
+    this.samples.push({
+      x,
+      y,
+      z,
+      heading,
+      ...(spot
+        ? {
+            spot: {
+              pieceId: spot.pieceId,
+              routeId: spot.routeId,
+              distanceMm: spot.distanceMm,
+              direction: spot.direction,
+            },
+          }
+        : {}),
+    });
     if (this.samples.length > 4000) this.samples.shift();
   }
 
@@ -207,18 +270,94 @@ export class PathHistory {
       ...train,
       direction: train.direction > 0 ? -1 : 1,
     };
-    const poses: ConsistPose[] = [];
-    for (let i = 0; i < 80; i += 1) {
-      const pose = poseOnTrain(layout, {
-        ...cursor,
-        direction: train.direction,
-      });
-      if (pose) poses.push(pose);
-      cursor = advanceTrain(layout, cursor, 8);
+    const spots: TrackSpot[] = [];
+    const steps = Math.max(80, Math.ceil(consistLength(train.cars) / 8) + 10);
+    for (let i = 0; i < steps; i += 1) {
+      // The way along a route can change from piece to piece.
+      spots.push({ ...cursor, direction: opposite(cursor.direction) });
+      cursor = advanceTrain(layout, { ...cursor, motion: 'running' }, 8);
     }
-    for (const pose of poses.reverse()) this.push(pose, 0);
-    const now = poseOnTrain(layout, train);
-    if (now) this.push(now, 0);
+    for (const spot of [...spots.reverse(), train]) {
+      const pose = poseAt(layout, {
+        pieceId: spot.pieceId,
+        routeId: spot.routeId,
+        distanceMm: spot.distanceMm,
+        direction: spot.direction,
+      });
+      if (pose) this.push(pose, 0, spot);
+    }
+  }
+
+  /** True when the recorded path is at least this long. */
+  covers(backMm: number): boolean {
+    return this.split(backMm).enough;
+  }
+
+  /** Where a point behind the nose stands on the track, along the path it travelled. */
+  spotBehind(layout: Layout, backMm: number): TrackSpot | null {
+    const { index, remaining, enough } = this.split(backMm);
+    const spot = this.samples[index]?.spot;
+    return enough && spot ? spotBehind(layout, spot, remaining) : null;
+  }
+
+  /** Pieces under the path from the nose back to this distance. */
+  piecesBehind(backMm: number): Set<string> {
+    const { index } = this.split(backMm);
+    const ids = new Set<string>();
+    for (let i = Math.max(0, index); i < this.samples.length; i += 1) {
+      const id = this.samples[i]!.spot?.pieceId;
+      if (id) ids.add(id);
+    }
+    return ids;
+  }
+
+  /** The path of a vehicle whose nose is this far behind. */
+  behind(layout: Layout, backMm: number): PathHistory {
+    const result = new PathHistory();
+    const { index } = this.split(backMm);
+    result.samples = this.samples.slice(0, Math.max(0, index));
+    result.pushSpot(layout, this.spotBehind(layout, backMm));
+    return result;
+  }
+
+  /** The same stretch of path, for a consist that now faces the other way. */
+  turned(layout: Layout, lengthMm: number): PathHistory {
+    const result = new PathHistory();
+    const { index } = this.split(lengthMm);
+    for (const sample of this.samples.slice(index).reverse()) {
+      if (sample.spot) result.pushSpot(layout, turnSpot(sample.spot));
+    }
+    const tail = this.spotBehind(layout, lengthMm);
+    if (tail) result.pushSpot(layout, turnSpot(tail));
+    return result;
+  }
+
+  /** Put another path behind the front `lengthMm` of this one. */
+  joined(layout: Layout, lengthMm: number, behind: PathHistory): PathHistory {
+    const result = new PathHistory();
+    const { index } = this.split(lengthMm);
+    result.samples = [...behind.samples];
+    result.pushSpot(layout, this.spotBehind(layout, lengthMm));
+    result.samples.push(...this.samples.slice(index));
+    return result;
+  }
+
+  private pushSpot(layout: Layout, spot: TrackSpot | null): void {
+    const pose = spot && poseAt(layout, spot);
+    if (pose) this.push(pose, 0, spot);
+  }
+
+  /** The newest sample at or ahead of this distance back, and what is left from it. */
+  private split(backMm: number): { index: number; remaining: number; enough: boolean } {
+    let remaining = Math.max(0, backMm);
+    for (let i = this.samples.length - 1; i > 0; i -= 1) {
+      const a = this.samples[i]!;
+      const b = this.samples[i - 1]!;
+      const step = Math.hypot(a.x - b.x, a.y - b.y);
+      if (remaining <= step) return { index: i, remaining, enough: true };
+      remaining -= step;
+    }
+    return { index: 0, remaining, enough: this.samples.length > 0 && remaining < 1e-6 };
   }
 
   poseBehind(backMm: number): PathSample | null {
@@ -239,8 +378,13 @@ export class PathHistory {
       }
       remaining -= step;
     }
-    return this.samples[0] ?? null;
+    const { x, y, z, heading } = this.samples[0]!;
+    return { x, y, z, heading };
   }
+}
+
+function turnSpot(spot: TrackSpot): TrackSpot {
+  return { ...spot, direction: opposite(spot.direction) };
 }
 
 export function consistPoses(
@@ -274,15 +418,10 @@ export function consistPoses(
         poses.push({ kind: car.kind, ...sample });
       }
     } else {
-      const behind = advanceTrain(
-        layout,
-        { ...train, direction: train.direction > 0 ? -1 : 1 },
-        offset,
-      );
-      const pose = poseOnTrain(layout, { ...behind, direction: train.direction });
+      const pose = poseAt(layout, spotBehind(layout, train, offset));
       if (pose) poses.push({ ...pose, kind: car.kind });
     }
-    back += car.lengthMm + 6;
+    back += car.lengthMm + COUPLER_GAP_MM;
   }
   return poses;
 }

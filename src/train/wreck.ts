@@ -22,7 +22,10 @@ const CAR_WIDTH_MM = 32;
 /** Roll of a fully toppled vehicle. Views draw this as lying flat on its side. */
 export const TOPPLED_ROLL_RAD = (Math.PI / 2) * 0.96;
 
-export function isBufferStop(layout: Layout, train: TrainState): boolean {
+export function isBufferStop(
+  layout: Layout,
+  train: Pick<TrainState, 'pieceId'>,
+): boolean {
   const piece = layout.pieces.find((item) => item.id === train.pieceId);
   if (!piece) return false;
   return geometryOf(piece).category === 'buffer' || piece.typeId === 'buffer_stop';
@@ -37,7 +40,6 @@ export function atOpenEnd(layout: Layout, train: TrainState): boolean {
   const atEnd =
     train.direction > 0 ? train.distanceMm >= length - 0.4 : train.distanceMm <= 0.4;
   if (!atEnd) return false;
-  if (isBufferStop(layout, train)) return true;
   return (
     !findConnection(layout.connections, piece.id, leaveId) &&
     !nextHop(layout, piece.id, leaveId)
@@ -93,9 +95,11 @@ export function beginCrash(
   };
 }
 
+/** `skip` leaves out pairs the caller has already dealt with. */
 export function detectCrash(
   layout: Layout,
   trains: TrainState[],
+  skip: (left: TrainState, right: TrainState) => boolean = () => false,
 ): [TrainState, TrainState] | null {
   const live = trains.filter(
     (train) => (train.motion ?? 'running') === 'running' || train.motion === 'stopped',
@@ -104,6 +108,7 @@ export function detectCrash(
     for (let j = i + 1; j < live.length; j += 1) {
       const left = live[i]!;
       const right = live[j]!;
+      if (skip(left, right)) continue;
       const a = poseOnTrain(layout, left);
       const b = poseOnTrain(layout, right);
       if (!a || !b) continue;
@@ -117,6 +122,25 @@ export function detectCrash(
     }
   }
   return null;
+}
+
+/**
+ * True when any vehicles of two trains touch. Unlike `detectCrash`, trains that pass
+ * close by on neighbouring tracks are clear of each other.
+ */
+export function bodiesTouch(
+  layout: Layout,
+  left: TrainState,
+  right: TrainState,
+  leftHistory?: PathHistory,
+  rightHistory?: PathHistory,
+): boolean {
+  const rightBodies = consistBodies(layout, right, rightHistory);
+  return consistBodies(layout, left, leftHistory).some((a) =>
+    rightBodies.some(
+      (b) => Math.abs(a.z - b.z) < LEVEL_CLEARANCE_MM && bodiesOverlap(a, b),
+    ),
+  );
 }
 
 /** True when both consists occupy the same level X-crossing and their bodies overlap. */
@@ -168,8 +192,9 @@ function occupiedCrossings(layout: Layout, train: TrainState): string[] {
 function consistBodies(
   layout: Layout,
   train: TrainState,
+  history?: PathHistory,
 ): { x: number; y: number; z: number; heading: number; lengthMm: number }[] {
-  const poses = consistPoses(layout, train);
+  const poses = consistPoses(layout, train, history);
   return poses.map((pose, index) => ({
     x: pose.x,
     y: pose.y,
@@ -247,6 +272,8 @@ export function rerailTrain(layout: Layout, train: TrainState): TrainState | nul
     knockX: 0,
     knockY: 0,
   };
+  if (train.targetSpeedMmS !== undefined) restored.targetSpeedMmS = train.targetSpeedMmS;
+  if (train.savedSpeedMmS !== undefined) restored.savedSpeedMmS = train.savedSpeedMmS;
   return restored;
 }
 

@@ -55,6 +55,12 @@ export interface TrainCar {
   lengthMm: number;
 }
 
+/**
+ * How a train picks a branch at a facing switch: the switch's own setting, each
+ * branch in turn, or a random branch.
+ */
+export type TrainRouting = 'set' | 'alternate' | 'random';
+
 /** Saved consist definition. Live distance/heading is runtime-only. */
 export interface TrainDef {
   id: string;
@@ -62,6 +68,22 @@ export interface TrainDef {
   cars: TrainCar[];
   speedMmS?: number;
   direction?: 1 | -1;
+  /** Missing means `set`. */
+  routing?: TrainRouting;
+}
+
+/** A place on the track, and the way a train there is heading along the route. */
+export interface TrackSpot {
+  pieceId: string;
+  routeId: string;
+  distanceMm: number;
+  direction: 1 | -1;
+}
+
+/** A piece a train has been cleared to enter, and the end it will leave by. */
+export interface TrackClaim {
+  pieceId: string;
+  exitConnectorId: string;
 }
 
 export type TrainMotion = 'running' | 'stopped' | 'derailing' | 'crashing' | 'toppled';
@@ -95,6 +117,20 @@ export interface TrainState {
   wreckOrigin?: WreckPose[];
   knockX?: number;
   knockY?: number;
+  /** Saved speed this train was placed with, to notice when the saved one changes. */
+  savedSpeedMmS?: number;
+  /** Held still until it is given a speed or reversed. */
+  parked?: boolean;
+  /** The station the train is stopped at, or has served and not yet left. */
+  station?: { dwellS: number };
+  /** Safe running is holding the train for another one. */
+  waiting?: boolean;
+  /** Track ahead kept for this train by safe running. */
+  claims?: TrackClaim[];
+  /** Branches chosen for facing switches ahead, by piece id. */
+  plannedBranches?: Record<string, SwitchState>;
+  /** Branch last taken at each facing switch, by piece id. */
+  lastBranches?: Record<string, SwitchState>;
 }
 
 export interface TableSize {
@@ -121,6 +157,8 @@ export interface Layout {
   connections: Connection[];
   objects: SceneObject[];
   trains: TrainDef[];
+  /** Trains wait for track held by another train. Missing means off. */
+  safeRunning?: boolean;
 }
 
 export interface CollectionProduct {

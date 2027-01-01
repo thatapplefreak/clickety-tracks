@@ -1,6 +1,6 @@
 import { newId } from '../layout/ids';
-import type { Layout, TrainDef, TrainState } from '../layout/types';
-import { createTrainOnLayout } from './follower';
+import type { Layout, TrainDef, TrainRouting, TrainState } from '../layout/types';
+import { createTrainOnLayout, hasEngine } from './follower';
 
 const DEFAULT_CARS = [
   { kind: 'engine' as const, lengthMm: 78 },
@@ -58,8 +58,54 @@ export function setTrainSpeed(
 ): TrainState[] {
   const target = Math.max(0, speedMmS);
   return trains.map((train) =>
-    train.id === trainId ? { ...train, targetSpeedMmS: target } : train,
+    train.id === trainId ? { ...train, targetSpeedMmS: target, parked: false } : train,
   );
+}
+
+export const TRAIN_SPEEDS = { slow: 45, normal: 90, fast: 150 } as const;
+export type TrainSpeedName = keyof typeof TRAIN_SPEEDS;
+
+/** The named speed this matches, or null for a speed set by slider. */
+export function speedName(speedMmS: number): TrainSpeedName | null {
+  const names = Object.keys(TRAIN_SPEEDS) as TrainSpeedName[];
+  return names.find((name) => TRAIN_SPEEDS[name] === speedMmS) ?? null;
+}
+
+/** Change a train's saved options. */
+export function setTrainOptions(
+  layout: Layout,
+  trainId: string,
+  options: { speed?: TrainSpeedName | undefined; routing?: TrainRouting | undefined },
+): Layout {
+  if (!layout.trains.some((train) => train.id === trainId)) {
+    throw new Error(`Train not found: ${trainId}`);
+  }
+  return {
+    ...layout,
+    revision: layout.revision + 1,
+    trains: layout.trains.map((train) =>
+      train.id === trainId
+        ? {
+            ...train,
+            ...(options.speed ? { speedMmS: TRAIN_SPEEDS[options.speed] } : {}),
+            ...(options.routing ? { routing: options.routing } : {}),
+          }
+        : train,
+    ),
+  };
+}
+
+export function setSafeRunning(layout: Layout, safeRunning: boolean): Layout {
+  return { ...layout, revision: layout.revision + 1, safeRunning };
+}
+
+/** What a train is doing, in words for the train list. */
+export function trainStatus(train: TrainState | undefined): string {
+  const motion = train?.motion ?? 'running';
+  if (!train || motion !== 'running') return motion;
+  if (train.parked || !hasEngine(train)) return 'parked';
+  if ((train.station?.dwellS ?? 0) > 0) return 'at station';
+  return train.waiting ? 'waiting' : 'running';
 }
 
 export function setTrainDirection(
@@ -67,12 +113,22 @@ export function setTrainDirection(
   trainId: string,
   direction: 1 | -1,
 ): TrainState[] {
-  return trains.map((train) => (train.id === trainId ? { ...train, direction } : train));
+  return trains.map((train) => {
+    if (train.id !== trainId) return train;
+    const next: TrainState = { ...train, direction, parked: false };
+    // A train turned round at a buffer can drive away again.
+    if (train.motion === 'stopped' && train.direction !== direction) {
+      next.motion = 'running';
+    }
+    return next;
+  });
 }
 
+const ACCEL_MM_S2 = 70;
+export const BRAKE_MM_S2 = 98;
+
 export function approachSpeed(current: number, target: number, dt: number): number {
-  const accel = 70;
-  if (current < target) return Math.min(target, current + accel * dt);
-  if (current > target) return Math.max(target, current - accel * 1.4 * dt);
+  if (current < target) return Math.min(target, current + ACCEL_MM_S2 * dt);
+  if (current > target) return Math.max(target, current - BRAKE_MM_S2 * dt);
   return current;
 }
