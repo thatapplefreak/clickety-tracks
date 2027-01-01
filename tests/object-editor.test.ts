@@ -214,6 +214,55 @@ describe('a table object in the editor', () => {
     expect(app.history.canUndo).toBe(false);
   });
 
+  it.each([
+    ['object', 0, 30],
+    ['piece', 90, 0],
+  ])('adds up a slow two-finger twist: %s', async (_kind, x, y) => {
+    const before = app.layout();
+    click(x, y);
+    pointer('pointerdown', 0, 200, 1);
+    pointer('pointerdown', 100, 200, 2);
+    // Each event turns less than 0.02 radians.
+    for (let dy = 1; dy <= 90; dy += 1) pointer('pointermove', 100, 200 + dy, 2);
+    pointer('pointerup', 100, 290, 2);
+    pointer('pointerup', 0, 200, 1);
+    const item = [...app.layout().pieces, ...objects()].find(
+      (other) => other.id === app.selectedId,
+    )!;
+    expect(item.rotation).toBeCloseTo(Math.PI / 4);
+    await app.applyUndo();
+    expect(app.layout().pieces).toEqual(before.pieces);
+    expect(objects()).toEqual(before.objects);
+    expect(app.history.canUndo).toBe(false);
+  });
+
+  it.each([
+    ['object', 0, 30],
+    ['piece', 90, 0],
+  ])('does not twist when two resting fingers jitter: %s', async (_kind, x, y) => {
+    // Off the 45 degree steps, so that an accidental twist would snap it.
+    await app.commit(
+      replaceLayout(app.workspace, {
+        ...app.layout(),
+        pieces: app.layout().pieces.map((item) => ({ ...item, rotation: 0.1 })),
+        objects: objects().map((item) => ({ ...item, rotation: 0.1 })),
+      }),
+    );
+    const before = app.layout();
+    click(x, y);
+    expect(app.selectedId).not.toBeNull();
+    pointer('pointerdown', 0, 200, 1);
+    pointer('pointerdown', 100, 200, 2);
+    for (let i = 0; i < 20; i += 1) {
+      for (const dy of [1, 2, 3, 1, -1, -3, 0]) pointer('pointermove', 100, 200 + dy, 2);
+    }
+    pointer('pointerup', 100, 200, 2);
+    pointer('pointerup', 0, 200, 1);
+    expect(app.layout().pieces).toEqual(before.pieces);
+    expect(objects()).toEqual(before.objects);
+    expect(app.history.canUndo).toBe(false);
+  });
+
   it('keeps the angle and saves the move when a drag becomes a zoom', async () => {
     await app.commit(
       replaceLayout(app.workspace, {

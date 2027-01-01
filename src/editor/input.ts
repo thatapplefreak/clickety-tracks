@@ -7,7 +7,13 @@ import { hitWreck, rerailTrain } from '../train/wreck';
 import { toggleBridgeAt } from './bridge';
 import { isPressable, isTypingTarget } from './dom';
 import { shortcutFor, type ShortcutId } from '../ui/shortcuts';
-import { isDrag, pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
+import {
+  isDrag,
+  isTwist,
+  pinchRotateDelta,
+  pinchSample,
+  pinchZoomFactor,
+} from '../ui/gestures';
 import { snapRotation } from '../ui/train-speed';
 import { dragPiece, withMovedPiece } from './drag';
 import { ghostTarget } from './ghost';
@@ -185,7 +191,8 @@ export function bindInput(app: EditorRuntime): void {
         pinchZoomFactor(app.pinch.distance, sample.distance),
       );
       const turn = pinchRotateDelta(app.pinch.angle, sample.angle);
-      if (app.selectedId && Math.abs(turn) > 0.02) {
+      const twisted = isTwist(turn, sample.distance, app.pinchRotated);
+      if (app.selectedId && twisted) {
         const piece = app.selectedPiece();
         const object = selectedObject(app);
         if (piece || object) {
@@ -205,7 +212,11 @@ export function bindInput(app: EditorRuntime): void {
           );
         }
       }
-      app.pinch = { distance: sample.distance, angle: sample.angle };
+      // Keep the old angle until a turn counts, so that a slow twist adds up.
+      app.pinch = {
+        distance: sample.distance,
+        angle: twisted ? sample.angle : app.pinch.angle,
+      };
       return;
     }
     const world = app.scene.screenToWorld(event.clientX, event.clientY);
