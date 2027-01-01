@@ -183,12 +183,15 @@ export class EditorRuntime {
       const prior = previous.get(item.id);
       // A speed saved since then, such as by an MCP tool, replaces the live one.
       const kept = prior?.savedSpeedMmS === item.savedSpeedMmS ? prior : undefined;
-      return {
+      const next: TrainState = {
         ...item,
         speedMmS: kept?.speedMmS ?? item.speedMmS ?? this.speedMmS,
         targetSpeedMmS: kept?.targetSpeedMmS ?? item.targetSpeedMmS ?? this.speedMmS,
         direction: prior?.direction ?? item.direction,
       };
+      // Reversing a parked engine starts it, and that is not saved.
+      if (kept?.parked === false) delete next.parked;
+      return next;
     });
     this.histories = spawned.histories;
   }
@@ -368,10 +371,13 @@ export class EditorRuntime {
         this.speedMmS,
         dt,
       );
+      const coupled = stepped.events.some((event) => event.type === 'couple');
+      // Coupling takes a train off the saved layout, so keep the one from before it.
+      if (coupled) this.pushUndo();
       this.trains = stepped.trains;
       this.lastEvents = stepped.events;
       this.workspace = stepped.workspace;
-      if (this.lastEvents.some((event) => event.type === 'couple')) {
+      if (coupled) {
         this.ui.toast.show('Trains coupled');
         this.drawUi();
         void this.persist();
