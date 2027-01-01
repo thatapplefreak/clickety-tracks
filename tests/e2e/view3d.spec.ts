@@ -9,6 +9,8 @@ test('places scenery in 3D and fits the view to the window shape', async ({
   page,
   table,
 }) => {
+  // CI runners have no GPU, so 3D frames are slow.
+  test.slow();
   await table.pause();
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await expect(table.canvas3d).toBeVisible();
