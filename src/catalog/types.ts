@@ -4,7 +4,17 @@ import type { Vec2 } from '../geometry/vec';
 export type ConnectorGender = 'male' | 'female';
 
 export type PieceCategory =
-  'straight' | 'curve' | 'switch' | 'crossing' | 'ramp' | 'adapter' | 'buffer';
+  | 'straight'
+  | 'curve'
+  | 'switch'
+  | 'crossing'
+  | 'ramp'
+  | 'adapter'
+  | 'buffer'
+  | 'bridge'
+  | 'riser'
+  | 'turntable'
+  | 'station';
 
 /**
  * A connector in the piece's local millimetre frame.
@@ -84,11 +94,30 @@ export interface BrandMapping {
   notes?: string;
 }
 
+/** Real-world product mapped onto generic 40 mm geometry. Text and wiki links only. */
+export interface CatalogProduct {
+  id: string;
+  maker: string;
+  name: string;
+  itemNumber: string;
+  typeId: string;
+  wikiUrl: string;
+  aliases?: string[];
+  measured?: {
+    lengthMm?: number;
+    radiusMm?: number;
+    overallMm?: number;
+    notes?: string;
+  };
+  notes?: string;
+}
+
 export interface Catalog {
   version: 1;
   trackFamily: '40mm-wooden';
   pieceTypes: PieceType[];
   brandMappings: BrandMapping[];
+  products: CatalogProduct[];
 }
 
 export interface LocalConnector extends ConnectorDef {

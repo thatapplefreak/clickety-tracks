@@ -14,7 +14,7 @@ Track Table is a local-first TypeScript app. The browser editor, the geometry li
 
 ```
 src/
-  catalog/       Piece types, connectors, documented dimensions, geometry snapshots
+  catalog/       Piece types, connectors, documented dimensions, product mappings
   geometry/      Vectors, poses, path sampling
   layout/        Pieces, snapping, connections, graph, samples, objects
   commands/      Shared mutations used by the editor and MCP
@@ -26,6 +26,7 @@ mcp/
   server.ts      createServer(store) tool factory
   stdio.ts       Stdio entry point
   store.ts       Atomic file-backed workspace
+  playback.ts    Run/stop flag shared with the local editor
 ```
 
 ## Data model
@@ -35,6 +36,20 @@ Placed pieces store a frozen geometry snapshot, a 3D pose (`x/y/z`, rotation, pi
 Collection products can carry brand, SKU, variant, and measured dimensions mapped to generic geometry.
 
 Workspace version 2 migrates version 1 documents on import. IDs are full UUIDs.
+
+## Catalog
+
+`src/catalog` owns generic 40 mm geometry and a product layer.
+
+- Piece types cover the common metric family plus inch and maker-specific lengths that differ by more than joint play: 2", 4", 5 3/4", 6", 8", 8.5", and IKEA 50 / 100 / 146 / 205 / 240 mm.
+- Curves include left and right 45° pieces, an IKEA 185 mm inner large curve, and a 22.5° half curve.
+- Switches include full-size and short curved switches plus the Y switch. Crossings include 108 mm, 116 mm, and 144 mm 45° criss-cross.
+- Bridges are deck spans of 144, 216, 324, and 360 mm. Risers hold a short straight at 64 mm. The 4-way turntable uses the published 162 mm deck.
+- Station track is a 144 mm straight. Engine-shed track is a 144 mm dead end that stops a train like a buffer.
+
+Dimensions and citations live in `src/catalog/dimensions.ts`. Product rows live in `src/catalog/products.json` and are checked by `validateProductFile`. Each product stores maker, item name, and item number as plain text, optional measured sizes, and an https wiki URL. Logos, brand fonts, and images are not stored.
+
+Existing type IDs are unchanged so saved layouts keep their geometry snapshots.
 
 ## Joints
 
@@ -54,7 +69,7 @@ Engines are generic blocks with a plain grey front. No faces, logos, or brand ma
 
 ## Trains
 
-A new layout starts with two consists. Each train follows the track graph and records a path history so cars keep their own heading. An open end derails the train: it runs off, tips onto its side, and the cars jackknife. Only a buffer stop halts a train cleanly at a dead end. Two trains crash and topple when they meet, including when their bodies overlap on a level 4-way crossing. A grade-separated pass does not crash. Toppled trains stay put until Re-rail or a click puts them back on the nearest track.
+A new layout starts with two consists. Each train follows the track graph and records a path history so cars keep their own heading. An open end derails the train: it runs off, tips onto its side, and the cars jackknife. Only a buffer stop or engine-shed track halts a train cleanly at a dead end. Two trains crash and topple when they meet, including when their bodies overlap on a level 4-way crossing. A grade-separated pass does not crash. Toppled trains stay put until Re-rail or a click puts them back on the nearest track.
 
 ## Table objects
 
@@ -62,9 +77,30 @@ Station, engine shed, and stop can be placed on the table. Placement is refused 
 
 ## MCP and persistence
 
-See the previous sections of this file's history in git for the command list. The browser and MCP share workspace JSON. **Reload MCP file** loads `data/workspace.json` during `npm run dev`.
+`createServer(store)` registers the tools and does not start a transport. Local stdio uses `mcp/stdio.ts`. Tests call the same tools through an in-memory client.
 
-A future Worker MCP would keep `createServer(store)`, use HTTP, OAuth, and per-user storage. Open code must not import a closed sync module.
+Useful tools for an AI loading a collection:
+
+- `import_collection` fuzzy-matches messy names and returns unmatched rows
+- `match_products` / `list_products` / `list_catalog`
+- `create_layout`, `list_layouts`, `switch_layout`
+- `place_piece` and `attach_piece` (connector ids, no coordinates required)
+- `toggle_switch`, `get_usage`, `validate_layout`
+- `run_trains` / `stop_trains`
+
+The browser and MCP share workspace JSON. During `npm run dev`, Vite watches `data/workspace.json` and `data/playback.json` and pushes updates to the open editor. **Reload MCP file** still works as a manual fallback.
+
+### Remote Cloudflare Worker MCP
+
+The open server stays transport-agnostic so the same `createServer(store)` factory can sit behind Streamable HTTP later. A remote deployment would:
+
+1. Keep `createServer(store)` as the tool factory. Do not start stdio from that module.
+2. Serve it with `createMcpHandler(() => createServer(storeFor(user)))` on a Cloudflare Worker. `handler.fetch` is the Streamable HTTP endpoint (`/mcp`). The handler is stateless: each request builds a fresh server.
+3. Put OAuth 2.1 in front of that handler with Workers OAuth Provider. MCP clients discover the authorization server from the `401`, sign the user in, and retry with a bearer token. Tools read the signed-in user from the request auth context.
+4. Store each user's workspace in per-user Durable Object, D1, or KV keyed by the authenticated user id, not by an MCP session id. Corrupt saves stay unchanged.
+5. Keep a live link to the open browser: the Worker store publishes workspace revisions, and the editor subscribes over an authenticated WebSocket or Server-Sent Events channel. Locally that link is the Vite file watch. The open editor never imports a closed sync module; it only consumes workspace JSON.
+
+This repository does not deploy that Worker.
 
 ## Review fixes
 
@@ -76,3 +112,5 @@ Close loop now checks gender, heading, and height, spreads the gap along the con
 - Collision avoidance stops the trailing train; it does not reroute
 - Measured collection dimensions are stored, not yet meshed
 - Close loop nudges pieces rather than solving a full flex system
+- The 4-way turntable models two alignments, not a seven-way deck
+- IKEA and inch lengths are separate types; mixed loops still depend on joint play

@@ -9,35 +9,49 @@
  * 1. Independent 40 mm wooden-track guide
  *    (woodenrailway.info/track/brio-track-guide):
  *    track is 40 mm wide and 12 mm high; grooves 6 mm wide, 3 mm deep, 26 mm
- *    centre-to-centre. Straights: mini 54, short 108, medium 144, long 216.
- *    Large curve inner radius ~182 mm (outer ~222 mm). Short curve inner
- *    radius ~90 mm. A common curved switch is a 144 mm straight plus a large
- *    curve. A Y switch is two short curves joined at one end. A typical
- *    crossing is 108 mm each way. Ascending track is 216 mm and rises 64 mm.
- *    Male peg ~11.5 mm on a ~7 mm neck; female hole ~15–17 mm. Pegs are
- *    intentionally smaller than holes so joints can stretch 2–3 mm.
+ *    centre-to-centre. Straights: mini 54, short 108, medium 144, long 216,
+ *    plus a retired 72 mm middle straight. Large curve inner radius ~182 mm
+ *    (outer ~222 mm). Short curve inner radius ~90 mm. Curved switch L/M is a
+ *    144 mm straight plus a large curve. Short curved switch O1/P1 is a 108 mm
+ *    straight plus a short curve. Y switch O/P is two short curves. Crossing H
+ *    is 108 mm; H1 is 116 mm; H2 criss-cross is 144 mm at 45°. Ascending track
+ *    is 216 mm and rises 64 mm. Buffer stops R/S are 40 mm. End ramps U/V are
+ *    54 mm. Male peg ~11.5 mm on a ~7 mm neck; female hole ~15–17 mm.
  *
- * 2. Toy Track Engineer, track-dimension notes
+ * 2. Track math, bridge spans (woodenrailway.info/track/track-math):
+ *    tied-arch / draw 144 mm, arch / girder 216 mm, double suspension 324 mm,
+ *    viaduct suspension 360 mm. Spans exclude ascending track.
+ *
+ * 3. Toy Track Engineer, track-dimension notes
  *    (trackengineer.com/guides/brio-track-geometry): centreline radii 202 mm
- *    (large) and 110 mm (short); a 45° curve advances by 101√2 mm, which is
- *    why loops often close only because of joint play.
+ *    (large) and 110 mm (short); a 45° curve advances by 101√2 mm.
  *
- * 3. Trackplanner 40 mm data sheet (trackplanner.io/en/track-systems/brio):
- *    curve radii listed as 110 mm and 202 mm; straights 54 / 108 / 144 / 216.
+ * 4. Trackplanner 40 mm data sheet (trackplanner.io/en/track-systems/brio):
+ *    curve radii 110 mm and 202 mm; straights 54 / 72 / 108 / 144 / 216.
  *
- * 4. Some makers publish inch names (2", 4", 6", 8" straights; 3½" and 6½"
- *    curves). Those are marketing labels. Compatible 45° peg-and-hole track
- *    is treated as the same family. Inch figures are not used as exact
- *    millimetre lengths here.
+ * 5. IKEA LILLABO measurements collected by Toy Track Engineer
+ *    (trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio):
+ *    straights 50 / 100 / 146 / 205 / 240 mm; large curve inner radius 185 mm;
+ *    half-curve 22.5° on a 180 mm inner radius. IKEA publishes no piece sizes.
+ *
+ * 6. Inch-named pieces: Mattel measures Thomas Wooden Railway straights
+ *    between the flat ends, pegs excluded. Maple Landmark lists overall
+ *    lengths that include connectors (4" straight 4.73 in). Bigjigs / Trainz
+ *    list a 5 3/4" straight. Lionel / Learning Curve 2" adapters join Great
+ *    Railway track to 40 mm wooden track. Inch figures are converted at
+ *    25.4 mm per inch and kept as distinct generic types when they differ
+ *    from the metric family by more than joint play.
+ *
+ * 7. Turntables: mechanical 162 × 162 mm (article 33361) and a larger
+ *    234 × 234 mm seven-way table (article 33476), from published product
+ *    dimensions. This catalog models a 4-way 162 mm table.
  *
  * Assumptions for this prototype
  * - Connector mating faces sit on the wooden end of the piece. Peg length is
  *   ignored; two joined pieces meet end-to-end at those faces.
  * - Centreline radius = inner radius + half of the 40 mm width
- *   (182 + 20 = 202, 90 + 20 = 110).
- * - Straights use the metric 40 mm-system lengths above, not 25.4 mm × inches.
- * - Crossing arms are 108 mm (short-straight / H-cross length).
- * - Switch and Y-switch curves use the same centreline radii as plain curves.
+ *   (182 + 20 = 202, 90 + 20 = 110, 180 + 20 = 200, 185 + 20 = 205).
+ * - End-ramp rise is not published; 12 mm (one track height) is assumed.
  * - Real joints flex; snapping therefore allows a few millimetres of slop,
  *   then writes an exact mate so the graph stays consistent.
  */
@@ -67,19 +81,56 @@ export const SOCKET_DIAMETER_MM = 16;
 export const SOCKET_NECK_MM = 7.5;
 export const SOCKET_DEPTH_MM = 8;
 
+export const INCH_MM = 25.4;
+
 export const STRAIGHT_MINI_MM = 54;
+export const STRAIGHT_HALF_MM = 72;
 export const STRAIGHT_SHORT_MM = 108;
 export const STRAIGHT_MEDIUM_MM = 144;
 export const STRAIGHT_LONG_MM = 216;
 
+export const STRAIGHT_2IN_MM = 2 * INCH_MM;
+export const STRAIGHT_4IN_MM = 4 * INCH_MM;
+export const STRAIGHT_5_75IN_MM = 5.75 * INCH_MM;
+export const STRAIGHT_6IN_MM = 6 * INCH_MM;
+export const STRAIGHT_8IN_MM = 8 * INCH_MM;
+export const STRAIGHT_8_5IN_MM = 8.5 * INCH_MM;
+
+export const STRAIGHT_IKEA_50_MM = 50;
+export const STRAIGHT_IKEA_100_MM = 100;
+export const STRAIGHT_IKEA_146_MM = 146;
+export const STRAIGHT_IKEA_205_MM = 205;
+export const STRAIGHT_IKEA_240_MM = 240;
+
 export const CURVE_ANGLE_RAD = Math.PI / 4;
+export const CURVE_HALF_ANGLE_RAD = Math.PI / 8;
 export const CURVE_LARGE_CENTERLINE_RADIUS_MM = 202;
 export const CURVE_SMALL_CENTERLINE_RADIUS_MM = 110;
+export const CURVE_IKEA_LARGE_CENTERLINE_RADIUS_MM = 205;
+export const CURVE_IKEA_HALF_CENTERLINE_RADIUS_MM = 200;
 
 export const SWITCH_STRAIGHT_MM = STRAIGHT_MEDIUM_MM;
+export const SWITCH_SHORT_STRAIGHT_MM = STRAIGHT_SHORT_MM;
 export const CROSSING_ARM_MM = STRAIGHT_SHORT_MM;
+export const CROSSING_H1_ARM_MM = 116;
+export const CROSSING_45_ARM_MM = STRAIGHT_MEDIUM_MM;
 export const RAMP_LENGTH_MM = STRAIGHT_LONG_MM;
 export const RAMP_RISE_MM = 64;
+export const RAMP_END_LENGTH_MM = STRAIGHT_MINI_MM;
+/** Unpublished; one track height is the working assumption. */
+export const RAMP_END_RISE_MM = TRACK_HEIGHT_MM;
+export const BUFFER_LENGTH_MM = 40;
+export const BUFFER_LEGACY_LENGTH_MM = STRAIGHT_MINI_MM;
+export const RISER_LENGTH_MM = STRAIGHT_SHORT_MM;
+export const RISER_HEIGHT_MM = RAMP_RISE_MM;
+export const TURNTABLE_SIZE_MM = 162;
+export const BRIDGE_SHORT_MM = 144;
+export const BRIDGE_MEDIUM_MM = 216;
+export const BRIDGE_LONG_MM = 324;
+export const BRIDGE_EXTRA_LONG_MM = 360;
+export const ADAPTER_2IN_MM = STRAIGHT_2IN_MM;
+export const STATION_TRACK_MM = STRAIGHT_MEDIUM_MM;
+export const ENGINE_SHED_TRACK_MM = STRAIGHT_MEDIUM_MM;
 
 /** How close a dragged connector must be before a snap is offered. */
 export const SNAP_DISTANCE_MM = 22;
@@ -105,11 +156,31 @@ export const DIMENSION_SOURCES = [
     url: 'https://woodenrailway.info/track/brio-track-guide',
   },
   {
+    title: '40 mm track math and bridge spans',
+    url: 'https://woodenrailway.info/track/track-math',
+  },
+  {
     title: '40 mm track dimensions and geometry',
     url: 'https://trackengineer.com/guides/brio-track-geometry/',
   },
   {
     title: 'Trackplanner 40 mm data sheet',
     url: 'https://trackplanner.io/en/track-systems/brio',
+  },
+  {
+    title: 'IKEA LILLABO compatibility measurements',
+    url: 'https://trackengineer.com/guides/is-ikea-lillabo-compatible-with-brio/',
+  },
+  {
+    title: 'Thomas Wooden Railway track list',
+    url: 'https://thomaswoodenrailway.fandom.com/wiki/Track',
+  },
+  {
+    title: 'Mattel straight-track measuring note',
+    url: 'https://service.mattel.com/us/FAQ_Results.aspx?contentidlist=67133&faqID=67133',
+  },
+  {
+    title: 'Maple Landmark 4 inch straight overall size',
+    url: 'https://www.maplelandmark.com/products/track-4-straight',
   },
 ] as const;

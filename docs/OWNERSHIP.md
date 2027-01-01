@@ -6,13 +6,13 @@ Each agent works on its own feature branch off the integration branch, opens a P
 
 ## Agents and paths
 
-| Agent | Branch | Owns |
-| --- | --- | --- |
-| Core / 2D simulation | `feature/core-sim` | `src/layout`, `src/geometry`, `src/train`, `src/commands`, `src/persist`, the 2D scene renderer, and the private preview |
-| 3D view | `feature/3d-view` | `src/render3d` |
-| UI | `feature/ui` | Toolbar, palette, panels, layout management, styling |
-| MCP and catalog | `feature/mcp-catalog` | `mcp/`, `src/catalog` |
-| Suggestions | `feature/suggestions` | `src/suggest` |
+| Agent                | Branch                | Owns                                                                                                                     |
+| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Core / 2D simulation | `feature/core-sim`    | `src/layout`, `src/geometry`, `src/train`, `src/commands`, `src/persist`, the 2D scene renderer, and the private preview |
+| 3D view              | `feature/3d-view`     | `src/render3d`                                                                                                           |
+| UI                   | `feature/ui`          | Toolbar, palette, panels, layout management, styling                                                                     |
+| MCP and catalog      | `feature/mcp-catalog` | `mcp/`, `src/catalog`                                                                                                    |
+| Suggestions          | `feature/suggestions` | `src/suggest`                                                                                                            |
 
 The 2D renderer currently lives in `src/editor/scene.ts`. The 3D view currently lives in `src/editor/scene3d.ts` until `src/render3d` exists. Editor wiring in `src/editor/app.ts` stays with core until the UI agent takes toolbar and panel ownership.
 
@@ -63,6 +63,18 @@ Units are millimetres. Layout XY is the table plane. `z` is elevation.
 ### Persistence
 
 `src/persist/store.ts`: `WorkspaceStore`, IndexedDB primary store, corrupt saves left unchanged.
+
+## Catalog and MCP additions on the integration branch
+
+The MCP/catalog agent added optional piece categories `bridge`, `riser`, `turntable`, and `station`. Workspace parsing accepts those categories. Existing categories and type IDs are unchanged.
+
+Small compatible core helpers:
+
+- `upsertCollectionProduct` and `upsertProduct` insert a catalog-backed collection row
+- `setActiveLayout` switches the active layout
+- Buffer detection uses category `buffer`, so engine-shed track and 40 mm buffers stop trains
+- Ramp flip refusal uses category `ramp`
+- Turntable routing honours `main` / `diverge`
 
 ## Changing a core API
 
