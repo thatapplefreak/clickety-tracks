@@ -86,18 +86,21 @@ function cap(
 ): void {
   const base = positions.length / 3;
   const wood = new THREE.Color(0xc9955a);
-  const centre = frame.origin.clone().addScaledVector(frame.up, 6);
-  positions.push(centre.x, centre.y, centre.z);
-  colors.push(wood.r, wood.g, wood.b);
   for (const point of profile) {
     const v = vertex(frame, point);
     positions.push(v.x, v.y, v.z);
     colors.push(wood.r, wood.g, wood.b);
   }
-  for (let j = 0; j < profile.length; j += 1) {
-    const a = base + 1 + j;
-    const b = base + 1 + ((j + 1) % profile.length);
-    if (start) indices.push(base, b, a);
-    else indices.push(base, a, b);
+  // The grooves make the section concave, so a fan from its middle would fold over.
+  const outline = profile.map((point) => new THREE.Vector2(point.s, point.h));
+  for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(outline, []) as [
+    number,
+    number,
+    number,
+  ][]) {
+    const area = THREE.ShapeUtils.area([outline[i]!, outline[j]!, outline[k]!]);
+    // Anticlockwise in (s, h) faces back along the track, which is out at the start.
+    if (area > 0 === start) indices.push(base + i, base + j, base + k);
+    else indices.push(base + i, base + k, base + j);
   }
 }
