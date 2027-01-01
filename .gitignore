@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.local
+.DS_Store
+data/*.json
+!data/.gitkeep
+playwright-report/
+test-results/

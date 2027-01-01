@@ -1,0 +1,91 @@
+import type { Vec2 } from '../geometry/vec';
+
+/** Peg (male) only mates with a hole (female). */
+export type ConnectorGender = 'male' | 'female';
+
+export type PieceCategory = 'straight' | 'curve' | 'switch' | 'crossing' | 'ramp';
+
+/**
+ * A connector in the piece's local millimetre frame.
+ * `heading` is the outward direction: the way a train would leave the piece.
+ */
+export interface ConnectorDef {
+  id: string;
+  x: number;
+  y: number;
+  heading: number;
+  gender: ConnectorGender;
+}
+
+export interface LinePath {
+  kind: 'line';
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+export interface ArcPath {
+  kind: 'arc';
+  cx: number;
+  cy: number;
+  radius: number;
+  /** Start angle of the centreline, radians, atan2 convention. */
+  startAngle: number;
+  /** Signed sweep; positive is counter-clockwise. */
+  sweep: number;
+}
+
+export type PathSeg = LinePath | ArcPath;
+
+/**
+ * One way a train can travel through a piece, from one connector to another.
+ * Routes are stored in the travel direction `from` → `to`. The reverse is
+ * derived when a train runs the other way.
+ */
+export interface RouteDef {
+  id: string;
+  from: string;
+  to: string;
+  segments: PathSeg[];
+  /**
+   * Switch pieces tag routes so the current switch state can pick one.
+   * `through` is used by straights, curves, crossings, and ramps.
+   */
+  via: 'through' | 'main' | 'diverge' | 'left' | 'right';
+}
+
+export interface PieceType {
+  id: string;
+  name: string;
+  /** Short palette label. */
+  shortName: string;
+  category: PieceCategory;
+  /** Optional imperial nickname shown in the palette, not a brand name. */
+  aka?: string;
+  connectors: ConnectorDef[];
+  routes: RouteDef[];
+  /** True when the piece has a toggleable switch state. */
+  switchable: boolean;
+  defaultSwitch?: 'main' | 'diverge' | 'left' | 'right';
+  /** Rise from the `a` end to the `b` end, millimetres. */
+  riseMm?: number;
+}
+
+export interface BrandMapping {
+  brand: string;
+  sku: string;
+  typeId: string;
+  notes?: string;
+}
+
+export interface Catalog {
+  version: 1;
+  trackFamily: '40mm-wooden';
+  pieceTypes: PieceType[];
+  brandMappings: BrandMapping[];
+}
+
+export interface LocalConnector extends ConnectorDef {
+  position: Vec2;
+}
