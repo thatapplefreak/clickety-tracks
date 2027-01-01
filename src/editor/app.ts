@@ -33,6 +33,7 @@ import {
   poseOnTrain,
 } from '../train/follower';
 import { trafficDelta } from '../train/traffic';
+import { UndoStack } from '../commands/undo';
 import { isTypingTarget } from './dom';
 import { TrackScene } from './scene';
 import { TrackScene3D } from './scene3d';
@@ -60,10 +61,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const scene3d = new TrackScene3D(ui.canvas3d);
   let view3d = false;
   let placingObjectId: string | null = null;
-  const undo: Array<
-    | { scope: 'layout'; layoutId: string; layout: Layout }
-    | { scope: 'collection'; collection: WorkspaceDocument['collection'] }
-  > = [];
+  const undo = new UndoStack();
   let selectedId: string | null = activeLayout(workspace).pieces[0]?.id ?? null;
   let placingTypeId: string | null = null;
   let ghost: PlacedPiece | null = null;
@@ -86,39 +84,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   function pushUndo(): void {
-    undo.push({
-      scope: 'layout',
-      layoutId: layout().id,
-      layout: structuredClone(layout()),
-    });
-    if (undo.length > 40) undo.shift();
+    undo.pushLayout(layout());
   }
 
   function pushCollectionUndo(): void {
-    undo.push({ scope: 'collection', collection: structuredClone(workspace.collection) });
-    if (undo.length > 40) undo.shift();
+    undo.pushCollection(workspace.collection);
   }
 
   async function applyUndo(): Promise<void> {
-    const previous = undo.pop();
-    if (!previous) return;
-    if (previous.scope === 'collection') {
-      workspace = {
-        ...workspace,
-        revision: workspace.revision + 1,
-        collection: previous.collection,
-      };
-    } else {
-      workspace = {
-        ...workspace,
-        revision: workspace.revision + 1,
-        layouts: workspace.layouts.map((item) =>
-          item.id === previous.layoutId
-            ? { ...previous.layout, revision: item.revision + 1 }
-            : item,
-        ),
-      };
-    }
+    const next = undo.undo(workspace);
+    if (!next) return;
+    workspace = next;
     drawUi();
     await persist();
   }

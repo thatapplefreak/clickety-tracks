@@ -1,0 +1,44 @@
+import type { Collection, Layout, WorkspaceDocument } from '../layout/types';
+
+export type UndoEntry =
+  | { scope: 'layout'; layoutId: string; layout: Layout }
+  | { scope: 'collection'; collection: Collection };
+
+export class UndoStack {
+  private entries: UndoEntry[] = [];
+
+  pushLayout(layout: Layout): void {
+    this.entries.push({
+      scope: 'layout',
+      layoutId: layout.id,
+      layout: structuredClone(layout),
+    });
+    if (this.entries.length > 40) this.entries.shift();
+  }
+
+  pushCollection(collection: Collection): void {
+    this.entries.push({ scope: 'collection', collection: structuredClone(collection) });
+    if (this.entries.length > 40) this.entries.shift();
+  }
+
+  undo(doc: WorkspaceDocument): WorkspaceDocument | null {
+    const previous = this.entries.pop();
+    if (!previous) return null;
+    if (previous.scope === 'collection') {
+      return {
+        ...doc,
+        revision: doc.revision + 1,
+        collection: previous.collection,
+      };
+    }
+    return {
+      ...doc,
+      revision: doc.revision + 1,
+      layouts: doc.layouts.map((item) =>
+        item.id === previous.layoutId
+          ? { ...previous.layout, revision: item.revision + 1 }
+          : item,
+      ),
+    };
+  }
+}
