@@ -13,6 +13,7 @@ import { addTrain, setSafeRunning, setTrainOptions } from '../src/train/roster';
 import { addCatalogSet } from '../src/ui/collection-model';
 import { setTableSize } from '../src/ui/layout-ops';
 import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
+import { SHORTFALL_KEY } from '../src/ui/shortfall';
 
 // WebGL is not available here. Everything else is the real editor.
 vi.mock('../src/editor/scene', () => ({
@@ -396,6 +397,52 @@ describe('status line', () => {
     status.dataset.kind = 'error';
     app.drawUi();
     expect(status.textContent).toBe('Import failed');
+  });
+
+  const toggle = () => find<HTMLButtonElement>('[data-shortfall-toggle]');
+
+  it('minimizes the overuse warning to a count and expands it again', () => {
+    overuse();
+    const button = toggle();
+    const text = app.ui.status.querySelector('span')!;
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.getAttribute('aria-label')).toMatch(/^Minimize/);
+    expect(text.hidden).toBe(false);
+    button.focus();
+    button.click();
+    app.drawUi();
+    expect(toggle()).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(text.hidden).toBe(true);
+    expect(button.textContent).toMatch(/^\d+ short$/);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.getAttribute('aria-label')).toMatch(/^Show .*, \d+ pieces? short$/);
+    button.click();
+    expect(text.hidden).toBe(false);
+    expect(localStorage.getItem(SHORTFALL_KEY)).toBe('0');
+  });
+
+  it('stays minimized while the shortfall changes, clears and returns', () => {
+    overuse();
+    toggle().click();
+    const before = parseInt(toggle().textContent!, 10);
+    setCollection(setQuantity(app.workspace.collection, 'straight_long', 1));
+    expect(toggle().textContent).toBe(`${before - 1} short`);
+    setCollection(setQuantity(app.workspace.collection, 'straight_long', 12));
+    expect(app.ui.status.childNodes).toHaveLength(0);
+    overuse();
+    expect(toggle().textContent).toBe(`${before} short`);
+  });
+
+  it('shows other messages in full while the overuse warning is minimized', async () => {
+    overuse();
+    toggle().click();
+    await wreck();
+    expect(app.ui.status.textContent).toContain('derailed');
+    expect(app.ui.status.querySelector('button')).toBeNull();
+    click('rerail');
+    expect(toggle().textContent).toMatch(/ short$/);
   });
 });
 

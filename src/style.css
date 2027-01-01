@@ -804,6 +804,31 @@ input[type='checkbox'] {
   background: #7f4410;
 }
 
+.status[data-kind='overuse'] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.status[data-kind='overuse'][data-minimized] {
+  padding: 0;
+}
+
+.status button {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 8px;
+  background: rgb(255 255 255 / 16%);
+  color: inherit;
+  pointer-events: auto;
+}
+
+.status button:hover,
+.status button:active {
+  background: rgb(255 255 255 / 28%);
+}
+
 .wreck-badge {
   left: 12px;
   top: 56px;
@@ -1368,7 +1393,8 @@ kbd {
   }
 
   .chip,
-  .seg button {
+  .seg button,
+  .status button {
     min-height: 40px;
   }
 }
