@@ -153,6 +153,17 @@ export function toggleSwitch(doc: WorkspaceDocument, pieceId: string): Workspace
   return updatePiece(doc, pieceId, { switchState: next });
 }
 
+export function setSwitchMode(
+  doc: WorkspaceDocument,
+  pieceId: string,
+  switchMode: 'manual' | 'alternate',
+): WorkspaceDocument {
+  const layout = activeLayout(doc);
+  const piece = layout.pieces.find((item) => item.id === pieceId);
+  if (!piece?.geometry.switchable) throw new CommandError('Piece is not a switch');
+  return updatePiece(doc, pieceId, { switchMode });
+}
+
 export function closeActiveLoop(doc: WorkspaceDocument): WorkspaceDocument {
   const layout = activeLayout(doc);
   const closed = closeLoop(layout);

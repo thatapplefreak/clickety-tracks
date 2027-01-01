@@ -41,15 +41,19 @@ export function createTrainOnLayout(
   const chosen = chooseRoute(piece, startConnector.id);
   if (!chosen) return null;
   const length = routeLength(orientedRouteSegments(piece, chosen.route, false));
+  const saved = layout.trains[trainIndex];
+  const direction = saved?.direction ?? (chosen.reversed ? -1 : 1);
   return {
-    id: layout.trains[trainIndex]?.id ?? newId('train'),
+    id: saved?.id ?? newId('train'),
     pieceId: piece.id,
     routeId: chosen.route.id,
     distanceMm: chosen.reversed ? length : Math.min(length * 0.35, 40),
-    direction: chosen.reversed ? -1 : 1,
-    cars: layout.trains[trainIndex]?.cars ?? cars,
+    direction,
+    cars: saved?.cars ?? cars,
     motion: 'running',
     wreckT: 0,
+    speedMmS: saved?.speedMmS ?? 90,
+    targetSpeedMmS: saved?.speedMmS ?? 90,
   };
 }
 

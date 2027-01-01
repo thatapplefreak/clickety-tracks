@@ -42,7 +42,8 @@ export function gradeFactor(layout: Layout, train: TrainState): number {
   const ahead = poseOnTrain(layout, next);
   if (!ahead) return 1;
   const climb = ahead.z - here.z;
-  if (climb > 0.4) return 0.55;
-  if (climb < -0.4) return 1.12;
-  return 1;
+  if (Math.abs(climb) < 0.15) return 1;
+  const grade = climb / step;
+  if (grade > 0) return Math.max(0.42, 1 - grade * 1.6);
+  return Math.min(1.28, 1 - grade * 0.9);
 }
