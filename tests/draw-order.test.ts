@@ -402,11 +402,13 @@ describe('2D draw order', () => {
       y: -21,
       rotation: Math.PI / 2,
     });
+    // A new bridge also has its own lower track and base under the deck.
+    const under = ['track:lift', 'footprint'];
     const lowered = layoutOf('lift-down', [lower, loweredBridge]);
 
     draw([trainOn('lower', 108, lowered)], lowered);
-    expect(stack(0, 8)).toEqual(['lift:lift', 'train:lower', 'track:lower']);
-    expect(stack(0, -10)).toEqual(['lift:lift', 'train:lower', 'track:lower']);
+    expect(stack(0, 8)).toEqual(['lift:lift', 'train:lower', 'track:lower', ...under]);
+    expect(stack(0, -10)).toEqual(['lift:lift', 'train:lower', 'track:lower', ...under]);
 
     // A train crossing the lowered lifting bridge is drawn on top of its span.
     draw([trainOn('lift', 129, lowered), trainOn('lower', 108, lowered)], lowered);
@@ -415,14 +417,15 @@ describe('2D draw order', () => {
       'lift:lift',
       'train:lower',
       'track:lower',
+      ...under,
     ]);
 
     // Raising the span pulls it back toward the hinge (y = -41..-2.5), exposing the gap at y = +8
     // while keeping the overhanging raised span over the lower train at y = -10.
     const raised = layoutOf('lift-up', [lower, { ...loweredBridge, raised: true }]);
     draw([trainOn('lower', 108, raised)], raised);
-    expect(stack(0, 8)).toEqual(['train:lower', 'track:lower']);
-    expect(stack(0, -10)).toEqual(['lift:lift', 'train:lower', 'track:lower']);
+    expect(stack(0, 8)).toEqual(['train:lower', 'track:lower', ...under]);
+    expect(stack(0, -10)).toEqual(['lift:lift', 'train:lower', 'track:lower', ...under]);
   });
 
   it('draws a train over the track it is on, up a ramp and across its joints', () => {
