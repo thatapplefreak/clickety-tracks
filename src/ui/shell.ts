@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { OBJECT_PRESETS } from '../layout/objects';
 import { trainStatus } from '../train/roster';
 import { safeRunningToggle, trainOptionControls, uncoupleButton } from './train-options';
@@ -221,6 +223,9 @@ export function mountShell(root: HTMLElement): EditorDom {
       button('open-suggest', 'Suggest'),
       button('help', 'Shortcuts'),
       button('settings', 'Settings'),
+      legalLink('Privacy', 'privacy/'),
+      legalLink('Terms', 'terms/'),
+      legalLink('Licenses', 'licenses/'),
       legalLink('Legal'),
     ],
     'more-tools',

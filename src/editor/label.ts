@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 const MIN_WIDTH_PX = 192;
 const HEIGHT_PX = 48;
 const PADDING_PX = 16;

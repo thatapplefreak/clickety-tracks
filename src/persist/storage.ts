@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { parseWorkspace, serializeWorkspace } from '../layout/document';
 import type { WorkspaceDocument } from '../layout/types';
 import { MAX_IMPORT_BYTES } from '../layout/document';

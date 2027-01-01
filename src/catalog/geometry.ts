@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { getPieceType, tryGetPieceType } from './catalog';
 import type { PieceType, Underpass } from './types';
 import type { PieceGeometry, PlacedPiece } from '../layout/types';

@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 /**
  * Canonical 40 mm wooden railway geometry used by the catalog.
  *

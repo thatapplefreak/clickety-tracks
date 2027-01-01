@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
 import { geometryOf, underpassOf } from '../catalog/geometry';
 import { routeLength, sampleCenterline } from '../geometry/paths';

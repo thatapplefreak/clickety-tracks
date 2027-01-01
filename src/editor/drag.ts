@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { restsOnRiser } from '../layout/elevation';
 import { applySnap, findSnap } from '../layout/snap';
 import type { Layout, PlacedPiece } from '../layout/types';

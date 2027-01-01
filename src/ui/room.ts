@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 /**
  * Parts of the layout depend on how wide the system font draws its text, which no fixed
  * breakpoint can know. These measure it, and the stylesheet uses the result.

@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { UndoStack, type UndoEntry } from '../commands/undo';
 import type { Collection, Layout, WorkspaceDocument } from '../layout/types';
 

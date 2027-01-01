@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 /**
  * Public catalog API for the UI collection-by-product panel and for MCP.
  *

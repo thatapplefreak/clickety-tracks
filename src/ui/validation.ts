@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { validateLayout, type LayoutIssue } from '../layout/validate';
 import type { Collection, Layout } from '../layout/types';
 

@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { CATALOG, listPieceTypes } from '../catalog/catalog';
 import type { PieceCategory, PieceType } from '../catalog/types';
 import { quantityOf, usedCounts } from '../layout/collection';
