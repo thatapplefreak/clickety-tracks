@@ -346,14 +346,14 @@ function keepV1Connections(raw: unknown, pieces: PlacedPiece[]): Layout['connect
 
 export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocument {
   if (byteLength !== undefined && byteLength > MAX_IMPORT_BYTES) {
-    throw new Error(`Import is larger than ${MAX_IMPORT_BYTES} bytes`);
+    throw new Error(`This file is larger than ${MAX_IMPORT_BYTES / 1_000_000} MB.`);
   }
   if (!raw || typeof raw !== 'object') {
-    throw new Error('Workspace JSON must be an object');
+    throw new Error('This file is not a Clickety Tracks workspace.');
   }
   const doc = raw as Record<string, unknown>;
   if (doc.format !== 'train-table-builder') {
-    throw new Error('Unsupported workspace format');
+    throw new Error('This file is not a Clickety Tracks workspace.');
   }
   if (doc.version === 1) {
     return migrateV1(doc);
