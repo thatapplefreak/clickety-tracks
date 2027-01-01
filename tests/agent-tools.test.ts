@@ -186,7 +186,7 @@ describe('pasted layouts', () => {
     ['{"name": "x"}', 'needs a "pieces" list'],
     ['{"pieces": [{"typeId": "rocket", "x": 0, "y": 0}]}', 'unknown typeId "rocket"'],
     ['{"pieces": [{"typeId": "curve_large", "y": 0}]}', 'pieces[0].x: '],
-    ['{"format": "other"}', 'Unsupported workspace format'],
+    ['{"format": "other"}', 'This file is not a Clickety Tracks workspace'],
   ])('refuses %s', (text, message) => {
     expect(() => load(text)).toThrow(message);
   });
