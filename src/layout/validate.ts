@@ -50,7 +50,8 @@ export function validateLayout(layout: Layout, collection?: Collection): LayoutI
   }
 
   for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
-    if (gradeSeparated(pieces.get(pair.a.pieceId)!, pieces.get(pair.b.pieceId)!)) continue;
+    if (gradeSeparated(pieces.get(pair.a.pieceId)!, pieces.get(pair.b.pieceId)!))
+      continue;
     issues.push({
       code: 'gender_mismatch',
       message: `Two ${pair.a.gender} ends need an adapter`,
@@ -133,8 +134,10 @@ function joined(a: PlacedPiece, b: PlacedPiece): boolean {
     bEnds.some(
       (right) =>
         gendersMate(left, right) &&
-        Math.hypot(left.position.x - right.position.x, left.position.y - right.position.y) <
-          4 &&
+        Math.hypot(
+          left.position.x - right.position.x,
+          left.position.y - right.position.y,
+        ) < 4 &&
         Math.abs(left.z - right.z) < 4,
     ),
   );
