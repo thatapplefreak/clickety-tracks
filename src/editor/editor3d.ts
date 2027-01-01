@@ -1,5 +1,5 @@
+import { dropPiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
-import { rebuildConnections } from '../layout/connections';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { carryPiece, dragPiece } from './drag';
@@ -43,16 +43,9 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       app.dragging = null;
       // A click without a move must not drop an unsupported piece.
       if (!dragged) return;
-      const layout = app.layout();
-      const pieces = dragPiece(layout, id, dragged.x, dragged.y, z);
+      const pieces = dragPiece(app.layout(), id, dragged.x, dragged.y, z);
       dragged = null;
-      void app.commit(
-        replaceActiveLayout(app.workspace, {
-          ...layout,
-          pieces,
-          connections: rebuildConnections(pieces),
-        }),
-      );
+      void app.commit(dropPiece(app.workspace, id, pieces));
     },
     snapsAt: (x, y, z) =>
       app.placingTypeId !== null &&
