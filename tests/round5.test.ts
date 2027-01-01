@@ -108,6 +108,19 @@ describe('round 5 elevation and validation', () => {
     ).toBe(true);
   });
 
+  it('names the piece in a shortfall message instead of its type id', () => {
+    const piece = makePlacedPiece('curve_large', { id: 'curve', x: 0, y: 0 });
+    const layout: Layout = { ...emptyLayout('Short'), pieces: [piece], connections: [] };
+    const shortfall = validateLayout(layout, emptyCollection()).find(
+      (issue) => issue.code === 'shortfall',
+    );
+    expect(shortfall).toMatchObject({
+      message: 'Large curve uses 1 but owns 0',
+      typeId: 'curve_large',
+      pieceId: 'curve',
+    });
+  });
+
   it('flags an elevated straight that has no riser support', () => {
     const piece = makePlacedPiece('straight_medium', { id: 'high', x: 0, y: 0, z: 64 });
     const layout: Layout = { ...emptyLayout('High'), pieces: [piece], connections: [] };
