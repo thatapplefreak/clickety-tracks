@@ -34,7 +34,7 @@ mcp/
 
 ## Data model
 
-Placed pieces store a frozen geometry snapshot, a 3D pose (`x/y/z`, rotation, pitch, flip), and optional switch state. Connections are stored explicitly and record residual flex. A layout also stores table size, scene objects, and train definitions. Live train pose stays in editor memory.
+Placed pieces store a frozen geometry snapshot, a 3D pose (`x/y/z`, rotation, pitch, flip), optional switch state, and `raised` on a lifting bridge that is up. Connections are stored explicitly and record residual flex. A layout also stores table size, scene objects, and train definitions. Live train pose stays in editor memory.
 
 Collection products can carry brand, SKU, variant, and measured dimensions mapped to generic geometry.
 
@@ -85,6 +85,7 @@ Each frame, `driveTrain` in `src/train/sim.ts` walks the track ahead and picks a
 - **Stations.** A train stops near the end of station track for 3 seconds. Station pieces joined end to end are one stop.
 - **Speed.** Slow is 45 mm/s, normal 90, fast 150. Trains ease up and down, and brake for stations, waits, and buffers.
 - **Switches.** `TrainDef.routing` is `set` (follow the switch), `alternate`, or `random`. The last two throw the switch as the train reaches it, and skip a branch that only leads to a buffer or an open end.
+- **Lifting bridge.** `PlacedPiece.raised` says where the bridge should be, and is left out when it is down. `BridgeLifts` (`src/train/lifts.ts`) holds how far up it is now, which is not saved. Both views draw from it, and a bridge counts as open until it is all the way down. An open bridge is a gap in the track (`src/train/gap.ts`): a train runs off the edge and derails as at an open end, and one with any vehicle over the span when it rises derails too. With safe running on, a train stops 15 mm short and waits.
 - **Safe running.** `Layout.safeRunning` is off by default. When on, a train waits for any piece another train stands on or is cleared for, and waits before a switch or crossing if a train is coming the other way on the track beyond. A self-routing train takes the free branch of a siding. Two trains already facing each other on one track both stop and stay there. Wrecks and loose cars also hold their track.
 - **Coupling.** A train at 60 mm/s or less that runs into the back of a standing train couples to it; a faster one crashes. Cars with no engine can be met from either end. `uncoupleTrain` splits off the last vehicle, which rolls to a stop.
 
