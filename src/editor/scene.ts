@@ -115,7 +115,7 @@ export class TrackScene {
     }
     this.panX = (minX + maxX) / 2;
     this.panY = (minY + maxY) / 2;
-    this.viewHeight = Math.max(420, (maxY - minY) * 1.8, (maxX - minX) * 1.2);
+    this.viewHeight = Math.max(280, (maxY - minY) * 1.25, (maxX - minX) * 0.85);
     this.resize();
   }
 
@@ -174,21 +174,17 @@ export class TrackScene {
   }
 
   private syncTrack(layout: Layout, selectedId: string | null): void {
-    const key = JSON.stringify({
-      selectedId,
-      connections: layout.connections.map((connection) => connection.id),
-      pieces: layout.pieces.map((piece) => [
-        piece.id,
-        piece.x,
-        piece.y,
-        piece.z,
-        piece.rotation,
-        piece.flipped,
-        piece.switchState,
-      ]),
-      objects: layout.objects,
-      table: layout.table,
-    });
+    let poseHash = layout.revision + layout.objects.length;
+    for (const piece of layout.pieces) {
+      poseHash =
+        (poseHash * 33 +
+          piece.x +
+          piece.y * 3 +
+          piece.rotation * 10 +
+          (piece.flipped ? 1 : 0)) %
+        1_000_000_007;
+    }
+    const key = `${layout.id}:${selectedId ?? ''}:${poseHash}:${layout.connections.length}`;
     if (key === this.lastTrackKey) return;
     this.lastTrackKey = key;
     this.clear(this.trackRoot);
@@ -389,7 +385,7 @@ function drawEnd(
   const hx = Math.cos(connector.heading);
   const hy = Math.sin(connector.heading);
   if (connector.gender === 'male') {
-    const neckLen = joined ? PEG_LENGTH_MM * 0.35 : PEG_LENGTH_MM * 0.7;
+    const neckLen = joined ? PEG_LENGTH_MM * 0.55 : PEG_LENGTH_MM;
     const neck = outlinedRect(neckLen, PEG_NECK_MM + 1.5, PEG);
     neck.position.set(
       connector.position.x + hx * (neckLen * 0.45),
@@ -398,7 +394,7 @@ function drawEnd(
     );
     neck.rotation.z = connector.heading;
     const peg = outlinedCircle(PEG_DIAMETER_MM / 2 + 0.6, PEG);
-    const pegOut = joined ? 3.2 : PEG_LENGTH_MM * 0.85;
+    const pegOut = joined ? 4.5 : PEG_LENGTH_MM;
     peg.position.set(
       connector.position.x + hx * pegOut,
       connector.position.y + hy * pegOut,
@@ -412,8 +408,8 @@ function drawEnd(
     );
     const rim = new THREE.Mesh(
       new THREE.RingGeometry(
-        SOCKET_DIAMETER_MM / 2 - 1.4,
-        SOCKET_DIAMETER_MM / 2 + 1.6,
+        SOCKET_DIAMETER_MM / 2 - 0.6,
+        SOCKET_DIAMETER_MM / 2 + 2.4,
         20,
       ),
       new THREE.MeshBasicMaterial({ color: SOCKET, side: THREE.DoubleSide }),
