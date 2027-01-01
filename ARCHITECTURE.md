@@ -65,7 +65,7 @@ Ramp connectors store z and pitch. A descending ramp is the same piece flipped: 
 
 ## 3D view
 
-**3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Orbit, pan, and zoom use OrbitControls. Pieces can be selected, moved, snap-placed, rotated, and deleted in 3D through the shared command layer. Topple animation follows `TrainState.motion` and `WreckPose`, and uses derail/crash impact speed when the host passes simulation events.
+**3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Orbit, pan, and zoom use OrbitControls. Pieces can be selected, moved, snap-placed, rotated, and deleted in 3D through the shared command layer. Topple animation follows `TrainState.motion` and `WreckPose`, and uses derail/crash impact speed when the host passes simulation events. A toppled vehicle comes to rest on the table beside table-level track, or on top of the piece when the track is elevated (`src/render3d/topplePose.ts`).
 
 Engines are generic blocks with a plain grey front. No faces, logos, or brand marks.
 

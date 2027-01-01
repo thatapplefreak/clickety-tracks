@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { consistPoses, poseOnTrain, type PathHistory } from '../train/follower';
+import { consistPoses, type PathHistory } from '../train/follower';
 import type { Layout, PlacedPiece, TrainState } from '../layout/types';
 import { pieceToMesh } from './coords';
-import { rampPitch } from './elevation';
-import { ghostMaterial, selectMaterial } from './materials';
+import { CAR_RED, ENGINE_BLUE, ghostMaterial, selectMaterial } from './materials';
 import {
   hitPiece,
   hitPlane,
@@ -29,7 +28,8 @@ import {
   type ImpactMemory,
   type ViewSimEvent,
 } from './events';
-import { applyConsistPose, createCarMesh, createEngineMesh } from './trainMesh';
+import { applyConsistPose, applyToppledPose, syncVehicleMeshes } from './trainMesh';
+import { vehiclePitches } from './vehiclePitch';
 
 export interface DrawnTrain {
   train: TrainState;
@@ -226,56 +226,50 @@ export class TrackView3D {
   }
 
   private syncTrains(layout: Layout, trains: DrawnTrain[]): void {
-    const needed = trains.reduce((sum, item) => sum + item.train.cars.length, 0);
-    while (this.trainRoot.children.length > needed) {
-      const child = this.trainRoot.children[this.trainRoot.children.length - 1]!;
-      this.trainRoot.remove(child);
+    const drawn = trains.flatMap((item) => {
+      this.trackImpact(item.train);
+      const wrecked = isWrecked(item.train);
+      const pitches = wrecked ? [] : vehiclePitches(layout, item.train, item.history);
+      return consistPoses(layout, item.train, item.history).map((pose, index) => ({
+        train: item.train,
+        pose,
+        wrecked,
+        pitch: pitches[index] ?? 0,
+        color: pose.kind === 'engine' ? (item.color ?? ENGINE_BLUE) : CAR_RED,
+      }));
+    });
+    const meshes = syncVehicleMeshes(
+      this.trainRoot,
+      drawn.map(({ train, pose, color }) => ({
+        trainId: train.id,
+        kind: pose.kind,
+        color,
+      })),
+    );
+    drawn.forEach(({ train, pose, wrecked, pitch }, index) => {
+      const mesh = meshes[index]!;
+      mesh.userData.wreckAt = wrecked ? { x: pose.x, y: pose.y } : null;
+      if (!wrecked) {
+        applyConsistPose(mesh, { ...pose, pitch });
+        return;
+      }
+      const roll = applyImpactToRoll(pose.roll ?? 0, this.impacts.get(train.id));
+      applyToppledPose(mesh, { ...pose, roll }, layout);
+    });
+  }
+
+  private trackImpact(train: TrainState): void {
+    if (!isWrecked(train)) {
+      this.impacts.delete(train.id);
+      return;
     }
-    let index = 0;
-    for (const item of trains) {
-      const poses = consistPoses(layout, item.train, item.history);
-      const pitch = trainPitch(layout, item.train);
-      const motionNow = item.train.motion ?? 'running';
-      if (
-        (motionNow === 'derailing' || motionNow === 'crashing') &&
-        !this.impacts.has(item.train.id)
-      ) {
-        const origin = item.train.wreck?.[0];
-        if (origin) {
-          this.impacts.set(item.train.id, {
-            speedMmS: 90,
-            heading: origin.heading,
-            kind: motionNow === 'crashing' ? 'crash' : 'derail',
-          });
-        }
-      }
-      if (motionNow === 'running' || motionNow === 'stopped') {
-        this.impacts.delete(item.train.id);
-      }
-      for (const pose of poses) {
-        let group = this.trainRoot.children[index] as THREE.Group | undefined;
-        const color = pose.kind === 'engine' ? (item.color ?? 0x3d6ea8) : 0xc45c4a;
-        const stamp = `${item.train.id}:${pose.kind}:${color}`;
-        if (!group || group.userData.stamp !== stamp) {
-          if (group) this.trainRoot.remove(group);
-          group = pose.kind === 'engine' ? createEngineMesh(color) : createCarMesh(color);
-          group.userData.stamp = stamp;
-          this.trainRoot.add(group);
-        }
-        const memory = this.impacts.get(item.train.id);
-        const motion = item.train.motion ?? 'running';
-        const roll =
-          motion === 'derailing' || motion === 'crashing' || motion === 'toppled'
-            ? applyImpactToRoll(pose.roll ?? 0, memory)
-            : (pose.roll ?? 0);
-        applyConsistPose(group, {
-          ...pose,
-          roll,
-          pitch: roll ? 0 : pitch,
-        });
-        index += 1;
-      }
-    }
+    const origin = train.wreck?.[0];
+    if (train.motion === 'toppled' || !origin || this.impacts.has(train.id)) return;
+    this.impacts.set(train.id, {
+      speedMmS: 90,
+      heading: origin.heading,
+      kind: train.motion === 'crashing' ? 'crash' : 'derail',
+    });
   }
 
   private bindEditor(): void {
@@ -353,16 +347,9 @@ function applyPieceTransform(group: THREE.Group, piece: PlacedPiece): void {
   group.rotation.z = pose.pitch;
 }
 
-function trainPitch(layout: Layout, train: TrainState): number {
+function isWrecked(train: TrainState): boolean {
   const motion = train.motion ?? 'running';
-  if (motion !== 'running' && motion !== 'stopped') return 0;
-  const piece = layout.pieces.find((item) => item.id === train.pieceId);
-  if (!piece) return 0;
-  const pitch = rampPitch(piece);
-  if (Math.abs(pitch) < 1e-4) return piece.pitch;
-  const pose = poseOnTrain(layout, train);
-  if (!pose) return 0;
-  return train.direction > 0 ? pitch : -pitch;
+  return motion === 'derailing' || motion === 'crashing' || motion === 'toppled';
 }
 
 function layoutKey(layout: Layout, selectedId: string | null): string {
