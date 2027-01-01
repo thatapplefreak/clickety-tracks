@@ -58,6 +58,8 @@ export class EditorRuntime {
   selectedId: string | null;
   placingTypeId: string | null = null;
   ghost: PlacedPiece | null = null;
+  /** Height of the joint the ghost was last aimed at, if the view knew it. */
+  ghostAimZ: number | undefined;
   snapOk = false;
   playing = true;
   speedMmS = 90;
@@ -260,6 +262,7 @@ export class EditorRuntime {
   }
 
   placeGhost(world: GhostTarget): void {
+    this.ghostAimZ = world.z;
     if (!this.placingTypeId) {
       this.ghost = null;
       this.snapOk = false;

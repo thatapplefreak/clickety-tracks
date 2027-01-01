@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceLayout } from '../src/commands/workspace';
+import { createEditor3D } from '../src/editor/editor3d';
 import { EditorRuntime } from '../src/editor/runtime';
 import { quantityOf, setQuantity } from '../src/layout/collection';
 import { emptyLayout } from '../src/layout/document';
@@ -184,6 +185,44 @@ describe('train panel', () => {
     expect(render).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledTimes(2);
     expect(slider.isConnected).toBe(true);
+  });
+});
+
+describe('F while placing over stacked track', () => {
+  const pressF = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' }));
+
+  async function aimAt(typeId: string, x: number, z: number): Promise<void> {
+    await app.commit(
+      replaceLayout(app.workspace, {
+        ...emptyLayout('Stacked'),
+        pieces: [
+          makePlacedPiece('straight_long', { id: 'low', x: 0, y: 0 }),
+          makePlacedPiece('straight_long', { id: 'high', x: 0, y: 0, z: 64 }),
+        ],
+      }),
+      true,
+    );
+    app.placingTypeId = typeId;
+    createEditor3D(app).hoverPlace(x, 2, z);
+  }
+
+  it.each([64, 0])('keeps a straight at the %i mm joint it was aimed at', async (z) => {
+    await aimAt('straight_long', 218, z);
+    expect(app.ghost).toMatchObject({ flipped: false, z });
+    pressF();
+    expect(app.ghost).toMatchObject({ flipped: true, z });
+    expect(app.snapOk).toBe(true);
+  });
+
+  it('keeps a ramp at the upper joint when its own height changes', async () => {
+    await aimAt('ramp_ascending', 218, 64);
+    const before = app.ghost!;
+    expect(before.z).toBe(64);
+    pressF();
+    // Its high end is now at the joint, so the ramp itself is at table height.
+    expect(app.ghost).toMatchObject({ flipped: true, z: 0 });
+    pressF();
+    expect(app.ghost).toMatchObject({ flipped: false, z: 64 });
   });
 });
 
