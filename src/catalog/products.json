@@ -305,6 +305,43 @@
       "aliases": ["Thomas turntable", "8 inch turntable", "round-about turntable"]
     },
     {
+      "id": "thomas.lc99112",
+      "maker": "Thomas Wooden Railway",
+      "name": "2 Bumpers and 2 Signs",
+      "itemNumber": "LC99112",
+      "typeId": "buffer_stop",
+      "wikiUrl": "https://ttte.fandom.com/wiki/Wooden_Railway_(1992)",
+      "aliases": ["Thomas bumpers", "2 bumpers 2 signs"]
+    },
+    {
+      "id": "thomas.lc99207",
+      "maker": "Thomas Wooden Railway",
+      "name": "Cross Track with 2 Warning Signs",
+      "itemNumber": "LC99207",
+      "typeId": "crossing",
+      "wikiUrl": "https://ttte.fandom.com/wiki/Wooden_Railway_(1992)",
+      "aliases": ["Thomas cross track", "cross track 2 warning signs"]
+    },
+    {
+      "id": "thomas.lc99214",
+      "maker": "Thomas Wooden Railway",
+      "name": "Track Adapters",
+      "itemNumber": "LC99214",
+      "typeId": "adapter_male_male",
+      "wikiUrl": "https://ttte.fandom.com/wiki/Wooden_Railway_(1992)",
+      "aliases": ["Thomas track adapters", "track adaptors"],
+      "notes": "Pack includes male-male and female-female adapters. Resolve a named female piece to adapter_female_female."
+    },
+    {
+      "id": "thomas.fisher.bcg12",
+      "maker": "Fisher-Price",
+      "name": "Small Curve Track Pack",
+      "itemNumber": "BCG12",
+      "typeId": "curve_small",
+      "wikiUrl": "https://ttte.fandom.com/wiki/Wooden_Railway_(1992)",
+      "aliases": ["Fisher-Price small curve", "BCG12 curve pack"]
+    },
+    {
       "id": "thomas.fisher.ycl",
       "maker": "Fisher-Price",
       "name": "Wooden Railway Switch Track Pack",
