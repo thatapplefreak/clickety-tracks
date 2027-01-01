@@ -174,6 +174,8 @@ function matchSet(
     }
   }
   if (!best || best.score < 0.86) return undefined;
+  // Two makers can sell a set under one name, so an exact tie names neither.
+  if (second === best.score) return undefined;
   if (second > 0 && best.score - second < 0.08 && best.score < 0.95) return undefined;
   return best;
 }

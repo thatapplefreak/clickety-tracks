@@ -129,6 +129,14 @@ function validateSetEntry(
   errors.push(...validateWikiUrl(set.wikiUrl, prefix));
   errors.push(...validateAliases(set.aliases, prefix));
   errors.push(...bannedFields(set, prefix));
+  if (set.unconfirmed !== undefined && typeof set.unconfirmed !== 'boolean') {
+    errors.push(`${prefix}.unconfirmed must be true or false when present`);
+  }
+  if (set.unconfirmed === true) {
+    if (typeof set.notes !== 'string' || set.notes.trim() === '') {
+      errors.push(`${prefix}.notes must say what is unconfirmed`);
+    }
+  }
   if (!Array.isArray(set.pieces) || set.pieces.length === 0) {
     errors.push(`${prefix}.pieces must be a non-empty array`);
     return errors;

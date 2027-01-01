@@ -5,7 +5,7 @@ import {
   listCatalogSets,
   parseCollectionPaste,
 } from '../src/catalog/api';
-import { matchCatalogQuery } from '../src/catalog/match';
+import { matchCatalogQuery, normalizeQuery } from '../src/catalog/match';
 import { listCatalogProducts, validateProductFile } from '../src/catalog/products';
 import { validateCatalog } from '../src/catalog/validate';
 import raw from '../src/catalog/products.json';
@@ -167,6 +167,109 @@ describe('catalog', () => {
     for (const text of ['4 curve', '2 straight', 'switch', 'bridge', 'track']) {
       const { matched } = parseCollectionPaste(text);
       expect(matched.filter((row) => row.setId)).toEqual([]);
+    }
+  });
+
+  it('maps every set to known pieces and links its source', () => {
+    const sets = listCatalogSets();
+    expect(sets.length).toBeGreaterThanOrEqual(60);
+    for (const set of sets) {
+      expect(set.wikiUrl, set.id).toMatch(/^https:\/\//);
+      for (const piece of expandCatalogSet(set.id)) {
+        expect(getPieceType(piece.typeId).id).toBe(piece.typeId);
+        expect(piece.quantity).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('finds each set by its maker and item number', () => {
+    const productNumbers = listCatalogProducts().map((product) => product.itemNumber);
+    for (const set of listCatalogSets()) {
+      // These numbers also name single products, so the lookup may not pick the set.
+      if (productNumbers.some((number) => set.itemNumber.includes(number))) continue;
+      for (const query of [`${set.maker} ${set.itemNumber}`, set.itemNumber]) {
+        const { matched } = parseCollectionPaste(query);
+        expect(matched[0]?.setId, query).toBe(set.id);
+      }
+    }
+  });
+
+  it("does not use another set's item number as an alias", () => {
+    const sets = listCatalogSets();
+    for (const set of sets) {
+      const aliases = (set.aliases ?? []).map(normalizeQuery);
+      for (const other of sets) {
+        if (other.id === set.id) continue;
+        expect(aliases, `${set.id} / ${other.id}`).not.toContain(
+          normalizeQuery(other.itemNumber),
+        );
+      }
+    }
+  });
+
+  it('leaves a set name shared by two makers unmatched until the maker is given', () => {
+    for (const name of ['Classic Figure 8 Set', 'Classic Figure-8 Set']) {
+      const { matched, unmatched } = parseCollectionPaste(name);
+      expect(matched).toEqual([]);
+      expect(unmatched).toHaveLength(1);
+      expect(parseCollectionPaste(name, 'BRIO').matched[0]?.setId).toBe('brio.33028');
+      expect(parseCollectionPaste(name, 'Thomas').matched[0]?.setId).toBe(
+        'thomas.lc09802',
+      );
+      expect(parseCollectionPaste(`BRIO ${name}`).matched[0]?.setId).toBe('brio.33028');
+    }
+  });
+
+  it('marks sets whose source leaves a size or switch hand open', () => {
+    const sets = new Map(listCatalogSets().map((set) => [set.id, set]));
+    for (const id of [
+      'hape.e3777',
+      'thomas.lc99101',
+      'thomas.lc99402',
+      'thomas.lc99511',
+    ]) {
+      expect(sets.get(id)?.unconfirmed, id).toBe(true);
+    }
+  });
+
+  it('requires a note on a set marked unconfirmed', () => {
+    const set = {
+      id: 'example.pack',
+      maker: 'Example',
+      name: 'Pack',
+      itemNumber: 'EX-2',
+      pieces: [{ typeId: 'straight_medium', quantity: 2 }],
+      unconfirmed: true,
+    };
+    const check = (entry: object) =>
+      validateProductFile({ version: 1, products: [], sets: [entry] });
+    expect(check(set)).toEqual(['sets[0].notes must say what is unconfirmed']);
+    expect(check({ ...set, notes: 'Sizes are not given.' })).toEqual([]);
+    expect(check({ ...set, unconfirmed: 'yes' })).toHaveLength(1);
+  });
+
+  it('does not take a plain piece description for a boxed set', () => {
+    for (const text of [
+      'curved track',
+      'straight track',
+      '6 inch curved track',
+      '3.5 inch curved track',
+      '2 inch straight',
+      'long curve',
+      'long straight',
+      'short curve',
+      'switch track',
+      'ascending track',
+      'cross track',
+      't switch',
+      'curved switch',
+      'suspension bridge',
+    ]) {
+      const { matched } = parseCollectionPaste(text);
+      expect(
+        matched.filter((row) => row.setId),
+        text,
+      ).toEqual([]);
     }
   });
 
