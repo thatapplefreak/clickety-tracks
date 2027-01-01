@@ -36,6 +36,7 @@ import { ghostPose, type GhostTarget } from './ghost';
 import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
+import { selectedObject } from './objects';
 import { bindTrainControls } from './train-controls';
 import { createEditor3D } from './editor3d';
 
@@ -268,9 +269,11 @@ export class EditorRuntime {
 
   async commit(next: WorkspaceDocument, refit = false): Promise<void> {
     this.workspace = next;
-    this.selectedId = this.layout().pieces.some((piece) => piece.id === this.selectedId)
-      ? this.selectedId
-      : (this.layout().pieces[0]?.id ?? null);
+    if (!this.selectedPiece() && !selectedObject(this)) {
+      // What was selected went. Selecting something else would let a held or repeated
+      // Delete take more off the table.
+      this.selectedId = null;
+    }
     if (refit || this.trains.length === 0) {
       this.refreshTrain();
     } else {
@@ -347,19 +350,18 @@ export class EditorRuntime {
   async commitGhost(): Promise<void> {
     if (!this.ghost || !this.placingTypeId) return;
     this.pushUndo();
-    await this.commit(
-      placePiece(
-        this.workspace,
-        this.placingTypeId,
-        this.ghost.x,
-        this.ghost.y,
-        this.ghost.rotation,
-        this.ghost.flipped,
-        this.ghost.z,
-      ),
+    const next = placePiece(
+      this.workspace,
+      this.placingTypeId,
+      this.ghost.x,
+      this.ghost.y,
+      this.ghost.rotation,
+      this.ghost.flipped,
+      this.ghost.z,
     );
-    this.selectedId =
-      this.layout().pieces[this.layout().pieces.length - 1]?.id ?? this.selectedId;
+    // Selected before the commit, which draws the inspector.
+    this.selectedId = currentLayout(next).pieces.at(-1)?.id ?? this.selectedId;
+    await this.commit(next);
   }
 
   async reloadMcpFile(): Promise<void> {
@@ -404,6 +406,7 @@ export class EditorRuntime {
       workspace: this.workspace,
       layout: this.layout(),
       selected: this.selectedPiece(),
+      selectedObject: selectedObject(this),
       placingTypeId: this.placingTypeId,
       placingObjectId: this.placingObjectId,
       view3d: this.view3d,

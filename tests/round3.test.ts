@@ -64,6 +64,8 @@ describe('round 3 simulation', () => {
     const layout = buildOvalLayout();
     expect(insideTable(layout, 0, 0)).toBe(true);
     expect(() => placeObject(layout, 'station', 5000, 0)).toThrow(/outside/);
-    expect(placeObject(layout, 'station', 40, 40).objects).toHaveLength(1);
+    expect(placeObject(layout, 'station', 40, 40).objects).toHaveLength(
+      layout.objects.length + 1,
+    );
   });
 });

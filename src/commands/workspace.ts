@@ -34,7 +34,7 @@ function touch(layout: Layout, pieces: PlacedPiece[]): Layout {
     ...layout,
     revision: layout.revision + 1,
     pieces,
-    connections: rebuildConnections(pieces),
+    connections: rebuildConnections(pieces, layout.connections),
   };
 }
 
@@ -141,12 +141,16 @@ export function updatePiece(
   );
 }
 
-/** Finish dragging a piece. `pieces` is the layout with it in its new place. */
+/**
+ * Finish dragging a piece. `pieces` is the layout with it in its new place. A table
+ * object has no ends to join, so dropping one changes nothing more.
+ */
 export function dropPiece(
   doc: WorkspaceDocument,
   pieceId: string,
   pieces = activeLayout(doc).pieces,
 ): WorkspaceDocument {
+  if (!pieces.some((piece) => piece.id === pieceId)) return doc;
   return replaceActiveLayout(doc, settle(activeLayout(doc), pieces, pieceId));
 }
 

@@ -217,7 +217,6 @@ describe('auto-connect after a 2D drag', () => {
       commit: (next: WorkspaceDocument) => (app.workspace = next),
       scene: {
         screenToWorld: (x: number, y: number) => ({ x, y }),
-        hitPiece: (layout: Layout) => layout.pieces.at(-1),
       },
       ui: {
         canvas: {

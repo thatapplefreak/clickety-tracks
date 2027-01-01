@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pickAt, pieceAt } from '../src/editor/pick';
 import { TrackScene } from '../src/editor/scene';
 import { withRebuiltConnections } from '../src/layout/connections';
 import { emptyLayout } from '../src/layout/document';
+import { placeObject } from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
 import { buildOverUnderLayout, buildRampDemoLayout } from '../src/layout/samples';
 import type { TrainState } from '../src/layout/types';
@@ -155,9 +157,49 @@ describe('2D draw order', () => {
     expect((top.material as THREE.Material).opacity).toBe(0.55);
   });
 
+  it('draws and picks an object over track on the table but under a bridge deck', () => {
+    const shown = placeObject(layout, 'station', 0, 0);
+    const station = shown.objects.at(-1)!;
+    draw([], shown);
+    expect(stack(3, 3)).toEqual([
+      `track:${bridge.id}`,
+      `object:${station.id}`,
+      'track:lower',
+    ]);
+    expect(pickAt(shown, 3, 3)).toEqual({ piece: bridge });
+    expect(stack(35, 3)).toEqual([`object:${station.id}`, 'track:lower']);
+    expect(pickAt(shown, 35, 3)).toEqual({ object: station });
+    draw([trainOn('lower')], shown);
+    expect(stack(3, 3).slice(0, 3)).toEqual([
+      `track:${bridge.id}`,
+      'train:lower',
+      `object:${station.id}`,
+    ]);
+  });
+
+  it('draws and picks an object by its height where a ramp climbs past it', () => {
+    const climb = buildRampDemoLayout();
+    const ramp = climb.pieces.find((piece) => piece.typeId === 'ramp_ascending')!;
+    for (const [along, rampOnTop] of [
+      [-90, false],
+      [60, true],
+    ] as const) {
+      const x = ramp.x + along;
+      const shown = placeObject(climb, 'tree', x, ramp.y);
+      draw([], shown);
+      const tree = shown.objects.at(-1)!;
+      expect(stack(x + 1, ramp.y + 3)[0]).toBe(
+        rampOnTop ? `track:${ramp.id}` : `object:${tree.id}`,
+      );
+      expect(pickAt(shown, x + 1, ramp.y + 3)).toEqual(
+        rampOnTop ? { piece: ramp } : { object: tree },
+      );
+    }
+  });
+
   it('picks the track on top where two cross', () => {
-    expect(scene.hitPiece(layout, 12, 2)?.id).toBe(bridge.id);
-    expect(scene.hitPiece(layout, 60, 2)?.id).toBe('lower');
+    expect(pieceAt(layout.pieces, 12, 2)?.id).toBe(bridge.id);
+    expect(pieceAt(layout.pieces, 60, 2)?.id).toBe('lower');
     const flat = withRebuiltConnections({
       ...emptyLayout('Flat'),
       pieces: [
@@ -165,7 +207,7 @@ describe('2D draw order', () => {
         makePlacedPiece('straight_long', { id: 'b', x: 0, y: 30 }),
       ],
     });
-    expect(scene.hitPiece(flat, 0, 12)?.id).toBe('a');
-    expect(scene.hitPiece(flat, 0, 18)?.id).toBe('b');
+    expect(pieceAt(flat.pieces, 0, 12)?.id).toBe('a');
+    expect(pieceAt(flat.pieces, 0, 18)?.id).toBe('b');
   });
 });
