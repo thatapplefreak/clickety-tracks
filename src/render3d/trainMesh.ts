@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TRACK_HEIGHT_MM } from '../catalog/dimensions';
 import type { ConsistPose } from '../train/follower';
-import { consistCenterHeight, poseToMesh } from './coords';
+import { consistCenterHeight, layoutToThree, poseToMesh } from './coords';
 import { CAR_RED, GREY_FRONT, woodMaterial } from './materials';
 
 const ENGINE_LENGTH = 78;
@@ -80,12 +80,17 @@ export function applyConsistPose(group: THREE.Group, pose: TrainMeshPose): void 
   const height = pose.kind === 'engine' ? ENGINE_HEIGHT : CAR_HEIGHT;
   const roll = pose.roll ?? 0;
   const squash = pose.squash ?? 1;
+  const tip = Math.min(1, Math.abs(roll) / (Math.PI / 2));
+  const clearMm = 18 * tip;
+  const sideX = Math.cos(pose.heading + Math.PI / 2) * clearMm;
+  const sideY = Math.sin(pose.heading + Math.PI / 2) * clearMm;
+  const cleared = layoutToThree(pose.x + sideX, pose.y + sideY, 0);
   group.position.set(
-    mesh.position.x,
+    cleared.x,
     consistCenterHeight(pose.z + TRACK_HEIGHT_MM, height, BODY_WIDTH, roll) -
       height / 2 -
       4,
-    mesh.position.z,
+    cleared.z,
   );
   group.rotation.order = 'YXZ';
   group.rotation.y = mesh.yaw;
