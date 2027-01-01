@@ -386,12 +386,12 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
     for (const piece of layout.pieces) {
       if (ids.has(piece.id)) throw new Error(`Duplicate piece id ${piece.id}`);
       ids.add(piece.id);
+      if (!tryGetPieceType(piece.typeId) && piece.geometry?.typeId !== piece.typeId) {
+        throw new Error(`A piece has an unknown track type "${piece.typeId}".`);
+      }
       if (!piece.geometry) throw new Error(`Piece ${piece.id} is missing geometry`);
       if (piece.productId && !productIds.has(piece.productId)) {
         throw new Error(`Piece ${piece.id} refers to missing product ${piece.productId}`);
-      }
-      if (!tryGetPieceType(piece.typeId) && piece.geometry.typeId !== piece.typeId) {
-        throw new Error(`Unknown piece type ${piece.typeId}`);
       }
     }
     const errors = validateConnections(layout as Layout);
@@ -444,11 +444,21 @@ function hydrateGeometry(raw: unknown): unknown {
       ...layout,
       pieces: layout.pieces.map((piece) => ({
         ...piece,
-        geometry:
-          piece.geometry ?? snapshot[piece.typeId] ?? geometryFromTypeId(piece.typeId),
+        geometry: piece.geometry ?? storedGeometry(piece.typeId, snapshot),
       })),
     })),
   };
+}
+
+/** Saved or catalog geometry for a type, or undefined so the checks report a bad type. */
+function storedGeometry(
+  typeId: unknown,
+  snapshot: Record<string, PlacedPiece['geometry']>,
+): PlacedPiece['geometry'] | undefined {
+  if (typeof typeId !== 'string' || typeId === '') return undefined;
+  return (
+    snapshot[typeId] ?? (tryGetPieceType(typeId) ? geometryFromTypeId(typeId) : undefined)
+  );
 }
 
 export function serializeWorkspace(doc: WorkspaceDocument): string {
