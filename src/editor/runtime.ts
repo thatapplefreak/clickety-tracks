@@ -31,10 +31,11 @@ import { drawIssueOverlay } from '../ui/overlay';
 import { createLayoutValidator } from '../ui/validation';
 import { toppledCount, wreckAlert } from '../ui/wreck-alerts';
 import { flipPiece } from './flip';
-import { ghostPose } from './ghost';
+import { ghostPose, type GhostTarget } from './ghost';
 import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
+import { createEditor3D } from './editor3d';
 
 const TRAIN_COLORS = [0x3d6ea8, 0x3d8a5a, 0xb08a3c, 0x6b5b4b, 0xa15c38, 0x3d6b62];
 
@@ -86,7 +87,7 @@ export class EditorRuntime {
     this.savesEnabled = savesEnabled;
     this.ui = mountShell(root);
     this.scene = new TrackScene(this.ui.canvas);
-    this.scene3d = new TrackScene3D(this.ui.canvas3d);
+    this.scene3d = new TrackScene3D(this.ui.canvas3d, createEditor3D(this));
     this.prefs = loadPrefs();
     applyTheme(this.prefs.theme, this.prefs.reducedMotion);
     this.selectedId = activeLayout(workspace).pieces[0]?.id ?? null;
@@ -239,8 +240,10 @@ export class EditorRuntime {
     this.view3d = next3d;
     this.drawUi();
     requestAnimationFrame(() => {
-      if (this.view3d) this.scene3d.resize();
-      else this.scene.resize();
+      if (this.view3d) {
+        this.scene3d.resize();
+        this.scene3d.fitLayout(this.layout());
+      } else this.scene.resize();
     });
   }
 
@@ -255,7 +258,7 @@ export class EditorRuntime {
     await this.commit(replaceLayout(this.workspace, builder()), true);
   }
 
-  placeGhost(world: { x: number; y: number }): void {
+  placeGhost(world: GhostTarget): void {
     if (!this.placingTypeId) {
       this.ghost = null;
       this.snapOk = false;
@@ -378,8 +381,14 @@ export class EditorRuntime {
       if (historyItem) entry.history = historyItem;
       return entry;
     });
-    if (this.view3d) this.scene3d.render(this.layout(), drawn);
-    else {
+    if (this.view3d) {
+      this.scene3d.render(this.layout(), drawn, {
+        selectedId: this.selectedId,
+        ghost: this.ghost,
+        snapOk: this.snapOk,
+        events: this.lastEvents,
+      });
+    } else {
       this.scene.render(this.layout(), this.selectedId, this.ghost, this.snapOk, drawn);
       drawIssueOverlay(
         this.ui.overlay,
