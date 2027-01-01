@@ -345,7 +345,8 @@ select {
   background: rgb(140 32 32 / 90%);
 }
 
-.status[data-kind='warn'] {
+.status[data-kind='warn'],
+.status[data-kind='overuse'] {
   background: rgb(138 75 18 / 90%);
 }
 
