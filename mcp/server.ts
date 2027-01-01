@@ -35,6 +35,13 @@ import {
   validateWorkspace,
 } from '../src/commands/workspace';
 import { usageRows } from '../src/layout/collection';
+import {
+  coversTrack,
+  moveObject,
+  presetOf,
+  removeObject,
+  setObjectRotation,
+} from '../src/layout/objects';
 import { activeLayout, emptyLayout, replaceActiveLayout } from '../src/layout/document';
 import { unusedConnectors } from '../src/layout/graph';
 import { validateLayout } from '../src/layout/validate';
@@ -100,6 +107,24 @@ function runningOptions(layout: Layout) {
       speed: speedName(train.speedMmS ?? 90) ?? 'custom',
       routing: train.routing ?? 'set',
     })),
+  };
+}
+
+/** A table object as the object tools report it. */
+function objectRow(layout: Layout, objectId: string) {
+  const object = layout.objects.find((item) => item.id === objectId);
+  if (!object) throw new Error('Object not found');
+  const { widthMm, depthMm } = presetOf(object);
+  return {
+    id: object.id,
+    name: object.name,
+    kind: object.kind,
+    x: object.x,
+    y: object.y,
+    rotationDeg: Math.round((object.rotation * 180) / Math.PI),
+    widthMm,
+    depthMm,
+    coversTrack: coversTrack(layout, object),
   };
 }
 
@@ -567,6 +592,112 @@ export function createServer(
         return text(activeLayout(next));
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not remove piece');
+      }
+    },
+  );
+
+  server.registerTool(
+    'list_objects',
+    {
+      title: 'List table objects',
+      description:
+        'List the stations, sheds, stops, trees, and hills on the active layout, or a named layout id. x and y are the middle in millimetres from the table centre. coversTrack is true when an object stands on track.',
+      inputSchema: z.object({ layoutId: z.string().optional() }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async ({ layoutId }) => {
+      try {
+        const doc = await loadOrCreate(store);
+        const layout = layoutId
+          ? doc.layouts.find((item) => item.id === layoutId)
+          : activeLayout(doc);
+        if (!layout) return error('Layout not found');
+        return text({
+          layoutId: layout.id,
+          table: layout.table,
+          objects: layout.objects.map((object) => objectRow(layout, object.id)),
+        });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not list objects');
+      }
+    },
+  );
+
+  server.registerTool(
+    'move_object',
+    {
+      title: 'Move table object',
+      description:
+        'Move a table object on the active layout so that its middle is at x, y, in millimetres from the table centre. A point off the table is refused. Ids come from list_objects.',
+      inputSchema: z.object({
+        objectId: z.string(),
+        x: z.number(),
+        y: z.number(),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ objectId, x, y }) => {
+      try {
+        const next = await mutate(store, (doc) =>
+          replaceActiveLayout(doc, moveObject(activeLayout(doc), objectId, x, y)),
+        );
+        return text(objectRow(activeLayout(next), objectId));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not move object');
+      }
+    },
+  );
+
+  server.registerTool(
+    'rotate_object',
+    {
+      title: 'Rotate table object',
+      description:
+        'Turn a table object on the active layout to an angle in degrees, counter-clockwise. The angle is absolute, not added to the current one.',
+      inputSchema: z.object({
+        objectId: z.string(),
+        rotationDeg: z.number().min(-360).max(360),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ objectId, rotationDeg }) => {
+      try {
+        const rotation = (rotationDeg * Math.PI) / 180;
+        const next = await mutate(store, (doc) =>
+          replaceActiveLayout(
+            doc,
+            setObjectRotation(activeLayout(doc), objectId, rotation),
+          ),
+        );
+        return text(objectRow(activeLayout(next), objectId));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not rotate object');
+      }
+    },
+  );
+
+  server.registerTool(
+    'remove_object',
+    {
+      title: 'Remove table object',
+      description: 'Remove a table object from the active layout.',
+      inputSchema: z.object({ objectId: z.string() }),
+      annotations: { destructiveHint: true },
+    },
+    async ({ objectId }) => {
+      try {
+        const loaded = await store.load();
+        if (loaded.status === 'ok') await store.backup?.('before-remove-object');
+        const next = await mutate(store, (doc) =>
+          replaceActiveLayout(doc, removeObject(activeLayout(doc), objectId)),
+        );
+        const layout = activeLayout(next);
+        return text({
+          removed: objectId,
+          objects: layout.objects.map((object) => objectRow(layout, object.id)),
+        });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not remove object');
       }
     },
   );

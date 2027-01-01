@@ -8,6 +8,7 @@ import { createServer } from '../mcp/server';
 import { MemoryPlaybackStore } from '../mcp/playback';
 import { MemoryStore } from '../src/persist/store';
 import { createWorkspace } from '../src/layout/document';
+import { placeObject } from '../src/layout/objects';
 import { buildOvalLayout } from '../src/layout/samples';
 import { defaultCollection } from '../src/layout/collection';
 
@@ -357,6 +358,60 @@ describe('MCP tools', () => {
         const tool = tools.find((item) => item.name === name);
         expect(tool?.annotations?.idempotentHint).toBe(false);
       }
+    });
+  });
+
+  it('lists, moves, turns, and removes table objects', async () => {
+    await withClient(async (client, store) => {
+      const layout = { ...buildOvalLayout(), objects: [] };
+      const placed = placeObject(placeObject(layout, 'station', 0, 0), 'tree', 90, 20);
+      await store.save(createWorkspace(placed, defaultCollection()));
+      const [station, tree] = placed.objects.map((item) => item.id);
+      const call = async (name: string, args: Record<string, unknown> = {}) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+
+      const listed = (await call('list_objects')).data;
+      expect(listed.objects).toMatchObject([
+        { id: station, name: 'Station', x: 0, y: 0, rotationDeg: 0, coversTrack: false },
+        { id: tree, name: 'Tree', widthMm: 46 },
+      ]);
+      expect((await call('list_objects', { layoutId: 'gone' })).isError).toBe(true);
+
+      const moved = await call('move_object', { objectId: station, x: 0, y: 202 });
+      expect(moved.data).toMatchObject({ id: station, y: 202, coversTrack: true });
+      const turned = await call('rotate_object', { objectId: station, rotationDeg: -90 });
+      expect(turned.data).toMatchObject({ rotationDeg: 270, y: 202 });
+      for (const [name, args] of [
+        ['move_object', { objectId: station, x: 9000, y: 0 }],
+        ['move_object', { objectId: 'gone', x: 0, y: 0 }],
+        ['rotate_object', { objectId: 'gone', rotationDeg: 0 }],
+        ['remove_object', { objectId: 'gone' }],
+      ] as const) {
+        expect((await call(name, args)).isError, name).toBe(true);
+      }
+
+      const removed = await call('remove_object', { objectId: station });
+      expect(removed.data).toMatchObject({ removed: station, objects: [{ id: tree }] });
+      const saved = (await store.load()).document!.layouts[0]!;
+      expect(saved.objects.map((item) => item.id)).toEqual([tree]);
+      expect(saved.pieces).toHaveLength(layout.pieces.length);
+    });
+  });
+
+  it('says which object tools change or remove something', async () => {
+    await withClient(async (client) => {
+      const { tools } = await client.listTools();
+      const hints = (name: string) =>
+        tools.find((item) => item.name === name)?.annotations;
+      expect(hints('list_objects')).toMatchObject({ readOnlyHint: true });
+      for (const name of ['move_object', 'rotate_object']) {
+        expect(hints(name)).toMatchObject({
+          destructiveHint: false,
+          idempotentHint: true,
+        });
+      }
+      expect(hints('remove_object')).toMatchObject({ destructiveHint: true });
+      expect(hints('remove_object')?.readOnlyHint).not.toBe(true);
     });
   });
 
