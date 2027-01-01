@@ -633,8 +633,21 @@ input[type='checkbox'] {
 
 .train-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
+}
+
+.train-actions button {
+  padding-inline: 6px;
+}
+
+.train-actions [aria-expanded='true'] {
+  background: var(--btn-active);
+}
+
+.train-options {
+  display: grid;
+  gap: 8px;
 }
 
 .issue-button {
@@ -758,6 +771,7 @@ input[type='checkbox'] {
 }
 
 .status[data-kind='warn'],
+.status[data-kind='waiting'],
 .status[data-kind='overuse'] {
   background: #7f4410;
 }
