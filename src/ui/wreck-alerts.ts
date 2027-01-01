@@ -1,0 +1,23 @@
+import type { SimEvent } from '../train/events';
+import type { TrainState } from '../layout/types';
+
+export function wreckAlert(events: SimEvent[]): string | null {
+  const crash = events.find((event) => event.type === 'crash');
+  if (crash && crash.type === 'crash') {
+    return 'Two trains crashed. Click a toppled train, or use Re-rail All.';
+  }
+  const derail = events.find((event) => event.type === 'derail');
+  if (derail) {
+    return 'A train derailed. Click it to put it back on the track.';
+  }
+  return null;
+}
+
+export function toppledCount(trains: TrainState[]): number {
+  return trains.filter(
+    (train) =>
+      train.motion === 'toppled' ||
+      train.motion === 'derailing' ||
+      train.motion === 'crashing',
+  ).length;
+}

@@ -271,6 +271,72 @@ describe('layout suggestions', () => {
     expect(response.error).toBeUndefined();
   });
 
+  it('builds a passing loop that rejoins the main line', () => {
+    const layouts = suggestLayouts(defaultCollection(), {
+      seed: 5,
+      table: LARGE_TABLE,
+      timeBudgetMs: 800,
+      maxResults: 16,
+      goals: { switches: 4 },
+    });
+    expect(layouts.some((item) => item.name === 'Passing loop')).toBe(true);
+    const passing = layouts.find((item) => item.name === 'Passing loop')!;
+    expect(passing.features.switches).toBeGreaterThanOrEqual(2);
+    expect(passing.features.closed).toBe(true);
+  });
+
+  it('reports missing pieces for classic starter-set layouts', () => {
+    const result = suggest(
+      { curve_large: 4 },
+      { seed: 1, timeBudgetMs: 300, includeTemplates: true },
+    );
+    const starter = result.classicSets.find((item) => item.id === 'starter-oval');
+    expect(starter?.buildable).toBe(false);
+    expect(starter?.missing).toEqual([{ typeId: 'curve_large', quantity: 4 }]);
+  });
+
+  it('builds a hill from flipped ramps without requiring adapters', () => {
+    const layouts = suggestLayouts(
+      {
+        curve_large: 8,
+        ramp_ascending: 2,
+        straight_long: 4,
+      },
+      { seed: 2, table: LARGE_TABLE, timeBudgetMs: 500, maxResults: 8 },
+    );
+    const hill = layouts.find((item) => item.features.hills > 0);
+    expect(hill).toBeTruthy();
+    expect(hill?.used.adapter_male_male ?? 0).toBe(0);
+    expect(
+      hill?.layout.pieces.some(
+        (piece) => piece.flipped && piece.typeId === 'ramp_ascending',
+      ),
+    ).toBe(true);
+  });
+
+  it('auto-scales a figure-eight onto a smaller table when a compact lobe fits', () => {
+    const result = suggest(defaultCollection(), {
+      seed: 8,
+      table: { widthMm: 700, depthMm: 500 },
+      timeBudgetMs: 700,
+      maxResults: 12,
+      goals: { figure8s: 4 },
+    });
+    expect(result.layouts.some((item) => item.features.figure8s > 0)).toBe(true);
+  });
+
+  it('reports when the table is too small for a figure-eight', () => {
+    const result = suggest(defaultCollection(), {
+      seed: 8,
+      table: { widthMm: 500, depthMm: 400 },
+      timeBudgetMs: 700,
+      goals: { figure8s: 4 },
+    });
+    expect(result.layouts.every((item) => item.features.figure8s === 0)).toBe(true);
+    expect(result.tableNotes.some((note) => note.code === 'table-too-small')).toBe(true);
+    expect(result.tableNotes[0]?.needed.depthMm).toBeGreaterThan(400);
+  });
+
   it('returns official-style templates when the collection can build them', () => {
     const layouts = suggestLayouts(defaultCollection(), {
       seed: 1,

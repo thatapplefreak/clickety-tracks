@@ -8,6 +8,7 @@ import type { Layout, TrainState, WreckPose } from '../layout/types';
 import {
   consistPoses,
   createTrainOnLayout,
+  createTrainsOnLayout,
   poseOnTrain,
   type PathHistory,
 } from './follower';
@@ -249,12 +250,24 @@ export function rerailTrain(layout: Layout, train: TrainState): TrainState | nul
   return restored;
 }
 
+/** Put every train back on the track, spread out, keeping its own settings. */
 export function rerailAll(layout: Layout, trains: TrainState[]): TrainState[] {
+  const placed = createTrainsOnLayout(layout);
   return trains.map((train, index) => {
-    const fresh = createTrainOnLayout(layout, train.cars, 0, index);
-    return fresh
-      ? { ...fresh, id: train.id, cars: train.cars, motion: 'running' as const }
-      : train;
+    const next = placed[index] ?? placed[0];
+    if (!next) return train;
+    const restored: TrainState = {
+      ...next,
+      id: train.id,
+      cars: train.cars,
+      direction: train.direction,
+      motion: 'running',
+    };
+    const speed = train.speedMmS ?? next.speedMmS;
+    const target = train.targetSpeedMmS ?? next.targetSpeedMmS;
+    if (speed !== undefined) restored.speedMmS = speed;
+    if (target !== undefined) restored.targetSpeedMmS = target;
+    return restored;
   });
 }
 

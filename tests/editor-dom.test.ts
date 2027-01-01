@@ -1,0 +1,184 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { replaceLayout } from '../src/commands/workspace';
+import { EditorRuntime } from '../src/editor/runtime';
+import { quantityOf, setQuantity } from '../src/layout/collection';
+import { emptyLayout } from '../src/layout/document';
+import { makePlacedPiece } from '../src/layout/piece';
+import type { Collection } from '../src/layout/types';
+import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
+
+// WebGL is not available here. Everything else is the real editor.
+vi.mock('../src/editor/scene', () => ({
+  TrackScene: class {
+    fitLayout(): void {}
+    resize(): void {}
+    render(): void {}
+  },
+}));
+vi.mock('../src/editor/scene3d', () => ({
+  TrackScene3D: class {
+    resize(): void {}
+    render(): void {}
+  },
+}));
+
+let app: EditorRuntime;
+let frames: FrameRequestCallback[] = [];
+let clock = 0;
+
+function runFrames(count: number): void {
+  for (let i = 0; i < count; i += 1) {
+    clock += 50;
+    for (const frame of frames.splice(0)) frame(clock);
+  }
+}
+
+function find<T extends HTMLElement>(selector: string): T {
+  const node = app.root.querySelector<T>(selector);
+  if (!node) throw new Error(`Missing ${selector}`);
+  return node;
+}
+
+const click = (action: string) => find(`[data-action="${action}"]`).click();
+
+/** Answer the confirm dialog, which is always the last one added. */
+async function answer(label: string): Promise<void> {
+  const button = await vi.waitFor(() => {
+    const dialog = [...app.root.querySelectorAll('dialog')].at(-1)!;
+    const match = [...dialog.querySelectorAll('button')].find(
+      (item) => item.textContent === label,
+    );
+    if (!match) throw new Error(`No ${label} button`);
+    return match;
+  });
+  button.click();
+}
+
+async function openSuggestions(): Promise<void> {
+  click('open-suggest');
+  click('run-suggest');
+  await vi.waitFor(() => find('[data-suggest-results] h3'), { timeout: 10_000 });
+}
+
+function setCollection(collection: Collection): void {
+  app.workspace = { ...app.workspace, collection };
+  app.drawUi();
+}
+
+beforeEach(async () => {
+  localStorage.clear();
+  savePrefs({ ...DEFAULT_PREFS, dismissedOnboarding: true });
+  frames = [];
+  clock = performance.now();
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) =>
+    frames.push(frame),
+  );
+  const root = document.createElement('div');
+  document.body.replaceChildren(root);
+  app = await EditorRuntime.create(root);
+  app.start();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('paste import', () => {
+  it('adds matched pieces and sets, and leaves the rest in the box', () => {
+    const before = app.workspace.collection;
+    const count = (typeId: string) =>
+      quantityOf(app.workspace.collection, typeId) - quantityOf(before, typeId);
+    app.ui.pasteBox.value = '4x large curve, 2 brio switch\n33773';
+    click('import-paste');
+    expect(count('curve_large')).toBe(4 + 12);
+    expect(count('ramp_ascending')).toBe(2);
+    expect(app.ui.pasteBox.value).toBe('2 brio switch');
+    expect(find('[data-paste-report]').textContent).toContain('Matched 2 line(s).');
+    expect(find('[data-paste-report] li').textContent).toContain('2 brio switch');
+
+    const after = app.workspace.collection;
+    click('import-paste');
+    expect(app.workspace.collection).toBe(after);
+  });
+});
+
+describe('suggestions', () => {
+  it('loads the chosen suggestion into the current layout', async () => {
+    await openSuggestions();
+    const { id } = app.layout();
+    const card = find('[data-suggest-results] [data-suggestion]');
+    const name = card.querySelector('strong')!.textContent!.split(' · ')[0];
+    card.querySelector('button')!.click();
+    await answer('Load');
+    await vi.waitFor(() => expect(app.layout().name).toBe(name));
+    expect(app.layout().id).toBe(id);
+    expect(app.layout().pieces.length).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(app.ui.suggestDialog.open).toBe(false));
+  });
+
+  it('adds the unlock pieces and loads the layout they unlock', async () => {
+    setCollection({ revision: 1, products: [] });
+    await openSuggestions();
+    const card = find('[data-unlock]');
+    const name = card.querySelector('strong')!.textContent!.split(' · ')[0];
+    card.querySelector('button')!.click();
+    await answer('Load');
+    await vi.waitFor(() => expect(app.layout().name).toBe(name));
+    for (const piece of app.layout().pieces) {
+      expect(quantityOf(app.workspace.collection, piece.typeId)).toBeGreaterThan(0);
+    }
+    expect(app.ui.status.dataset.kind).toBeUndefined();
+  });
+});
+
+describe('status line', () => {
+  const overuse = () => {
+    setCollection(setQuantity(app.workspace.collection, 'straight_long', 0));
+  };
+
+  async function wreck(): Promise<void> {
+    await app.commit(
+      replaceLayout(app.workspace, {
+        ...emptyLayout('Dead end'),
+        pieces: [makePlacedPiece('straight_long', { x: 0, y: 0 })],
+      }),
+      true,
+    );
+    runFrames(80);
+  }
+
+  it('keeps the wreck message until the trains are re-railed', async () => {
+    await wreck();
+    const { status } = app.ui;
+    expect(status.dataset.kind).toBe('warn');
+    expect(status.textContent).toContain('derailed');
+    app.drawUi();
+    expect(status.textContent).toContain('derailed');
+    click('rerail');
+    expect(status.textContent).toBe('');
+    expect(status.dataset.kind).toBeUndefined();
+  });
+
+  it('shows the wreck over an overuse warning, then the warning again', async () => {
+    overuse();
+    await wreck();
+    const { status } = app.ui;
+    expect(status.textContent).toContain('derailed');
+    click('rerail');
+    expect(status.dataset.kind).toBe('overuse');
+    expect(status.textContent).toContain('Using more than you own');
+  });
+
+  it('clears only its own overuse warning', () => {
+    const { status } = app.ui;
+    overuse();
+    expect(status.dataset.kind).toBe('overuse');
+    setCollection(setQuantity(app.workspace.collection, 'straight_long', 12));
+    expect(status.textContent).toBe('');
+    status.textContent = 'Import failed';
+    status.dataset.kind = 'error';
+    app.drawUi();
+    expect(status.textContent).toBe('Import failed');
+  });
+});
