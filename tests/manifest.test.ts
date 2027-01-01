@@ -22,11 +22,23 @@ describe('web app manifest', () => {
   });
 
   it('uses icons that exist', () => {
-    expect(manifest.icons.length).toBeGreaterThan(0);
+    expect(manifest.icons).toMatchObject([
+      { sizes: 'any', purpose: 'any', type: 'image/svg+xml' },
+      { sizes: '180x180', purpose: 'any', type: 'image/png' },
+    ]);
     for (const icon of manifest.icons) {
-      expect(icon).toMatchObject({ sizes: 'any', purpose: 'any', type: 'image/svg+xml' });
       expect(existsSync(path.join(root, 'public', icon.src))).toBe(true);
     }
+  });
+
+  it('has a 180x180 PNG for iOS home screens', () => {
+    expect(html).toContain(
+      '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
+    );
+    const png = readFileSync(path.join(root, 'public/apple-touch-icon.png'));
+    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    // The IHDR chunk comes first, with the width and height at bytes 16 and 20.
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([180, 180]);
   });
 
   it('matches the warm theme background', () => {
