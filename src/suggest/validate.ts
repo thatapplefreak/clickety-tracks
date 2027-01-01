@@ -99,6 +99,24 @@ export function layoutIsValid(layout: Layout, owned: Inventory): boolean {
   return validateSuggestedLayout(layout, owned).length === 0;
 }
 
+export function layoutExtent(layout: Layout): {
+  widthMm: number;
+  depthMm: number;
+} {
+  let maxX = 0;
+  let maxY = 0;
+  for (const piece of layout.pieces) {
+    for (const sample of pieceSamples(piece)) {
+      maxX = Math.max(maxX, Math.abs(sample.x));
+      maxY = Math.max(maxY, Math.abs(sample.y));
+    }
+  }
+  return {
+    widthMm: Math.ceil((maxX + TABLE_MARGIN_MM) * 2),
+    depthMm: Math.ceil((maxY + TABLE_MARGIN_MM) * 2),
+  };
+}
+
 function tableIssues(layout: Layout): LayoutIssue[] {
   const halfW = layout.table.widthMm / 2;
   const halfD = layout.table.depthMm / 2;

@@ -21,7 +21,7 @@ parseWorkspace(result.layouts[0].workspace);
 ```
 
 `suggestLayouts(collection, constraints)` returns the ranked layouts only.
-`suggest()` also returns `unlocks`: a few extra pieces that enable a higher-scoring layout.
+`suggest()` also returns `unlocks`, `classicSets` with missing pieces for each starter-set layout, and `tableNotes` when a figure-eight does not fit.
 
 Collection may be a `Collection`, a `typeId → quantity` map, or `{ typeId, quantity }[]`.
 
@@ -32,7 +32,11 @@ Collection may be a `Collection`, a `typeId → quantity` map, or `{ typeId, qua
 - `goals` — weights for loops, figure-eights, hills, destinations, switches, piece usage, simplicity
 - `timeBudgetMs` — soft cap for extra motif variants (default 80)
 
-A large figure-eight needs roughly 860 mm on the short side. On the default 1200×800 mm table the engine keeps compact loops, sidings, and hills, and emits the figure-eight when the table is large enough.
+Figure-eights try a compact lobe when the large layout does not fit. If none fit, `tableNotes` reports the needed width and depth.
+
+## Core request
+
+Hills now prefer a flipped descending ramp and no longer need adapters. Core snap and pose already place a flipped ramp at the right height. `updatePiece` still refuses changing `flipped` on a ramp after it is placed, so the core agent should allow editing a saved descending ramp.
 
 ## What a result contains
 
