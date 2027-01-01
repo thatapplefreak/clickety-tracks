@@ -6,7 +6,7 @@ import { nextTrainName } from '../src/editor/toolbar';
 import { EditorRuntime } from '../src/editor/runtime';
 import { quantityOf } from '../src/layout/collection';
 import { makePlacedPiece } from '../src/layout/piece';
-import { DESTINATION_LAYOUTS } from '../src/presets/destinations';
+import { READY_LAYOUTS } from '../src/presets/ready';
 import { DEFAULT_PREFS, loadPrefs, savePrefs } from '../src/ui/prefs';
 import { SHORTCUTS, shortcutFor } from '../src/ui/shortcuts';
 
@@ -239,8 +239,20 @@ describe('editor', () => {
     click('open-ready-layouts');
     await vi.waitFor(() => expect(dialogIn()?.open).toBe(true));
     expect(dialogIn()!.querySelectorAll('[data-ready-layout]')).toHaveLength(
-      DESTINATION_LAYOUTS.length,
+      READY_LAYOUTS.length,
     );
+    const groups = [...dialogIn()!.querySelectorAll('section')].map((section) => [
+      section.querySelector('h3')!.textContent,
+      section.querySelectorAll('a').length,
+    ]);
+    const official = READY_LAYOUTS.filter((item) => item.group === 'official-set');
+    expect(groups).toEqual([
+      ['Official set layouts', official.length],
+      ['Destination layouts', 0],
+    ]);
+    expect(
+      find('[data-ready-layout="official-lillabo-eight"] a').getAttribute('href'),
+    ).toContain('https://www.ikea.com/');
     const card = find('[data-ready-layout="engine-shed-yard"]');
     expect(card.textContent).toContain('Pieces to add: 2 engine shed tracks.');
     expect(card.querySelector('.suggest-preview svg')).not.toBeNull();

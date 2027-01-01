@@ -22,13 +22,14 @@ import {
   runSuggestions,
   suggestionFit,
 } from '../ui/suggest-view';
-import { unconfirmedLine } from '../ui/shell';
+import { officialLine, unconfirmedLine } from '../ui/shell';
 import type { EditorRuntime } from './runtime';
 
 /** Paste import and layout suggestions: the dialogs that change the workspace. */
 export class EditorPanels {
   private goals: GoalWeights = defaultGoals();
   private layouts: LayoutSuggestion[] = [];
+  private setLayouts: LayoutSuggestion[] = [];
   private unlocks: UnlockSuggestion[] = [];
   private tableNotes: TableNote[] = [];
 
@@ -150,6 +151,7 @@ export class EditorPanels {
         seen.add(item.name);
         return true;
       });
+      this.setLayouts = result.setLayouts;
       this.unlocks = result.unlocks;
       this.tableNotes = result.tableNotes;
       this.renderResults();
@@ -158,7 +160,9 @@ export class EditorPanels {
   }
 
   async loadSuggestion(id: string | undefined): Promise<void> {
-    const suggestion = this.layouts.find((item) => item.id === id);
+    const suggestion = [...this.layouts, ...this.setLayouts].find(
+      (item) => item.id === id,
+    );
     if (!suggestion) return;
     const fit = suggestionFit(suggestion.layout, this.app.layout().table);
     const question = `Replace the current layout with ${suggestion.name}?`;
@@ -226,6 +230,14 @@ export class EditorPanels {
       line.textContent = `${note.message}.`;
       suggestResults.append(line);
     }
+    if (this.setLayouts.length > 0) {
+      const sets = document.createElement('h3');
+      sets.textContent = 'More layouts from boxed sets';
+      suggestResults.append(sets);
+      for (const suggestion of this.setLayouts) {
+        suggestResults.append(suggestionCard(suggestion, table, 'load-suggestion'));
+      }
+    }
     const heading = document.createElement('h3');
     heading.textContent = 'Pieces to add';
     suggestResults.append(heading);
@@ -272,6 +284,8 @@ function suggestionCard(
   load.type = 'button';
   load.dataset.action = action;
   load.textContent = action === 'add-unlock' ? 'Add pieces and load' : 'Load into editor';
-  card.append(title, preview, size, scores, load);
+  card.append(title, preview);
+  if (suggestion.official) card.append(officialLine(suggestion.official));
+  card.append(size, scores, load);
   return card;
 }

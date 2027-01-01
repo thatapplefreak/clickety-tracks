@@ -146,7 +146,13 @@ test('opens a ready-made layout from the Layout menu and runs it', async ({
 }) => {
   await table.layoutCommand('Ready-made layouts');
   const dialog = page.getByRole('dialog', { name: 'Ready-made layouts' });
-  await expect(dialog.getByRole('article')).toHaveCount(12);
+  for (const [name, count] of [
+    ['Official set layouts', 16],
+    ['Destination layouts', 12],
+  ] as const) {
+    const group = dialog.getByRole('region', { name });
+    await expect(group.getByRole('article')).toHaveCount(count);
+  }
   const sideways = await dialog.evaluate((node) => node.scrollWidth - node.clientWidth);
   expect(sideways).toBeLessThanOrEqual(0);
   await dialog.getByRole('button', { name: 'Load Classic Sodor logging line' }).click();

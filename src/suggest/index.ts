@@ -7,6 +7,7 @@ import {
   usedCounts,
 } from './inventory';
 import { buildClassicSets, reportClassicSets } from './classic';
+import { officialCredit } from './official';
 import { figureEightRequirement, generateMotifs } from './motifs';
 import { repairAndPack } from './search';
 import { createIdFactory, createRng, normalizeSeed, shuffleInPlace } from './rng';
@@ -34,6 +35,7 @@ export type {
   LayoutFeatures,
   LayoutIssue,
   LayoutSuggestion,
+  OfficialCredit,
   ScoreBreakdown,
   SuggestConstraints,
   SuggestResult,
@@ -49,6 +51,8 @@ export { layoutExtent, layoutIsValid, validateSuggestedLayout } from './validate
 export { layoutToSvg } from './svg';
 export { TEMPLATES } from './templates';
 export { CLASSIC_SETS, reportClassicSets } from './classic';
+export { OFFICIAL_LAYOUTS } from './official-layouts';
+export { buildOfficialLayout } from './official';
 export { analyzeLayout } from './score';
 export { handleSuggestRequest } from './worker-api';
 export type { SuggestWorkerRequest, SuggestWorkerResponse } from './worker-api';
@@ -88,6 +92,7 @@ export function suggest(
   return {
     seed,
     layouts: ranked.layouts,
+    setLayouts: ranked.setLayouts,
     unlocks,
     classicSets: reportClassicSets(inventory),
     tableNotes: ranked.tableNotes,
@@ -125,7 +130,7 @@ function generateRanked(
   constraints: SuggestConstraints,
   seed: number,
   collection: CollectionInput,
-): { layouts: LayoutSuggestion[]; tableNotes: TableNote[] } {
+): Pick<SuggestResult, 'layouts' | 'setLayouts' | 'tableNotes'> {
   const table = constraints.table ?? DEFAULT_TABLE;
   const goals: GoalWeights = { ...DEFAULT_GOALS, ...constraints.goals };
   const maxResults = constraints.maxResults ?? 8;
@@ -171,6 +176,8 @@ function generateRanked(
       features,
     };
     if (motif.templateId) suggestion.templateId = motif.templateId;
+    const official = officialCredit(motif.templateId);
+    if (official) suggestion.official = official;
     ranked.push(suggestion);
   }
 
@@ -178,6 +185,7 @@ function generateRanked(
   ranked.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   return {
     layouts: ranked.slice(0, maxResults),
+    setLayouts: ranked.slice(maxResults).filter((item) => item.official),
     tableNotes: tableNotesFor(inventory, table, ids, ranked),
   };
 }
@@ -212,7 +220,9 @@ function layoutSignature(motif: {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([typeId, quantity]) => `${typeId}:${quantity}`)
     .join(',');
-  return `${counts}|${motif.layout.pieces.length}`;
+  // One set can have several official layouts that use the same pieces.
+  const official = officialCredit(motif.templateId) ? `|${motif.templateId}` : '';
+  return `${counts}|${motif.layout.pieces.length}${official}`;
 }
 
 function isCollection(input: CollectionInput): input is Collection {

@@ -112,7 +112,7 @@ Useful tools for an AI loading a collection:
 - `toggle_switch`, `set_switch`, `get_usage`
 - `validate_layout` calls core `validateLayout` and returns located issues
 - `suggest_layouts` / `load_suggestion` go through `handleSuggestRequest`
-- `list_ready_layouts` / `load_ready_layout` use the plans in `src/presets/destinations.ts`
+- `list_ready_layouts` / `load_ready_layout` use `READY_LAYOUTS` in `src/presets/ready.ts`: the official set layouts from `src/suggest/official-layouts.ts`, then the plans in `src/presets/destinations.ts`
 - `run_trains` (also sets speed, routing, and safe running) / `stop_trains` / `uncouple_train`
 
 The browser and MCP share workspace JSON. During `npm run dev`, Vite watches `data/workspace.json` and `data/playback.json`, polls mtimes as a fallback, and pushes updates to the open editor. **Reload MCP file** still works as a manual fallback.

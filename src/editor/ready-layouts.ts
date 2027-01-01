@@ -1,5 +1,6 @@
 import { replaceLayout } from '../commands/workspace';
-import { DESTINATION_LAYOUTS, type DestinationLayout } from '../presets/destinations';
+import { READY_GROUPS, READY_LAYOUTS, type ReadyLayout } from '../presets/ready';
+import { officialLine } from '../ui/shell';
 import { previewSvg } from '../ui/suggest-view';
 import { el } from './dom';
 import type { EditorRuntime } from './runtime';
@@ -8,41 +9,48 @@ import type { EditorRuntime } from './runtime';
 export function openReadyLayouts(app: EditorRuntime): void {
   const dialog = el('dialog', { class: 'modal wide', 'data-ready-layouts': '' });
   dialog.setAttribute('aria-labelledby', 'ready-layouts-title');
-  const list = el('div', { class: 'suggest-results ready-layouts' });
   const close = el('button', { type: 'button', class: 'primary' }, 'Close');
   const actions = el('div', { class: 'modal-actions' });
   actions.append(close);
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => dialog.remove());
 
-  for (const item of DESTINATION_LAYOUTS) {
-    list.append(
-      card(item, async () => {
-        dialog.close();
-        await load(app, item);
-      }),
-    );
-  }
+  const groups = READY_GROUPS.map(({ id, title }) => {
+    const headingId = `ready-group-${id}`;
+    const section = el('section', { 'aria-labelledby': headingId });
+    const list = el('div', { class: 'suggest-results ready-layouts' });
+    for (const item of READY_LAYOUTS.filter((ready) => ready.group === id)) {
+      list.append(
+        card(item, async () => {
+          dialog.close();
+          await load(app, item);
+        }),
+      );
+    }
+    section.append(el('h3', { id: headingId }, title), list);
+    return section;
+  });
   dialog.append(
     el('h2', { id: 'ready-layouts-title' }, 'Ready-made layouts'),
     el(
       'p',
       { class: 'muted' },
-      'Small railways built around classic destinations. Each opens as a new layout on a 49.5 × 33.5 inch play table, and your other layouts stay.',
+      'Layouts pictured for boxed sets, and small railways built around classic destinations. Each opens as a new layout on a 49.5 × 33.5 inch play table, and your other layouts stay.',
     ),
-    list,
+    ...groups,
     actions,
   );
   app.root.append(dialog);
   dialog.showModal();
 }
 
-function card(item: DestinationLayout, onLoad: () => Promise<void>): HTMLElement {
+function card(item: ReadyLayout, onLoad: () => Promise<void>): HTMLElement {
   const box = el('article', { class: 'suggest-card', 'data-ready-layout': item.id });
   const preview = el('div', { class: 'suggest-preview', 'aria-hidden': 'true' });
   preview.innerHTML = previewSvg(item.build());
   const text = el('div');
   text.append(el('strong', {}, item.name), el('p', { class: 'muted' }, item.description));
+  if (item.group === 'official-set') text.append(officialLine(item.official));
   const button = el(
     'button',
     { type: 'button', 'aria-label': `Load ${item.name}` },
@@ -53,7 +61,7 @@ function card(item: DestinationLayout, onLoad: () => Promise<void>): HTMLElement
   return box;
 }
 
-async function load(app: EditorRuntime, item: DestinationLayout): Promise<void> {
+async function load(app: EditorRuntime, item: ReadyLayout): Promise<void> {
   app.pushUndo();
   await app.commit(replaceLayout(app.workspace, item.build()), true);
   app.ui.toast.show(`Opened ${item.name}`);

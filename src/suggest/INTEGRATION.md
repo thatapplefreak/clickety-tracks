@@ -44,6 +44,20 @@ Hills now prefer a flipped descending ramp and no longer need adapters. Core sna
 
 `examples/classic-*.svg` shows each of those newer layouts. `tests/classic-sets.test.ts` checks them; run `npx vitest run tests/classic-sets.test.ts -u` after changing a builder.
 
+## Official set layouts
+
+`OFFICIAL_LAYOUTS` in `official-layouts.ts` lists layouts that the maker pictured for one boxed set: on the box, on the instruction sheet, or in its product photo. They are part of `CLASSIC_SETS`, so **Load a set** then **Suggest layouts** offers them, and so does MCP. **Ready-made layouts** and the MCP tool `list_ready_layouts` also list them, whatever is in the collection.
+
+- `first` and `runs` spell out the track in order. `official.ts` lays it and closes each loop with the least play per joint. The normal 3 mm / 5° limits still apply.
+- `setIds` are the catalog sets that hold every piece. `source` is the page it was read from and the date. Link to a page, never to an image, and never copy box art into the repo.
+- `unconfirmed: true` marks a layout with a detail that is not clear in the picture or had to change. `notes` must say which, and the suggestion card shows it.
+- Those that rank below `maxResults` are returned in `setLayouts`, so a large collection does not hide them.
+- A suggestion built from one carries `official` with the set name, link, and any doubt.
+
+Sets with two switches facing each other usually need a switch with sockets on its two branches (sold as FFM by Thomas Wooden Railway). The catalog has no such piece, so those sets are left out.
+
+`examples/official-*.svg` shows each layout. Run `npx vitest run tests/official-layouts.test.ts -u` after changing one.
+
 ## What a result contains
 
 Each `LayoutSuggestion` has `layout` (app `Layout`), `workspace` (v2 document), `score`, `breakdown`, `used` counts, and `features`.

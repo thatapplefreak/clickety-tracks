@@ -8,6 +8,7 @@ import type {
   TrainState,
   WorkspaceDocument,
 } from '../layout/types';
+import type { OfficialCredit } from '../suggest';
 import { clear, el } from '../editor/dom';
 import { confirmDialog, promptDialog } from './dialogs';
 import { PALETTE_CATEGORIES, paletteRows, type PaletteQuery } from './palette-model';
@@ -988,6 +989,19 @@ function setCard(row: SetRow): HTMLElement {
 export function unconfirmedLine(note: string): HTMLElement {
   const line = el('span', { class: 'unconfirmed' });
   line.append(el('span', { class: 'badge' }, 'Unconfirmed'), ` ${note}`);
+  return line;
+}
+
+/** Names the boxed set a layout copies and links to the page that shows it. */
+export function officialLine(official: OfficialCredit): HTMLElement {
+  const line = el('p', { class: 'muted' });
+  const link = el(
+    'a',
+    { href: official.url, target: '_blank', rel: 'noreferrer' },
+    'Source',
+  );
+  line.append(`As pictured for ${official.setName}. `, link);
+  if (official.unconfirmed) line.append(unconfirmedLine(official.unconfirmed));
   return line;
 }
 

@@ -60,12 +60,24 @@ export interface LayoutSuggestion {
   name: string;
   templateId?: string;
   layout: Layout;
+  /** Set only for a layout that copies one pictured by the maker. */
+  official?: OfficialCredit;
   /** Full v2 workspace so the editor can import or replace the active layout. */
   workspace: WorkspaceDocument;
   score: number;
   breakdown: ScoreBreakdown;
   used: Inventory;
   features: LayoutFeatures;
+}
+
+/** Which boxed set a layout copies, and the page that shows it. */
+export interface OfficialCredit {
+  setName: string;
+  url: string;
+  /** Date the page was last read, as YYYY-MM-DD. */
+  checked: string;
+  /** What is not clear in the source. Only on unconfirmed layouts. */
+  unconfirmed?: string;
 }
 
 export interface UnlockAdd {
@@ -99,6 +111,8 @@ export interface ClassicSetReport {
 export interface SuggestResult {
   seed: number;
   layouts: LayoutSuggestion[];
+  /** Official set layouts that can be built but did not rank high enough for `layouts`. */
+  setLayouts: LayoutSuggestion[];
   unlocks: UnlockSuggestion[];
   classicSets: ClassicSetReport[];
   tableNotes: TableNote[];

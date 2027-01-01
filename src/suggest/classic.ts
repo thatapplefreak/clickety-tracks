@@ -9,6 +9,8 @@ import {
   type BuiltMotif,
 } from './motifs';
 import { buildPassingLoop } from './passing';
+import { buildOfficialLayout } from './official';
+import { OFFICIAL_LAYOUTS } from './official-layouts';
 import { SET_BUILDERS } from './set-motifs';
 import type { Inventory, UnlockAdd } from './types';
 
@@ -209,6 +211,7 @@ export const CLASSIC_SETS: ClassicSet[] = [
       { typeId: 'straight_short', quantity: 2 },
     ],
   },
+  ...OFFICIAL_LAYOUTS,
 ];
 
 export function reportClassicSets(inventory: Inventory): ClassicSetReport[] {
@@ -287,6 +290,9 @@ export function buildClassicSet(
     case 'hill-loop':
       return buildHill(inventory, table, ids, 0, id);
     default:
-      return SET_BUILDERS[id]?.(inventory, table, ids, id) ?? null;
+      return (
+        SET_BUILDERS[id]?.(inventory, table, ids, id) ??
+        buildOfficialLayout(id, inventory, table, ids)
+      );
   }
 }

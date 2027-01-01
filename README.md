@@ -35,7 +35,7 @@ Bundle sizes and load times are in `PERFORMANCE.md`.
 
 ## Using the editor
 
-1. A first visit opens a sample with two trains running and a short welcome card. **Settings** can show the card again. An empty table offers more samples: oval, figure-8, ramp rise, ramp to bridge, over and under, tunnel under bridge, or a blank table. Replacing a layout asks for confirmation. **Ready-made layouts** in the **Layout** menu opens one of 12 railways built around classic destinations, such as a sawmill, a cargo crane, or an airfield, as a new layout on a 49.5 × 33.5 inch play table.
+1. A first visit opens a sample with two trains running and a short welcome card. **Settings** can show the card again. An empty table offers more samples: oval, figure-8, ramp rise, ramp to bridge, over and under, tunnel under bridge, or a blank table. Replacing a layout asks for confirmation. **Ready-made layouts** in the **Layout** menu opens a layout as a new one, from two groups: 16 pictured for official boxed sets, each with a link to its source, and 12 built around classic destinations, such as a sawmill, a cargo crane, or an airfield. Each opens on a 49.5 × 33.5 inch play table.
 2. Search or filter the piece palette, then click a piece and click the table. Thumbnails show peg and socket ends. A peg snaps only to a socket. Male-male or female-female needs an adapter.
 3. Select a piece to drag, rotate 45°, reverse ends, flip, or delete. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour. Double-click a switch, or press `T`, to toggle it.
 4. Ends that meet join by themselves. When the last piece of a loop leaves a small gap, the track shifts a little to share it, as wooden joints do. **Undo** takes back the piece and the shift together.
@@ -46,7 +46,7 @@ Bundle sizes and load times are in `PERFORMANCE.md`.
 7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`, and its code loads the first time you open it. Select, drag, snap-place, rotate, and delete pieces there; 2D and 3D stay in sync.
 8. Place buildings, signs, and trees from **Table objects**. The crane and the grain mill stand over a track. Placement outside the table is refused. In either view, click an object to select it, then drag it, rotate it 45°, duplicate it (`D`), or delete it.
 9. The collection panel shows used versus owned counts and warns when the layout uses more than you own.
-10. **Load a set** adds the track from a boxed set to your collection. An **Unconfirmed** badge marks sets whose contents are not fully known; hover it for the reason.
+10. **Load a set** adds the track from a boxed set to your collection. An **Unconfirmed** badge marks sets whose contents are not fully known; hover it for the reason. **Suggest layouts** then offers the layout pictured for that set when it is known, with a link to its source.
 11. Create, rename, duplicate, clear, and delete layouts from the **Layout** menu. Table width and depth are in the inspector.
 12. Work saves to IndexedDB. **Export** / **Import** in the **Layout** menu move a workspace. **Undo** and **Redo** are on the toolbar.
 13. **Reload MCP** in the **Layout** menu loads `data/workspace.json` while the dev server is running.
