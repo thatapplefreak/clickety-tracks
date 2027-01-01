@@ -149,7 +149,7 @@ describe('3D editor hooks', () => {
 
     expect(editor.placeObjectAt(1e6, 0)).toBe(true);
     expect(app.ui.status).toMatchObject({
-      textContent: 'Object is outside the table',
+      textContent: 'Object is outside the table.',
       dataset: { kind: 'error' },
     });
     expect(app).toMatchObject({ undos: 1, commits: 1 });

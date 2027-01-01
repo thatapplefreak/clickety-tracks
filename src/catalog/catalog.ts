@@ -46,7 +46,7 @@ const byId = new Map(CATALOG.pieceTypes.map((piece) => [piece.id, piece]));
 export function getPieceType(typeId: string): PieceType {
   const piece = byId.get(typeId);
   if (!piece) {
-    throw new Error(`Unknown piece type: ${typeId}`);
+    throw new Error(`Unknown piece type ${typeId}.`);
   }
   return piece;
 }
