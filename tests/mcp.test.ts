@@ -306,13 +306,53 @@ describe('MCP tools', () => {
     });
   });
 
-  it('does not call tools that can add on retry idempotent', async () => {
+  it('sets running options, reads them back, and uncouples a car', async () => {
+    await withClient(async (client, store) => {
+      const call = async (name: string, args: Record<string, unknown> = {}) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+      await store.save(createWorkspace(buildOvalLayout(), defaultCollection()));
+
+      type Options = { id: string; cars: string[]; speed: string; routing: string }[];
+      const before = await call('get_playback');
+      expect(before.data.safeRunning).toBe(false);
+      const [first] = before.data.trains as Options;
+      expect(first).toMatchObject({ speed: 'normal', routing: 'set' });
+
+      const ran = await call('run_trains', {
+        safeRunning: true,
+        trains: [{ trainId: first!.id, speed: 'fast', routing: 'alternate' }],
+      });
+      expect(ran.data).toMatchObject({ running: true, safeRunning: true });
+      const saved = (await store.load()).document!.layouts[0]!;
+      expect(saved.safeRunning).toBe(true);
+      expect(saved.trains[0]).toMatchObject({ speedMmS: 150, routing: 'alternate' });
+
+      await call('run_trains');
+      const after = await call('get_playback');
+      expect(after.data.safeRunning).toBe(true);
+      expect((after.data.trains as Options)[0]).toMatchObject({ speed: 'fast' });
+
+      const split = await call('uncouple_train', { trainId: first!.id });
+      const trains = split.data.trains as Options;
+      expect(trains[0]!.cars).toEqual(['engine', 'car']);
+      expect(trains.at(-1)).toMatchObject({ id: split.data.splitTrainId, cars: ['car'] });
+      const again = await call('uncouple_train', { trainId: split.data.splitTrainId });
+      expect(again.isError).toBe(true);
+      expect((await call('run_trains', { trains: [{ trainId: 'x' }] })).isError).toBe(
+        true,
+      );
+    });
+  });
+
+  it('does not call tools that change something again on retry idempotent', async () => {
     await withClient(async (client) => {
       const { tools } = await client.listTools();
       for (const name of [
         'add_set_to_collection',
         'import_pasted_collection',
         'import_collection',
+        'run_trains',
+        'uncouple_train',
       ]) {
         const tool = tools.find((item) => item.name === name);
         expect(tool?.annotations?.idempotentHint).toBe(false);

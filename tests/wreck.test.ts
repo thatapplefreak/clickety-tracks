@@ -307,6 +307,26 @@ describe('re-rail all', () => {
     });
   });
 
+  it('keeps a parked train parked, re-railed alone or with the rest', () => {
+    const layout = buildOvalLayout();
+    const trains = createTrainsOnLayout(layout).map((train, index) => ({
+      ...beginDerail(layout, train),
+      parked: index === 1,
+    }));
+    const [running, parked] = rerailAll(layout, trains);
+    expect(running!.parked).toBeFalsy();
+    for (const train of [parked!, rerailTrain(layout, trains[1]!)!]) {
+      expect(train).toMatchObject({ motion: 'running', parked: true, speedMmS: 0 });
+      const history = new PathHistory();
+      history.seed(layout, train);
+      const [after] = stepTrains(layout, [train], [history], 4.5, 0.05);
+      expect(after).toMatchObject({
+        pieceId: train.pieceId,
+        distanceMm: train.distanceMm,
+      });
+    }
+  });
+
   it('leaves trains alone when there is no track', () => {
     const layout = buildOvalLayout();
     const trains = createTrainsOnLayout(layout);

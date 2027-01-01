@@ -127,8 +127,11 @@ const layoutSchema = z.object({
       ),
       speedMmS: finite.positive().optional(),
       direction: z.union([z.literal(1), z.literal(-1)]).optional(),
+      routing: z.enum(['set', 'alternate', 'random']).optional(),
+      parked: z.boolean().optional(),
     }),
   ),
+  safeRunning: z.boolean().optional(),
 });
 
 export const workspaceSchemaV2 = z.object({
