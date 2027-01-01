@@ -42,7 +42,18 @@ export function renderPalette(host: HTMLElement, state: ShellState): void {
   clear(host);
   const rows = paletteRows(state.layout, state.workspace.collection, state.palette);
   if (rows.length === 0) {
-    host.append(el('p', { class: 'muted' }, 'No pieces match that search.'));
+    const empty = el('div', { class: 'palette-empty', 'data-palette-empty': '' });
+    empty.append(
+      el(
+        'p',
+        { class: 'muted' },
+        state.palette.ownedOnly
+          ? 'No owned pieces match.'
+          : 'No pieces match that search.',
+      ),
+      button('clear-palette-filters', 'Clear filters'),
+    );
+    host.append(empty);
     return;
   }
   for (const row of rows) {
@@ -65,7 +76,12 @@ export function renderPalette(host: HTMLElement, state: ShellState): void {
       el('span', { class: 'muted' }, publicLabel(row.piece)),
       el(
         'span',
-        { class: row.over ? 'count over' : 'count' },
+        {
+          class: row.over ? 'count over' : 'count',
+          title: row.over
+            ? `Used ${row.used}, own ${row.owned}: ${row.used - row.owned} more than you own`
+            : `Used ${row.used} of ${row.owned} owned`,
+        },
         `${row.used}/${row.owned}`,
       ),
     );

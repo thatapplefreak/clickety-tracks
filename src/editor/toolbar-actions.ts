@@ -114,6 +114,15 @@ function donePlacing(app: EditorRuntime): void {
   (app.view3d ? app.ui.canvas3d : app.ui.canvas).focus();
 }
 
+/** Resets the Pieces search, category and Owned only filter. */
+function clearPaletteFilters(app: EditorRuntime): void {
+  app.ui.setPaletteQuery({ search: '', category: 'all', ownedOnly: false });
+  app.ui.searchInput.value = '';
+  app.drawUi();
+  // The button is gone now, so keyboard focus goes back to the search box.
+  app.ui.searchInput.focus();
+}
+
 async function openReadyLayoutsAction(app: EditorRuntime): Promise<void> {
   const { openReadyLayouts } = await import('./ready-layouts');
   openReadyLayouts(app);
@@ -308,6 +317,7 @@ const TOOLBAR_ACTIONS: ReadonlyMap<string, ToolbarAction> = new Map<
   ToolbarAction
 >([
   ['done-placing', donePlacing],
+  ['clear-palette-filters', clearPaletteFilters],
   ['oval', (app) => app.loadSample(buildOvalLayout, 'oval')],
   ['figure8', (app) => app.loadSample(buildFigureEightLayout, 'figure-8')],
   ['ramp', (app) => app.loadSample(buildRampDemoLayout, 'ramp')],
