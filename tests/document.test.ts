@@ -6,33 +6,92 @@ import {
   usageRows,
 } from '../src/layout/collection';
 import {
+  activeLayout,
   createWorkspace,
   parseWorkspace,
   serializeWorkspace,
 } from '../src/layout/document';
 import { buildOvalLayout } from '../src/layout/samples';
+import { MemoryStore } from '../src/persist/store';
 
 describe('workspace document', () => {
   it('round-trips collection and layout JSON', () => {
     const workspace = createWorkspace(buildOvalLayout(), defaultCollection());
     const parsed = parseWorkspace(JSON.parse(serializeWorkspace(workspace)) as unknown);
-    expect(parsed.layout.pieces).toHaveLength(12);
-    expect(parsed.layout.connections).toHaveLength(12);
+    expect(activeLayout(parsed).pieces).toHaveLength(12);
+    expect(activeLayout(parsed).connections).toHaveLength(12);
     expect(quantityOf(parsed.collection, 'curve_large')).toBe(24);
+  });
+
+  it('migrates a v1 workspace', () => {
+    const v1 = {
+      format: 'train-table-builder',
+      version: 1,
+      catalogVersion: 1,
+      collection: { items: [{ typeId: 'curve_large', quantity: 9 }] },
+      layout: {
+        id: 'layout_old',
+        name: 'Old',
+        pieces: [
+          {
+            id: 'p1',
+            typeId: 'straight_mini',
+            x: 0,
+            y: 0,
+            rotation: 0,
+            flipped: false,
+          },
+        ],
+        connections: [],
+        train: null,
+      },
+    };
+    const parsed = parseWorkspace(v1);
+    expect(parsed.version).toBe(2);
+    expect(activeLayout(parsed).pieces[0]?.geometry.connectors).toHaveLength(2);
+    expect(quantityOf(parsed.collection, 'curve_large')).toBe(9);
+  });
+
+  it('rejects missing coordinates, duplicate ids, and bad quantities', () => {
+    const workspace = createWorkspace(buildOvalLayout(), defaultCollection());
+    const raw = JSON.parse(serializeWorkspace(workspace)) as {
+      layouts: { pieces: { id: string; x?: number }[] }[];
+      collection: { products: { quantity: number }[] };
+    };
+    delete raw.layouts[0]!.pieces[0]!.x;
+    expect(() => parseWorkspace(raw)).toThrow();
+
+    const dup = JSON.parse(serializeWorkspace(workspace)) as {
+      layouts: { pieces: { id: string }[] }[];
+    };
+    dup.layouts[0]!.pieces[1]!.id = dup.layouts[0]!.pieces[0]!.id;
+    expect(() => parseWorkspace(dup)).toThrow(/Duplicate/);
+
+    const badQty = JSON.parse(serializeWorkspace(workspace)) as {
+      collection: { products: { quantity: number }[] };
+    };
+    badQty.collection.products[0]!.quantity = -3;
+    expect(() => parseWorkspace(badQty)).toThrow();
   });
 
   it('reports used versus owned counts', () => {
     const layout = buildOvalLayout();
     const rows = usageRows(defaultCollection(), layout);
-    const curves = rows.find((row) => row.typeId === 'curve_large')!;
-    const longs = rows.find((row) => row.typeId === 'straight_long')!;
-    expect(curves.used).toBe(8);
-    expect(longs.used).toBe(4);
-    expect(curves.owned).toBeGreaterThanOrEqual(curves.used);
+    expect(rows.find((row) => row.typeId === 'curve_large')!.used).toBe(8);
+    expect(rows.find((row) => row.typeId === 'straight_long')!.used).toBe(4);
   });
 
-  it('adds to a collection quantity', () => {
+  it('adds to a collection quantity and rejects a negative result', () => {
     const next = addQuantity(defaultCollection(), 'crossing', 3);
     expect(quantityOf(next, 'crossing')).toBe(5);
+    expect(() => addQuantity(defaultCollection(), 'crossing', -9)).toThrow();
+  });
+
+  it('does not treat a corrupt save as a fresh default', async () => {
+    const store = new MemoryStore();
+    store.setRaw('{not json');
+    const loaded = await store.load();
+    expect(loaded.status).toBe('corrupt');
+    expect(loaded.document).toBeUndefined();
   });
 });

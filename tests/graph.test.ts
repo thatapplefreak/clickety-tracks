@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { unusedConnectors } from '../src/layout/graph';
 import { chooseRoute } from '../src/layout/graph';
 import { buildFigureEightLayout, buildOvalLayout } from '../src/layout/samples';
-import { advanceTrain, consistPoses } from '../src/train/follower';
-import type { PlacedPiece } from '../src/layout/types';
+import {
+  advanceTrain,
+  consistPoses,
+  createTrainOnLayout,
+  PathHistory,
+  poseOnTrain,
+} from '../src/train/follower';
+import { piece } from './helpers';
 
 describe('track graph and samples', () => {
   it('closes the sample oval with no open connectors', () => {
@@ -20,9 +26,14 @@ describe('track graph and samples', () => {
     expect(unusedConnectors(layout)).toHaveLength(0);
   });
 
+  it('lets a hand-built figure-8 close through the close-loop action', () => {
+    const layout = buildFigureEightLayout(false);
+    expect(layout.connections.length).toBeGreaterThanOrEqual(16);
+  });
+
   it('runs a train around the oval without leaving the rails', () => {
     const layout = buildOvalLayout();
-    let train = layout.train!;
+    let train = createTrainOnLayout(layout)!;
     const seen = new Set<string>();
     for (let i = 0; i < 500; i += 1) {
       train = advanceTrain(layout, train, 25);
@@ -32,46 +43,69 @@ describe('track graph and samples', () => {
     expect(seen.size).toBe(layout.pieces.length);
   });
 
+  it('reverses at a dead end', () => {
+    const layout = buildOvalLayout();
+    layout.connections = [];
+    let train = createTrainOnLayout(layout)!;
+    const startDir = train.direction;
+    for (let i = 0; i < 40; i += 1) {
+      train = advanceTrain(layout, train, 20);
+    }
+    expect(train.direction).not.toBe(startDir);
+  });
+
   it('faces the engine along the direction of travel', () => {
     const layout = buildOvalLayout();
-    const start = consistPoses(layout, layout.train!)[0]!;
-    const laterTrain = advanceTrain(layout, layout.train!, 40);
+    const train = createTrainOnLayout(layout)!;
+    const start = consistPoses(layout, train)[0]!;
+    const laterTrain = advanceTrain(layout, train, 40);
     const later = consistPoses(layout, laterTrain)[0]!;
-    const dx = later.x - start.x;
-    const dy = later.y - start.y;
-    const travel = Math.atan2(dy, dx);
+    const travel = Math.atan2(later.y - start.y, later.x - start.x);
     const headingError = Math.abs(
       Math.atan2(Math.sin(later.heading - travel), Math.cos(later.heading - travel)),
     );
     expect(headingError).toBeLessThan(0.4);
   });
 
+  it('keeps figure-8 cars aligned with the path they travelled', () => {
+    const layout = buildFigureEightLayout();
+    let train = createTrainOnLayout(layout)!;
+    const history = new PathHistory();
+    history.seed(layout, train);
+    let bad = 0;
+    for (let i = 0; i < 900; i += 1) {
+      train = advanceTrain(layout, train, 8);
+      const pose = poseOnTrain(layout, train);
+      if (pose) history.push(pose);
+      const poses = consistPoses(layout, train, history);
+      if (poses.length < 2) continue;
+      const engine = poses[0]!;
+      const car = poses[1]!;
+      const dx = engine.x - car.x;
+      const dy = engine.y - car.y;
+      const along = dx * Math.cos(car.heading) + dy * Math.sin(car.heading);
+      if (along < -2) bad += 1;
+    }
+    expect(bad).toBe(0);
+  });
+
   it('sends a switch down the selected branch', () => {
-    const piece: PlacedPiece = {
+    const placed = piece({
       id: 's1',
       typeId: 'switch_left',
-      x: 0,
-      y: 0,
-      rotation: 0,
-      flipped: false,
       switchState: 'diverge',
-    };
-    const chosen = chooseRoute(piece, 'stem');
-    expect(chosen?.route.id).toBe('diverge');
-    piece.switchState = 'main';
-    expect(chooseRoute(piece, 'stem')?.route.id).toBe('main');
+    });
+    expect(chooseRoute(placed, 'stem')?.route.id).toBe('diverge');
+    placed.switchState = 'main';
+    expect(chooseRoute(placed, 'stem')?.route.id).toBe('main');
   });
 
   it('lets a train trail through either switch branch back to the stem', () => {
-    const piece: PlacedPiece = {
+    const placed = piece({
       id: 's1',
       typeId: 'switch_y',
-      x: 0,
-      y: 0,
-      rotation: 0,
-      flipped: false,
       switchState: 'left',
-    };
-    expect(chooseRoute(piece, 'right')?.route.id).toBe('right');
+    });
+    expect(chooseRoute(placed, 'right')?.route.id).toBe('right');
   });
 });

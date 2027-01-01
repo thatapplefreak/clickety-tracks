@@ -1,37 +1,39 @@
 # Architecture
 
-Track Table v1 is a local-first TypeScript app. The browser editor, the geometry library, and the MCP server share one catalog and one workspace JSON format.
+Track Table is a local-first TypeScript app. The browser editor, the geometry library, and the MCP server share one catalog, one command layer, and one workspace JSON format.
 
-This document is written for review. It describes what exists now and how later 3D, catalog branding, and closed cloud sync should attach.
+This document describes the current v2 model and how later 3D, catalog branding, and closed cloud sync should attach.
 
-## Goals of v1
+## Goals
 
-- Edit a 2D 40 mm wooden-track layout with geometrically valid snaps
+- Edit a 40 mm wooden-track layout with geometrically valid peg/socket snaps
 - Keep a data-driven piece catalog and a personal collection
 - Run a train on the resulting track graph
 - Persist locally and exchange JSON
 - Let an AI inspect and change the same data through MCP
 
-Out of scope for v1: accounts, a hosted backend, 3D editing, branded SKU art, and multi-level physics.
+Out of scope for this prototype: accounts, a hosted backend, full 3D editing, branded SKU art, and multi-level physics.
 
 ## Module layout
 
 ```
 src/
-  catalog/       Piece types, connectors, documented dimensions
+  catalog/       Piece types, connectors, documented dimensions, geometry snapshots
   geometry/      Vectors, poses, path sampling
-  layout/        Placed pieces, snapping, connections, graph, samples
-  train/         Path follower for an engine + cars
-  persist/       localStorage and JSON import/export
-  editor/        DOM UI and Three.js top-down scene
+  layout/        Pieces, snapping, connections, graph, samples, close-loop
+  commands/      Shared mutations used by the editor and MCP
+  train/         Path follower and consist path history
+  persist/       Async store interface, localStorage, IndexedDB
+  editor/        DOM shell, UI rendering, Three.js scene, app wiring
   main.ts        Browser entry
 mcp/
-  server.ts      Stdio MCP tools
-  store.ts       File-backed workspace
-tests/           Geometry, snap, graph, document
+  server.ts      createServer(store) tool factory; importing it does not start stdio
+  stdio.ts       Stdio entry point
+  store.ts       Atomic file-backed workspace
+tests/           Geometry, snap, graph, document, MCP, storage
 ```
 
-The important split: **catalog + geometry + layout + train have no DOM**. The editor and MCP server are two clients of that core.
+The important split: **catalog + geometry + layout + commands + train have no DOM**. The editor and MCP server are two clients of that core.
 
 ## Data model
 
@@ -40,174 +42,135 @@ The important split: **catalog + geometry + layout + train have no DOM**. The ed
 A `PieceType` is generic, not branded:
 
 - `id`, `name`, `category`
-- `connectors[]`: local `x/y`, outward `heading`, `male | female`
+- `connectors[]`: local `x/y/z`, outward `heading`, `pitch`, `male | female`
 - `routes[]`: centreline paths from one connector to another
 - `switchable` and optional `riseMm`
 
-`Catalog.brandMappings` is empty in v1. Later a brand SKU can point at a generic `typeId` without changing snap or train logic.
+A placed piece stores a frozen `geometry` snapshot. A later catalog edit cannot silently reshape a saved layout.
 
 ### Connector
 
-Wooden track is directional. A male peg only mates with a female hole. Headings are outward, so a valid joint has opposite headings and coincident positions.
+Wooden track is directional. A male peg only mates with a female socket. Headings are outward, so a valid joint has opposite headings. Like-gender ends do not connect; the catalog includes male-male and female-female adapters.
 
-Connector faces sit on the wooden ends. Peg length is ignored; joined pieces meet end to end.
+Drawn sizes follow the sources in `src/catalog/dimensions.ts`: peg head 11.5 mm, neck 7 mm, socket 16 mm.
+
+Flipping a piece turns it over. The curve hand changes, and the peg stays on the same physical end. **Reverse ends** rotates 180° so the opposite gender faces a neighbour.
+
+Switch ends: stem female, both exits male. Crossing ends: west female, east male, south male, north female. The 108 mm crossing is the common short-straight cross. A 116 mm variant is also in the catalog.
 
 ### Layout
 
-A `Layout` is a list of `PlacedPiece` poses plus derived `connections`:
+A `Layout` has a table size, pieces, explicit stored connections, optional scene objects, and train definitions.
 
-- pose: `x`, `y`, `rotation`, `flipped`
-- optional `switchState`
-- optional `train` follower state
+Each connection records the two connectors plus residual flex. Joints may keep up to 3 mm and 5° of play, matching published wooden-track stretch.
 
-`flipped` mirrors local Y. That turns a left curve into a right curve and mirrors switch hands.
+Runtime train pose is not part of the synced document. The layout stores the consist definition; the editor keeps live distance and path history in memory.
 
 ### Collection
 
-`Collection.items[]` is `{ typeId, quantity }`. The editor shows used versus owned. Over-building is allowed in v1 but highlighted, so a user can plan a layout they do not fully own yet.
+`Collection.products[]` can name a generic type, brand, SKU, variant, and measured dimensions. Byron’s inch-based or odd-length pieces can be stored as measured products mapped to generic geometry. The palette still counts by generic `typeId`.
 
 ### Workspace document
 
-```json
-{
-  "format": "train-table-builder",
-  "version": 1,
-  "catalogVersion": 1,
-  "collection": { "items": [] },
-  "layout": { "id": "", "name": "", "pieces": [], "connections": [], "train": null }
-}
-```
+Version 2 stores multiple layouts, a collection revision, and `activeLayoutId`. Version 1 documents migrate on import: one layout, collection items become products, and geometry snapshots are filled from the current catalog.
 
-The browser stores this in `localStorage`. The MCP server stores the same document in `data/workspace.json`. Import/export uses the same schema.
+IDs are full UUIDs.
 
 ## Track geometry
 
 Internal units are millimetres. Sources and assumptions live in `src/catalog/dimensions.ts`.
 
-Chosen values:
-
-| Piece             | Model                                 |
-| ----------------- | ------------------------------------- |
-| Straights         | 54 / 108 / 144 / 216 mm               |
-| Large curve       | 45°, centreline radius 202 mm         |
-| Small curve       | 45°, centreline radius 110 mm         |
-| Left/right switch | 144 mm straight + 202 mm curve        |
-| Y switch          | two 110 mm curves                     |
-| Crossing          | 108 mm arms, 90°                      |
-| Ramp placeholder  | 216 mm, 64 mm rise stored, drawn flat |
+| Piece             | Model                                            |
+| ----------------- | ------------------------------------------------ |
+| Straights         | 54 / 108 / 144 / 216 mm                          |
+| Large curve       | 45°, centreline radius 202 mm                    |
+| Small curve       | 45°, centreline radius 110 mm                    |
+| Left/right switch | 144 mm straight + 202 mm curve                   |
+| Y switch          | two 110 mm curves                                |
+| Crossing          | 108 mm arms; 116 mm variant also catalogued      |
+| Adapters          | 54 mm male-male and female-female                |
+| Ramp              | 216 mm, 64 mm rise, connector z and pitch stored |
 
 Inch names such as “8 inch” are labels. The mesh uses the metric module so mixed 40 mm track stays consistent.
 
-Real joints flex 2–3 mm. Snapping searches within 22 mm and 14°, then writes an exact mate. Sample figure-8 layouts spread a ~5.7 mm closure error across the lobe joints, which is the same kind of flex real tables use.
+## Snapping and connections
 
-## Snapping
-
-1. Transform the dragged piece’s connectors into world space.
+1. Transform connectors into world space, including z.
 2. Ignore occupied connectors.
 3. Keep candidates with opposite gender, distance ≤ 22 mm, and headings opposite within 14°.
-4. Choose the lowest distance + heading score.
-5. Solve the unique pose that puts the moving connector on the target with opposite heading.
-6. Rebuild connections from poses. Connections are derived, not hand-edited.
+4. Solve the pose that mates the moving connector, including elevation.
+5. Store the connection and any residual flex.
 
-This keeps the graph honest: if two ends are not geometrically mated, they are not connected.
+Connection search uses a spatial hash. Like-gender near-misses are drawn as red rings.
+
+**Close loop** looks for open opposite-gender ends within 28 mm and nudges the layout so the joint can be stored inside flex. Sample figure-8 layouts still spread the usual ~5.7 mm leftover across each lobe; a hand-built chain can use Close loop.
 
 ## Track graph
 
-Each piece is a small graph:
+Each piece is a small graph. Facing the stem, a switch takes the selected branch. Trailing in from a branch returns to the stem.
 
-- straights, curves, ramps: one route
-- crossing: two independent through routes
-- switches: two routes that share a stem
-
-`chooseRoute(piece, fromConnector)`:
-
-- facing the stem, take the selected branch
-- trailing in from a branch, return to the stem even if that branch is not selected
-
-That matches wooden switches: the points aim a train that enters from the stem, but a train can still run back through either branch.
-
-`nextHop` follows the connection at the exit connector and enters the neighbour.
+`nextHop` follows the stored connection at the exit connector.
 
 ## Train following
 
-The train state is `(pieceId, routeId, distanceMm, direction)`.
+The runtime train state is `(pieceId, routeId, distanceMm, direction)`.
 
-- `distanceMm` is measured along the stored route from `from` → `to`
-- `direction` +1 / −1 chooses travel sense
-- each frame advances by `speed * dt` millimetres
-- at a connected exit, hop to the next piece
-- at a dead end, reverse
-- cars are sampled by walking backward along the same graph
+Cars are placed from a recorded path history, each with the heading of the pose it occupies. That keeps cars aligned on the figure-8 and avoids jumping when a switch changes after the engine has already passed.
 
-The consist is a generic engine plus two cars. The engine nose is plain grey. No faces, logos, or brand shapes.
+At a dead end the train reverses.
 
 ## Editor and Three.js
 
-v1 draws a top-down orthographic Three.js scene:
+The 2D scene draws wood ribbons, grooves, pegs, sockets, and the consist. Track meshes rebuild only when the layout or selection changes. Picking uses distance to sampled centrelines, so the ends of long pieces are selectable.
 
-- wood ribbons from sampled centrelines
-- groove lines
-- open male/female markers
-- a simple consist
-
-The layout coordinates are already the X/Y plane. A later 3D view can reuse the same pieces, raise ramps by `riseMm`, and swap ribbon meshes for extruded track. Editing can stay shared: both views read and write `PlacedPiece` poses.
-
-2D picking is intentionally simple in v1 (nearest piece origin). A later pass should raycast the ribbon meshes.
+A ramp stores rise and draws height ticks at each end. A later 3D view can reuse the same poses, including `z` and `pitch`.
 
 ## MCP design
 
-The v1 server is a local TypeScript stdio process using `@modelcontextprotocol/server`.
+`createServer(store)` builds the tool server. `mcp/stdio.ts` is the only stdio entry point.
 
-Tools cover the review requirements:
+Tools:
 
-- list catalog types
-- set or add collection quantities
-- create or read a layout
-- import a full workspace document
+- `list_catalog`, `get_collection`, `set_collection` (bulk, idempotent)
+- `list_layouts`, `get_layout`, `create_layout`
+- `place_piece`, `attach_piece`, `remove_piece`, `toggle_switch`, `close_loop`
+- `get_usage`, `validate_workspace`
+- `import_workspace`, `export_workspace`
 
-The tool handlers call the same parse/validate/rebuild functions as the editor.
+Handlers go through the shared command layer and the injected store. Destructive tools write a backup first. Corrupt files are not overwritten.
+
+### Getting MCP edits into the browser
+
+1. MCP writes `data/workspace.json`.
+2. In `npm run dev`, **Reload MCP file** fetches `/mcp-workspace.json`, which the Vite middleware serves from that file.
+3. Or export JSON from MCP and use **Import JSON** in the editor.
+
+The browser still keeps its own IndexedDB/localStorage copy. The two stores are the same document format, not a live multi-writer database.
 
 ### Moving to a Cloudflare Worker
 
-Keep `createServer()` as a factory. Replace `serveStdio` with an HTTP MCP transport on a Worker. Replace `mcp/store.ts` file I/O with D1 or R2. Auth and per-user storage belong on that server, not in the open editor.
+Keep `createServer(store)`. Replace stdio with an HTTP MCP transport. The Worker store should be per-user (D1 or R2), behind OAuth. The open editor stays local-first: it can import/export the same workspace JSON, and a later closed sync service may upload that document. Open code must not import a closed sync module; ESLint enforces that boundary.
 
-Do not put secrets in the static frontend.
+A remote MCP cannot see IndexedDB. The practical bridge is the workspace JSON: the user exports from the browser, or a future sync service copies the document after the user signs in.
 
 ## Persistence
 
-v1 is local only:
+- browser: IndexedDB with localStorage fallback and a backup key
+- files: JSON import/export with size limits and visible errors
+- MCP: atomic temp-file + rename, serialized writes, backups
 
-- browser: `localStorage`
-- files: JSON import/export
-- MCP: `data/workspace.json`
-
-No accounts. No network writes.
+A parse error does not replace the saved file with a default workspace. Destructive editor actions ask for confirmation. Undo keeps recent workspace snapshots.
 
 ## Open-core boundary
 
-This repository is the open core under LGPL-3.0:
+This repository is the open core under LGPL-3.0. The GPL text that LGPL-3 incorporates is in `COPYING`.
 
-- catalog and geometry
-- 2D/3D editor
-- simulator
-- local persistence
-- local MCP server
+Future **closed** cloud sync can live in a separate private service. The open editor must keep working with local JSON if that service is absent.
 
-Future **closed** cloud sync can live in a separate private service:
+## Known limits
 
-- hosted accounts
-- remote workspace storage
-- paid sync across devices
-- hosted remote MCP
-
-The open editor should keep working with local JSON if the sync service is absent. Sync should speak the same workspace document, not a proprietary layout model.
-
-## Known v1 limits
-
-- Ramp is a flat placeholder with stored rise only
-- No collision or occupancy between trains
-- One train
-- No undo stack
-- Browser and MCP do not live-reload each other
-- Switch toggle is a button, not a 3D lever
-- Collection over-use is a warning, not a hard block
+- Ramp rise is stored and shown with height ticks; the 2D view is still top-down
+- One runtime train
+- Scene objects and destinations are in the schema, with no placement UI yet
+- Collection measured-dimension overrides are stored, not yet applied as custom meshes
+- Close loop nudges pieces; it does not yet solve a full constrained flex system

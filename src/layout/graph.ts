@@ -1,4 +1,4 @@
-import { getPieceType } from '../catalog/catalog';
+import { geometryOf } from '../catalog/geometry';
 import type { RouteDef } from '../catalog/types';
 import { reverseSegments, routeLength } from '../geometry/paths';
 import { transformSegments } from '../geometry/pose';
@@ -17,7 +17,7 @@ export function routesForTravel(
   piece: PlacedPiece,
   fromConnectorId: string,
 ): { route: RouteDef; reversed: boolean }[] {
-  const type = getPieceType(piece.typeId);
+  const type = geometryOf(piece);
   const matches: { route: RouteDef; reversed: boolean }[] = [];
 
   for (const route of type.routes) {
@@ -34,15 +34,10 @@ export function routesForTravel(
 
   const state = piece.switchState ?? type.defaultSwitch;
   return matches.filter(({ route, reversed }) =>
-    switchAllows(type.id, state, route, reversed, fromConnectorId),
+    switchAllows(type.typeId, state, route, reversed, fromConnectorId),
   );
 }
 
-/**
- * Facing-point: arriving on the stem takes the selected branch.
- * Trailing-point: arriving on either branch still returns to the stem, which
- * is how wooden switches behave when a train runs through them backwards.
- */
 function switchAllows(
   typeId: string,
   state: SwitchState | undefined,
@@ -109,7 +104,7 @@ export function orientedRouteSegments(
 }
 
 export function findRoute(piece: PlacedPiece, routeId: string): RouteDef {
-  const route = getPieceType(piece.typeId).routes.find((item) => item.id === routeId);
+  const route = geometryOf(piece).routes.find((item) => item.id === routeId);
   if (!route) {
     throw new Error(`Route ${routeId} not found on ${piece.typeId}`);
   }
@@ -126,7 +121,7 @@ export function unusedConnectors(
   }
   const open: { pieceId: string; connectorId: string }[] = [];
   for (const piece of layout.pieces) {
-    for (const connector of getPieceType(piece.typeId).connectors) {
+    for (const connector of geometryOf(piece).connectors) {
       const key = `${piece.id}:${connector.id}`;
       if (!used.has(key)) {
         open.push({ pieceId: piece.id, connectorId: connector.id });

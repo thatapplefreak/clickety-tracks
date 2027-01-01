@@ -47,6 +47,26 @@ export const TRACK_HEIGHT_MM = 12;
 export const GROOVE_SPACING_MM = 26;
 export const GROOVE_WIDTH_MM = 6;
 
+/**
+ * Peg-and-socket sizes used for drawing and for refusing like-gender joints.
+ *
+ * Sources:
+ * - woodenrailway.info track guide: male peg about 11.5 mm on a 7 mm neck;
+ *   female hole about 15–17 mm with a 5 mm throat. Pegs are smaller than
+ *   holes so a joint can stretch 2–3 mm.
+ * - 3d-printing-generator wooden-track notes: peg head 11.5 mm, neck 6.5 mm,
+ *   peg stick-out about 17.5 mm; hole 12.5 mm with a 7.5 mm neck.
+ *
+ * This prototype draws the widely cited 11.5 mm peg and a 16 mm socket, and
+ * treats a 7 mm neck as the visible stem between the wooden end and the peg.
+ */
+export const PEG_DIAMETER_MM = 11.5;
+export const PEG_NECK_MM = 7;
+export const PEG_LENGTH_MM = 12;
+export const SOCKET_DIAMETER_MM = 16;
+export const SOCKET_NECK_MM = 7.5;
+export const SOCKET_DEPTH_MM = 8;
+
 export const STRAIGHT_MINI_MM = 54;
 export const STRAIGHT_SHORT_MM = 108;
 export const STRAIGHT_MEDIUM_MM = 144;
@@ -65,9 +85,19 @@ export const RAMP_RISE_MM = 64;
 export const SNAP_DISTANCE_MM = 22;
 /** Heading error allowed while searching for a snap, in radians (~14°). */
 export const SNAP_HEADING_RAD = (14 * Math.PI) / 180;
+/**
+ * Stored joints may keep this much play. Real 40 mm joints stretch about
+ * 2–3 mm and a few degrees; 3 mm / 5° is the top of that published range.
+ */
+export const FLEX_DISTANCE_MM = 3;
+export const FLEX_HEADING_RAD = (5 * Math.PI) / 180;
+export const FLEX_HEIGHT_MM = 2;
+/** Search radius used by Close loop when a chain almost meets. */
+export const CLOSE_LOOP_SEARCH_MM = 28;
+
 /** After a snap, connectors closer than this are treated as joined. */
-export const JOIN_DISTANCE_MM = 0.75;
-export const JOIN_HEADING_RAD = (2 * Math.PI) / 180;
+export const JOIN_DISTANCE_MM = FLEX_DISTANCE_MM;
+export const JOIN_HEADING_RAD = FLEX_HEADING_RAD;
 
 export const DIMENSION_SOURCES = [
   {

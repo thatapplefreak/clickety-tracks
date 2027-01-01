@@ -1,62 +1,130 @@
+import type { ConnectorDef, PathSeg, PieceCategory, RouteDef } from '../catalog/types';
+
 export type SwitchState = 'main' | 'diverge' | 'left' | 'right';
+
+/** Frozen geometry so a later catalog edit cannot silently reshape a save. */
+export interface PieceGeometry {
+  typeId: string;
+  name: string;
+  category: PieceCategory;
+  connectors: ConnectorDef[];
+  routes: RouteDef[];
+  switchable: boolean;
+  defaultSwitch?: SwitchState;
+  riseMm?: number;
+}
+
+export interface Pose3 {
+  x: number;
+  y: number;
+  z: number;
+  rotation: number;
+  pitch: number;
+  flipped: boolean;
+}
 
 export interface PlacedPiece {
   id: string;
   typeId: string;
-  /** Local origin in layout millimetres. */
+  productId?: string;
   x: number;
   y: number;
-  /** Rotation of the local +x axis, radians, CCW from layout +x. */
+  z: number;
   rotation: number;
-  /** Mirror across the local x axis. Turns a left curve into a right curve. */
+  pitch: number;
   flipped: boolean;
   switchState?: SwitchState;
+  geometry: PieceGeometry;
 }
 
 export interface Connection {
+  id: string;
   aPieceId: string;
   aConnectorId: string;
   bPieceId: string;
   bConnectorId: string;
+  /** Residual joint stretch recorded when the ends did not meet exactly. */
+  flexMm: number;
+  flexRad: number;
 }
 
 export interface TrainCar {
   kind: 'engine' | 'car';
-  /** Body length in millimetres, used only for drawing. */
   lengthMm: number;
 }
 
+/** Saved consist definition. Live distance/heading is runtime-only. */
+export interface TrainDef {
+  id: string;
+  name: string;
+  cars: TrainCar[];
+}
+
 export interface TrainState {
+  id: string;
   pieceId: string;
   routeId: string;
-  /** Distance from the route start, millimetres. */
   distanceMm: number;
-  /** +1 travels route from→to; −1 travels the reverse. */
   direction: 1 | -1;
   cars: TrainCar[];
+}
+
+export interface TableSize {
+  widthMm: number;
+  depthMm: number;
+}
+
+export interface SceneObject {
+  id: string;
+  kind: 'building' | 'scenery' | 'destination';
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  rotation: number;
 }
 
 export interface Layout {
   id: string;
   name: string;
+  revision: number;
+  table: TableSize;
   pieces: PlacedPiece[];
   connections: Connection[];
-  train: TrainState | null;
+  objects: SceneObject[];
+  trains: TrainDef[];
 }
 
-export interface CollectionItem {
+export interface CollectionProduct {
+  id: string;
+  name: string;
   typeId: string;
   quantity: number;
+  brand?: string;
+  sku?: string;
+  variant?: string;
+  measured?: {
+    lengthMm?: number;
+    radiusMm?: number;
+    notes?: string;
+  };
 }
 
 export interface Collection {
-  items: CollectionItem[];
+  revision: number;
+  products: CollectionProduct[];
 }
 
 export interface WorkspaceDocument {
   format: 'train-table-builder';
-  version: 1;
-  catalogVersion: 1;
+  version: 2;
+  catalogRevision: string;
+  revision: number;
   collection: Collection;
-  layout: Layout;
+  layouts: Layout[];
+  activeLayoutId: string;
+}
+
+export interface PathSegAlias {
+  segments: PathSeg[];
 }

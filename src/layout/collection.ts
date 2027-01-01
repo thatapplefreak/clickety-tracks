@@ -1,9 +1,17 @@
 import { listPieceTypes } from '../catalog/catalog';
-import type { Collection, Layout } from './types';
+import { newId } from './ids';
+import type { Collection, CollectionProduct, Layout } from './types';
 
 export function emptyCollection(): Collection {
   return {
-    items: listPieceTypes().map((piece) => ({ typeId: piece.id, quantity: 0 })),
+    revision: 1,
+    products: listPieceTypes().map((piece) => ({
+      id: newId('prod'),
+      name: piece.name,
+      typeId: piece.id,
+      quantity: 0,
+      variant: 'generic',
+    })),
   };
 }
 
@@ -19,18 +27,27 @@ export function defaultCollection(): Collection {
     switch_right: 2,
     switch_y: 2,
     crossing: 2,
+    crossing_116: 1,
+    adapter_male_male: 4,
+    adapter_female_female: 4,
     ramp_ascending: 4,
   };
   return {
-    items: listPieceTypes().map((piece) => ({
+    revision: 1,
+    products: listPieceTypes().map((piece) => ({
+      id: `generic.${piece.id}`,
+      name: piece.name,
       typeId: piece.id,
       quantity: quantities[piece.id] ?? 0,
+      variant: 'generic',
     })),
   };
 }
 
 export function quantityOf(collection: Collection, typeId: string): number {
-  return collection.items.find((item) => item.typeId === typeId)?.quantity ?? 0;
+  return collection.products
+    .filter((product) => product.typeId === typeId)
+    .reduce((sum, product) => sum + product.quantity, 0);
 }
 
 export function setQuantity(
@@ -38,10 +55,41 @@ export function setQuantity(
   typeId: string,
   quantity: number,
 ): Collection {
-  const next = Math.max(0, Math.floor(quantity));
-  const items = collection.items.filter((item) => item.typeId !== typeId);
-  items.push({ typeId, quantity: next });
-  return { items };
+  if (!Number.isFinite(quantity) || quantity < 0) {
+    throw new Error('Quantity must be a finite number >= 0');
+  }
+  const next = Math.floor(quantity);
+  const existing = collection.products.find(
+    (product) => product.typeId === typeId && product.variant === 'generic',
+  );
+  const products = collection.products.filter((product) => product.id !== existing?.id);
+  const product: CollectionProduct = existing
+    ? { ...existing, quantity: next }
+    : {
+        id: newId('prod'),
+        name: typeId,
+        typeId,
+        quantity: next,
+        variant: 'generic',
+      };
+  products.push(product);
+  return { revision: collection.revision + 1, products };
+}
+
+export function setProductQuantity(
+  collection: Collection,
+  productId: string,
+  quantity: number,
+): Collection {
+  if (!Number.isFinite(quantity) || quantity < 0) {
+    throw new Error('Quantity must be a finite number >= 0');
+  }
+  return {
+    revision: collection.revision + 1,
+    products: collection.products.map((product) =>
+      product.id === productId ? { ...product, quantity: Math.floor(quantity) } : product,
+    ),
+  };
 }
 
 export function addQuantity(
@@ -49,7 +97,14 @@ export function addQuantity(
   typeId: string,
   delta: number,
 ): Collection {
-  return setQuantity(collection, typeId, quantityOf(collection, typeId) + delta);
+  if (!Number.isFinite(delta)) {
+    throw new Error('Delta must be a finite number');
+  }
+  const next = quantityOf(collection, typeId) + delta;
+  if (next < 0) {
+    throw new Error('Quantity cannot go below zero');
+  }
+  return setQuantity(collection, typeId, next);
 }
 
 export function usedCounts(layout: Layout): Record<string, number> {

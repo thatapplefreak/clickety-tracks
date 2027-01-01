@@ -7,12 +7,18 @@ export interface WorldConnector {
   connectorId: string;
   gender: ConnectorDef['gender'];
   position: Vec2;
+  z: number;
   heading: number;
+  pitch: number;
 }
 
 export function localPoint(piece: PlacedPiece, point: Vec2): Vec2 {
   const mirrored = piece.flipped ? vec(point.x, -point.y) : point;
   return add(rotate(mirrored, piece.rotation), vec(piece.x, piece.y));
+}
+
+export function worldZ(piece: PlacedPiece, localZ: number): number {
+  return piece.z + localZ;
 }
 
 export function localHeading(piece: PlacedPiece, heading: number): number {
@@ -29,11 +35,16 @@ export function worldConnector(
     connectorId: connector.id,
     gender: connector.gender,
     position: localPoint(piece, vec(connector.x, connector.y)),
+    z: worldZ(piece, connector.z ?? 0),
     heading: localHeading(piece, connector.heading),
+    pitch: (connector.pitch ?? 0) + (piece.pitch ?? 0),
   };
 }
 
-export function worldConnectors(piece: PlacedPiece, type: PieceType): WorldConnector[] {
+export function worldConnectors(
+  piece: PlacedPiece,
+  type: PieceType | { connectors: ConnectorDef[] },
+): WorldConnector[] {
   return type.connectors.map((connector) => worldConnector(piece, connector));
 }
 
