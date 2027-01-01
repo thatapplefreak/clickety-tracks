@@ -1,0 +1,374 @@
+import { createEmptyWorkspace, placePiece, replaceLayout } from '../commands/workspace';
+import { activeLayout, createWorkspace } from '../layout/document';
+import { buildOvalLayout } from '../layout/samples';
+import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
+import { IndexedDbStore } from '../persist/store';
+import { PathHistory } from '../train/follower';
+import {
+  currentLayout,
+  derailMissingPieces,
+  saveIfEnabled,
+  spawnTrains,
+} from './session';
+import type { SimEvent } from '../train/events';
+import { playbackFrame } from './playback';
+import { TrackScene } from './scene';
+import { TrackScene3D } from './scene3d';
+import type { TrainState } from '../layout/types';
+import { EditorHistory } from '../ui/history';
+import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
+import { applyTheme } from '../ui/theme';
+import { mountShell, setStatus, type EditorDom, type ShellState } from '../ui/shell';
+import { ghostPose } from './ghost';
+import { bindToolbar } from './toolbar';
+import { bindInput } from './input';
+
+const TRAIN_COLORS = [0x3d6ea8, 0x3d8a5a, 0xb08a3c, 0x6b5b4b, 0xa15c38, 0x3d6b62];
+
+export const ROTATE_STEP = Math.PI / 4;
+
+export class EditorRuntime {
+  readonly root: HTMLElement;
+  readonly store: IndexedDbStore;
+  readonly ui: EditorDom;
+  readonly scene: TrackScene;
+  readonly scene3d: TrackScene3D;
+  readonly history = new EditorHistory();
+  readonly pointers = new Map<number, { x: number; y: number }>();
+
+  workspace: WorkspaceDocument;
+  prefs: UiPrefs;
+  view3d = false;
+  placingObjectId: string | null = null;
+  selectedId: string | null;
+  placingTypeId: string | null = null;
+  ghost: PlacedPiece | null = null;
+  snapOk = false;
+  playing = true;
+  speedMmS = 90;
+  dragging: { id: string; dx: number; dy: number } | null = null;
+  panning: { x: number; y: number } | null = null;
+  pinch: { distance: number; angle: number } | null = null;
+  pinchRotated = false;
+  trains: TrainState[];
+  lastEvents: SimEvent[] = [];
+  histories: PathHistory[];
+  savesEnabled: boolean;
+  private lastFrame = performance.now();
+
+  private constructor(
+    root: HTMLElement,
+    store: IndexedDbStore,
+    workspace: WorkspaceDocument,
+    warning: string,
+    savesEnabled: boolean,
+  ) {
+    this.root = root;
+    this.store = store;
+    this.workspace = workspace;
+    this.savesEnabled = savesEnabled;
+    this.ui = mountShell(root);
+    this.scene = new TrackScene(this.ui.canvas);
+    this.scene3d = new TrackScene3D(this.ui.canvas3d);
+    this.prefs = loadPrefs();
+    applyTheme(this.prefs.theme, this.prefs.reducedMotion);
+    this.selectedId = activeLayout(workspace).pieces[0]?.id ?? null;
+    const spawned = spawnTrains(activeLayout(workspace));
+    this.trains = spawned.trains.map((item) => ({
+      ...item,
+      speedMmS: item.speedMmS ?? this.speedMmS,
+      targetSpeedMmS: item.targetSpeedMmS ?? this.speedMmS,
+    }));
+    this.histories = spawned.histories;
+    if (warning) {
+      setStatus(this.ui.status, warning, 'error');
+      this.ui.toast.show(warning, 'error', 8000);
+    }
+  }
+
+  static async create(root: HTMLElement): Promise<EditorRuntime> {
+    const store = new IndexedDbStore();
+    const loaded = await store.load();
+    let workspace: WorkspaceDocument;
+    let warning = '';
+    if (loaded.status === 'ok' && loaded.document) {
+      workspace = loaded.document;
+    } else if (loaded.status === 'corrupt') {
+      workspace = createEmptyWorkspace();
+      warning = `Saved workspace could not be read and was left unchanged: ${loaded.error}`;
+    } else {
+      workspace = createWorkspace(buildOvalLayout());
+    }
+    return new EditorRuntime(
+      root,
+      store,
+      workspace,
+      warning,
+      loaded.status !== 'corrupt',
+    );
+  }
+
+  start(): void {
+    bindToolbar(this);
+    bindInput(this);
+    this.drawUi();
+    this.scene.fitLayout(this.layout());
+    requestAnimationFrame((now) => this.frame(now));
+    this.bindMcpHotReload();
+  }
+
+  layout(): Layout {
+    return currentLayout(this.workspace);
+  }
+
+  persistPrefs(): void {
+    savePrefs(this.prefs);
+    applyTheme(this.prefs.theme, this.prefs.reducedMotion);
+  }
+
+  pushUndo(): void {
+    this.history.pushLayout(this.layout());
+  }
+
+  async applyUndo(): Promise<void> {
+    const next = this.history.undo(this.workspace);
+    if (!next) return;
+    this.workspace = next;
+    this.refreshTrain();
+    this.drawUi();
+    await this.persist();
+  }
+
+  async applyRedo(): Promise<void> {
+    const next = this.history.redo(this.workspace);
+    if (!next) return;
+    this.workspace = next;
+    this.refreshTrain();
+    this.drawUi();
+    await this.persist();
+  }
+
+  async persist(): Promise<void> {
+    await saveIfEnabled(this.store, this.workspace, this.savesEnabled);
+  }
+
+  refreshTrain(): void {
+    const previous = new Map(this.trains.map((item) => [item.id, item]));
+    const spawned = spawnTrains(this.layout());
+    this.trains = spawned.trains.map((item) => {
+      const prior = previous.get(item.id);
+      return {
+        ...item,
+        speedMmS: prior?.speedMmS ?? item.speedMmS ?? this.speedMmS,
+        targetSpeedMmS: prior?.targetSpeedMmS ?? item.targetSpeedMmS ?? this.speedMmS,
+        direction: prior?.direction ?? item.direction,
+      };
+    });
+    this.histories = spawned.histories;
+  }
+
+  selectedPiece(): PlacedPiece | null {
+    return this.layout().pieces.find((piece) => piece.id === this.selectedId) ?? null;
+  }
+
+  drawUi(): void {
+    this.ui.render(this.shellState());
+  }
+
+  async commit(next: WorkspaceDocument, refit = false): Promise<void> {
+    this.workspace = next;
+    this.selectedId = this.layout().pieces.some((piece) => piece.id === this.selectedId)
+      ? this.selectedId
+      : (this.layout().pieces[0]?.id ?? null);
+    if (refit || this.trains.length === 0) {
+      this.refreshTrain();
+    } else {
+      this.trains = derailMissingPieces(this.layout(), this.trains, this.histories);
+    }
+    this.drawUi();
+    await this.persist();
+    if (refit) this.scene.fitLayout(this.layout());
+  }
+
+  setView(next3d: boolean): void {
+    this.view3d = next3d;
+    this.drawUi();
+    requestAnimationFrame(() => {
+      if (this.view3d) this.scene3d.resize();
+      else this.scene.resize();
+    });
+  }
+
+  async loadSample(builder: () => Layout, label: string): Promise<void> {
+    const ok = await this.ui.confirm(
+      'Replace layout',
+      `Replace the current layout with the ${label} sample?`,
+      'Replace',
+    );
+    if (!ok) return;
+    this.pushUndo();
+    await this.commit(replaceLayout(this.workspace, builder()), true);
+  }
+
+  placeGhost(world: { x: number; y: number }): void {
+    if (!this.placingTypeId) {
+      this.ghost = null;
+      this.snapOk = false;
+      return;
+    }
+    const next = ghostPose(this.layout(), this.placingTypeId, world, this.ghost);
+    this.ghost = next.ghost;
+    this.snapOk = next.snapOk;
+    if (next.overlap) setStatus(this.ui.status, next.overlap, 'error');
+  }
+
+  async commitGhost(): Promise<void> {
+    if (!this.ghost || !this.placingTypeId) return;
+    this.pushUndo();
+    await this.commit(
+      placePiece(
+        this.workspace,
+        this.placingTypeId,
+        this.ghost.x,
+        this.ghost.y,
+        this.ghost.rotation,
+        this.ghost.flipped,
+      ),
+    );
+    this.selectedId =
+      this.layout().pieces[this.layout().pieces.length - 1]?.id ?? this.selectedId;
+  }
+
+  async reloadMcpFile(): Promise<void> {
+    try {
+      const response = await fetch('/mcp-workspace.json');
+      if (!response.ok) {
+        const message =
+          'No MCP workspace at /mcp-workspace.json. Export from MCP and use Import JSON.';
+        setStatus(this.ui.status, message, 'error');
+        this.ui.toast.show(message, 'error');
+        return;
+      }
+      const ok = await this.ui.confirm(
+        'Load MCP file',
+        'Load the MCP workspace file and replace the current workspace?',
+        'Load',
+      );
+      if (!ok) return;
+      const text = await response.text();
+      const { parseWorkspace } = await import('../layout/document');
+      this.pushUndo();
+      await this.commit(parseWorkspace(JSON.parse(text) as unknown, text.length), true);
+      setStatus(this.ui.status, 'Loaded MCP workspace', 'info');
+      this.ui.toast.show('Loaded MCP workspace');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not load MCP file';
+      setStatus(this.ui.status, message, 'error');
+      this.ui.toast.show(message, 'error');
+    }
+  }
+
+  async switchLayout(layoutId: string): Promise<void> {
+    this.workspace = { ...this.workspace, activeLayoutId: layoutId };
+    this.refreshTrain();
+    this.drawUi();
+    this.scene.fitLayout(this.layout());
+    await this.persist();
+  }
+
+  private shellState(): ShellState {
+    return {
+      workspace: this.workspace,
+      layout: this.layout(),
+      selected: this.selectedPiece(),
+      placingTypeId: this.placingTypeId,
+      placingObjectId: this.placingObjectId,
+      view3d: this.view3d,
+      playing: this.playing,
+      speedMmS: this.speedMmS,
+      trains: this.trains,
+      palette: this.ui.getPaletteQuery(),
+      prefs: this.prefs,
+      canUndo: this.history.canUndo,
+      canRedo: this.history.canRedo,
+    };
+  }
+
+  private frame(now: number): void {
+    const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    if (this.playing) {
+      const stepped = playbackFrame(
+        this.workspace,
+        this.layout(),
+        this.trains,
+        this.histories,
+        this.speedMmS,
+        dt,
+      );
+      this.trains = stepped.trains;
+      this.lastEvents = stepped.events;
+      this.workspace = stepped.workspace;
+    }
+    void this.lastEvents;
+    const drawn = this.trains.map((item, index) => {
+      const entry: {
+        train: TrainState;
+        history?: PathHistory;
+        color: number;
+      } = {
+        train: item,
+        color: TRAIN_COLORS[index % TRAIN_COLORS.length]!,
+      };
+      const historyItem = this.histories[index];
+      if (historyItem) entry.history = historyItem;
+      return entry;
+    });
+    if (this.view3d) this.scene3d.render(this.layout(), drawn);
+    else
+      this.scene.render(this.layout(), this.selectedId, this.ghost, this.snapOk, drawn);
+    requestAnimationFrame((next) => this.frame(next));
+  }
+
+  private bindMcpHotReload(): void {
+    if (!(import.meta.env.DEV && import.meta.hot)) return;
+    const applyWorkspace = async () => {
+      try {
+        const response = await fetch('/mcp-workspace.json');
+        if (!response.ok) return;
+        const text = await response.text();
+        const { parseWorkspace } = await import('../layout/document');
+        await this.commit(parseWorkspace(JSON.parse(text) as unknown, text.length), true);
+        setStatus(this.ui.status, 'MCP workspace updated', 'info');
+      } catch (error) {
+        setStatus(
+          this.ui.status,
+          error instanceof Error ? error.message : 'Could not apply MCP workspace',
+          'error',
+        );
+      }
+    };
+    const applyPlayback = async () => {
+      try {
+        const response = await fetch('/mcp-playback.json');
+        if (!response.ok) return;
+        const state = (await response.json()) as { running?: boolean };
+        this.playing = state.running !== false;
+        this.drawUi();
+        setStatus(
+          this.ui.status,
+          this.playing ? 'MCP started trains' : 'MCP stopped trains',
+          'info',
+        );
+      } catch {
+        // Playback is optional until the MCP server writes the file.
+      }
+    };
+    import.meta.hot.on('mcp-workspace', () => {
+      void applyWorkspace();
+    });
+    import.meta.hot.on('mcp-playback', () => {
+      void applyPlayback();
+    });
+  }
+}

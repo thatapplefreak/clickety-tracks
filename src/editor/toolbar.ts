@@ -1,0 +1,336 @@
+import {
+  closeActiveLoop,
+  deletePiece,
+  replaceLayout,
+  setCollectionQuantity,
+  toggleSwitch,
+  updatePiece,
+} from '../commands/workspace';
+import { replaceActiveLayout } from '../layout/document';
+import {
+  buildBridgeLayout,
+  buildFigureEightLayout,
+  buildOvalLayout,
+  buildOverUnderLayout,
+  buildRampDemoLayout,
+  buildTunnelLayout,
+} from '../layout/samples';
+import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
+import { PathHistory } from '../train/follower';
+import { resetTrains } from '../train/sim';
+import {
+  addLayout,
+  deleteLayout,
+  duplicateLayout,
+  renameLayout,
+  setTableSize,
+} from '../ui/layout-ops';
+import { addTrain, removeTrain, setTrainDirection, setTrainSpeed } from '../train/roster';
+import { clampTrainSpeed } from '../ui/train-speed';
+import { setStatus } from '../ui/shell';
+import type { PieceCategory } from '../catalog/types';
+import { ROTATE_STEP, type EditorRuntime } from './runtime';
+
+export function bindToolbar(app: EditorRuntime): void {
+  app.root.addEventListener('click', async (event) => {
+    const target = event.target as HTMLElement;
+    const category =
+      target.closest<HTMLButtonElement>('[data-category]')?.dataset.category;
+    if (category) {
+      app.ui.setPaletteQuery({ category: category as PieceCategory | 'all' });
+      app.drawUi();
+      return;
+    }
+    const typeButton = target.closest<HTMLButtonElement>('[data-type]');
+    if (typeButton) {
+      app.placingTypeId = typeButton.dataset.type ?? null;
+      app.placingObjectId = null;
+      app.ghost = null;
+      app.drawUi();
+      return;
+    }
+    const objectButton = target.closest<HTMLButtonElement>('[data-object]');
+    if (objectButton) {
+      app.placingObjectId = objectButton.dataset.object ?? null;
+      app.placingTypeId = null;
+      app.ghost = null;
+      app.drawUi();
+      return;
+    }
+    const action = target.closest<HTMLButtonElement>('[data-action]')?.dataset.action;
+    if (!action) return;
+    try {
+      if (action === 'oval') await app.loadSample(buildOvalLayout, 'oval');
+      else if (action === 'figure8')
+        await app.loadSample(buildFigureEightLayout, 'figure-8');
+      else if (action === 'ramp') await app.loadSample(buildRampDemoLayout, 'ramp');
+      else if (action === 'bridge')
+        await app.loadSample(buildBridgeLayout, 'ramp to bridge');
+      else if (action === 'overunder') {
+        await app.loadSample(buildOverUnderLayout, 'over and under');
+      } else if (action === 'tunnel') {
+        await app.loadSample(buildTunnelLayout, 'tunnel under bridge');
+      } else if (action === 'add-layout') {
+        app.pushUndo();
+        await app.commit(addLayout(app.workspace), true);
+      } else if (action === 'dup-layout') {
+        app.pushUndo();
+        await app.commit(duplicateLayout(app.workspace, app.layout().id), true);
+      } else if (action === 'rename-layout') {
+        const name = await app.ui.prompt('Rename layout', 'Name', app.layout().name);
+        if (name === null) return;
+        app.pushUndo();
+        await app.commit(renameLayout(app.workspace, app.layout().id, name));
+      } else if (action === 'delete-layout') {
+        const ok = await app.ui.confirm(
+          'Delete layout',
+          'Delete the current layout?',
+          'Delete',
+        );
+        if (!ok) return;
+        app.pushUndo();
+        await app.commit(deleteLayout(app.workspace, app.layout().id), true);
+      } else if (action === 'new') {
+        const ok = await app.ui.confirm(
+          'Clear table',
+          'Clear the current layout?',
+          'Clear',
+        );
+        if (!ok) return;
+        app.placingTypeId = null;
+        app.placingObjectId = null;
+        app.ghost = null;
+        setStatus(app.ui.status, '');
+        app.pushUndo();
+        await app.commit(
+          replaceLayout(app.workspace, {
+            ...app.layout(),
+            pieces: [],
+            connections: [],
+            objects: [],
+          }),
+          true,
+        );
+      } else if (action === 'close') {
+        app.pushUndo();
+        await app.commit(closeActiveLoop(app.workspace));
+      } else if (action === 'undo') {
+        await app.applyUndo();
+      } else if (action === 'redo') {
+        await app.applyRedo();
+      } else if (action === 'export') {
+        downloadWorkspace(app.workspace);
+        app.ui.toast.show('Exported workspace JSON');
+      } else if (action === 'import') {
+        app.ui.fileInput.click();
+      } else if (action === 'reload-mcp') {
+        await app.reloadMcpFile();
+      } else if (action === 'view3d') {
+        app.setView(true);
+      } else if (action === 'view2d') {
+        app.setView(false);
+      } else if (action === 'play') {
+        app.playing = !app.playing;
+        app.drawUi();
+      } else if (action === 'rerail') {
+        app.trains = resetTrains(app.layout(), app.trains);
+        app.histories = app.trains.map((item) => {
+          const historyItem = new PathHistory();
+          historyItem.seed(app.layout(), item);
+          return historyItem;
+        });
+        app.ui.toast.show('Trains re-railed');
+      } else if (action === 'add-train') {
+        app.pushUndo();
+        const added = addTrain(app.layout(), app.trains, { speedMmS: app.speedMmS });
+        app.trains = added.trains;
+        app.histories = app.trains.map((item) => {
+          const historyItem = new PathHistory();
+          historyItem.seed(added.layout, item);
+          return historyItem;
+        });
+        await app.commit(replaceActiveLayout(app.workspace, added.layout));
+      } else if (action === 'remove-train') {
+        const trainId =
+          target.closest<HTMLElement>('[data-train]')?.dataset.train ??
+          app.layout().trains[app.layout().trains.length - 1]?.id;
+        if (!trainId) return;
+        app.pushUndo();
+        const removed = removeTrain(app.layout(), app.trains, trainId);
+        app.trains = removed.trains;
+        app.histories = app.trains.map((item) => {
+          const historyItem = new PathHistory();
+          historyItem.seed(removed.layout, item);
+          return historyItem;
+        });
+        await app.commit(replaceActiveLayout(app.workspace, removed.layout));
+      } else if (action === 'reverse-train') {
+        const trainId = target.closest<HTMLElement>('[data-train]')?.dataset.train;
+        if (!trainId) return;
+        const live = app.trains.find((item) => item.id === trainId);
+        app.trains = setTrainDirection(
+          app.trains,
+          trainId,
+          live?.direction === -1 ? 1 : -1,
+        );
+        app.drawUi();
+      } else if (action === 'dismiss-onboarding') {
+        app.prefs = { ...app.prefs, dismissedOnboarding: true };
+        app.persistPrefs();
+        app.drawUi();
+      } else if (action === 'rotate' && app.selectedId) {
+        app.pushUndo();
+        const piece = app.layout().pieces.find((item) => item.id === app.selectedId)!;
+        await app.commit(
+          updatePiece(app.workspace, app.selectedId, {
+            rotation: piece.rotation + ROTATE_STEP,
+          }),
+        );
+      } else if (action === 'reverse' && app.selectedId) {
+        app.pushUndo();
+        const piece = app.layout().pieces.find((item) => item.id === app.selectedId)!;
+        await app.commit(
+          updatePiece(app.workspace, app.selectedId, {
+            rotation: piece.rotation + Math.PI,
+          }),
+        );
+      } else if (action === 'flip' && app.selectedId) {
+        app.pushUndo();
+        const piece = app.layout().pieces.find((item) => item.id === app.selectedId)!;
+        await app.commit(
+          updatePiece(app.workspace, app.selectedId, { flipped: !piece.flipped }),
+        );
+      } else if (action === 'delete' && app.selectedId) {
+        app.pushUndo();
+        await app.commit(deletePiece(app.workspace, app.selectedId));
+      } else if (action === 'toggle-switch' && app.selectedId) {
+        const piece = app.selectedPiece();
+        if (!piece?.geometry.switchable) {
+          app.ui.toast.show('Select a switch to toggle it', 'warn');
+          return;
+        }
+        app.pushUndo();
+        await app.commit(toggleSwitch(app.workspace, app.selectedId));
+      } else if (action === 'apply-table') {
+        const width = Number(
+          app.root.querySelector<HTMLInputElement>('[data-table-width]')?.value,
+        );
+        const depth = Number(
+          app.root.querySelector<HTMLInputElement>('[data-table-depth]')?.value,
+        );
+        app.pushUndo();
+        await app.commit(setTableSize(app.workspace, width, depth), true);
+      } else if (action === 'toggle-left') {
+        app.prefs = { ...app.prefs, leftOpen: !app.prefs.leftOpen };
+        app.persistPrefs();
+        app.drawUi();
+        app.scene.resize();
+        app.scene3d.resize();
+      } else if (action === 'toggle-right') {
+        app.prefs = { ...app.prefs, rightOpen: !app.prefs.rightOpen };
+        app.persistPrefs();
+        app.drawUi();
+        app.scene.resize();
+        app.scene3d.resize();
+      } else if (action === 'help') {
+        app.root.querySelector<HTMLDialogElement>('[data-help]')?.showModal();
+      } else if (action === 'close-help') {
+        app.root.querySelector<HTMLDialogElement>('[data-help]')?.close();
+      } else if (action === 'settings') {
+        app.root.querySelector<HTMLDialogElement>('[data-settings]')?.showModal();
+      } else if (action === 'close-settings') {
+        app.root.querySelector<HTMLDialogElement>('[data-settings]')?.close();
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Something went wrong';
+      setStatus(app.ui.status, message, 'error');
+      app.ui.toast.show(message, 'error');
+    }
+  });
+
+  app.ui.layoutSelect.addEventListener('change', async () => {
+    await app.switchLayout(app.ui.layoutSelect.value);
+  });
+
+  app.ui.searchInput.addEventListener('input', () => {
+    app.ui.setPaletteQuery({ search: app.ui.searchInput.value });
+    app.drawUi();
+  });
+
+  app.root.addEventListener('change', async (event) => {
+    const input = event.target as HTMLInputElement | HTMLSelectElement;
+    if (input instanceof HTMLInputElement && input.dataset.ownedOnly !== undefined) {
+      app.ui.setPaletteQuery({ ownedOnly: input.checked });
+      app.drawUi();
+      return;
+    }
+    if (input.dataset.theme !== undefined) {
+      app.prefs = { ...app.prefs, theme: input.value === 'dusk' ? 'dusk' : 'warm' };
+      app.persistPrefs();
+      return;
+    }
+    if (input instanceof HTMLInputElement && input.dataset.reducedMotion !== undefined) {
+      app.prefs = { ...app.prefs, reducedMotion: input.checked };
+      app.persistPrefs();
+      return;
+    }
+    if (input instanceof HTMLInputElement && input.dataset.showHints !== undefined) {
+      app.prefs = { ...app.prefs, showHints: input.checked };
+      app.persistPrefs();
+      app.drawUi();
+      return;
+    }
+    if (!(input instanceof HTMLInputElement) || !input.dataset.qty) return;
+    try {
+      app.history.pushCollection(app.workspace.collection);
+      app.workspace = setCollectionQuantity(
+        app.workspace,
+        input.dataset.qty,
+        Number(input.value),
+      );
+      app.drawUi();
+      await app.persist();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Invalid quantity';
+      setStatus(app.ui.status, message, 'error');
+      app.ui.toast.show(message, 'error');
+    }
+  });
+
+  app.ui.fileInput.addEventListener('change', async () => {
+    const file = app.ui.fileInput.files?.[0];
+    if (!file) return;
+    const ok = await app.ui.confirm(
+      'Import workspace',
+      'Import this file and replace the current workspace?',
+      'Import',
+    );
+    app.ui.fileInput.value = '';
+    if (!ok) return;
+    try {
+      app.pushUndo();
+      await app.commit(await readWorkspaceFile(file), true);
+      app.savesEnabled = true;
+      setStatus(app.ui.status, 'Imported workspace', 'info');
+      app.ui.toast.show('Imported workspace');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Import failed';
+      setStatus(app.ui.status, message, 'error');
+      app.ui.toast.show(message, 'error');
+    }
+  });
+
+  app.ui.speedInput.addEventListener('input', () => {
+    app.speedMmS = clampTrainSpeed(Number(app.ui.speedInput.value));
+    for (const train of app.trains) {
+      app.trains = setTrainSpeed(app.trains, train.id, app.speedMmS);
+    }
+  });
+
+  app.root.addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement;
+    if (!input.dataset.trainSpeed) return;
+    const speed = clampTrainSpeed(Number(input.value));
+    app.trains = setTrainSpeed(app.trains, input.dataset.trainSpeed, speed);
+  });
+}

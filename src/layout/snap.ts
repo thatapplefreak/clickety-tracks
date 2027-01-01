@@ -41,13 +41,15 @@ export function poseToMate(
   const rotated = rotate(vec(local.x, local.y), rotation);
   const rise = moving.geometry.riseMm ?? 0;
   const localZ =
-    moving.flipped && rise > 0 ? rise - (movingConnector.z ?? 0) : (movingConnector.z ?? 0);
+    moving.flipped && rise > 0
+      ? rise - (movingConnector.z ?? 0)
+      : (movingConnector.z ?? 0);
   return {
     x: target.position.x - rotated.x,
     y: target.position.y - rotated.y,
     z: target.z - localZ,
     rotation,
-    // A flat piece keeps its own pitch. Only a ramp carries a slope.
+    // Connector z already stores the rise. Piece pitch stays as placed.
     pitch: moving.pitch,
   };
 }

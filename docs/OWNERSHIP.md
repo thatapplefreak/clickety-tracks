@@ -75,7 +75,9 @@ Units are millimetres. Layout XY is the table plane. `z` is elevation.
 
 ### Layout validation
 
-`validateLayout(layout, collection?)` in `src/layout/validate.ts` returns issues with `code`, `message`, `x`, `y`, `z`, and optional `pieceId` / `connectorId` / `typeId`. Codes: `open_end`, `gender_mismatch`, `unsupported_elevated`, `overlap`, `off_table`, `shortfall`. UI, MCP, and suggestions should call this rather than inventing a second checker. Grade-separated pieces are not overlaps.
+`validateLayout(layout, collection?)` in `src/layout/validate.ts` returns issues with `code`, `message`, `x`, `y`, `z`, and optional `pieceId` / `connectorId` / `typeId`. Codes: `open_end`, `gender_mismatch`, `unsupported_elevated`, `overlap`, `off_table`, `shortfall`. UI, MCP, and suggestions should call this rather than inventing a second checker. Grade-separated pieces are not overlaps. The full issue shape is in `docs/VALIDATION.md`.
+
+`levelMarks(layout)` in `src/layout/elevation.ts` is the 2D level helper: each piece's height, whether it is elevated, whether it is supported, and the riser ids holding it. A descending ramp is a flipped ramp; see `docs/VALIDATION.md`.
 
 ### Persistence
 
@@ -90,7 +92,7 @@ Small compatible core helpers:
 - `upsertCollectionProduct` and `upsertProduct` insert a catalog-backed collection row
 - `setActiveLayout` switches the active layout
 - Buffer detection uses category `buffer`, so engine-shed track and 40 mm buffers stop trains
-- Ramp flip refusal uses category `ramp`
+- Ramp flip is allowed. A flipped ramp is a descent: connector `z` becomes `rise - z`.
 - Turntable routing honours `main` / `diverge`
 
 ## Changing a core API

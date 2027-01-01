@@ -195,6 +195,9 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('oval', 'Oval loop'),
     button('figure8', 'Figure-8'),
     button('ramp', 'Ramp rise'),
+    button('bridge', 'Ramp to bridge'),
+    button('overunder', 'Over and under'),
+    button('tunnel', 'Tunnel under bridge'),
     button('new', 'Blank table'),
   );
   const hint = el('div', { class: 'hint', 'data-hint': '' });

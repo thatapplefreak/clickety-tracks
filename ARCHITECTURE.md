@@ -60,7 +60,7 @@ The 2D view draws a peg with a visible neck and outline, and a socket as a dark 
 
 ## Ramps and elevation
 
-Ramp connectors store z and pitch. The 2D view shades the ramp from low to high and labels both ends. A climbing train runs at about 55% speed; a descending train runs a little faster.
+Ramp connectors store z and pitch. A descending ramp is the same piece flipped: connector `z` becomes `rise - z`. The 2D view shades the ramp from low to high and labels both ends from the world heights. A climbing train runs at about 55% speed; a descending train runs a little faster. Bridges, risers, and tunnels use the same joint height check. Grade-separated crossings do not count as overlaps or crashes. `validateLayout` reports open ends, gender mismatches, unsupported elevated pieces, overlaps, off-table pieces, and collection shortfalls; the issue shape is in `docs/VALIDATION.md`.
 
 ## 3D view
 
