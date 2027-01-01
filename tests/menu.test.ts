@@ -16,7 +16,12 @@ function item(id: string, tag = 'button'): HTMLElement {
 
 /** Press a key on the focused element. Returns the event, to see if it was handled. */
 function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+  const event = new KeyboardEvent('keydown', {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
   document.activeElement?.dispatchEvent(event);
   return event;
 }
@@ -56,8 +61,16 @@ describe('menu keyboard', () => {
       press(key);
       return focused();
     };
-    expect(['ArrowDown', 'ArrowDown', 'ArrowDown'].map(visit)).toEqual(['middle', 'last', 'first']);
-    expect(['ArrowUp', 'ArrowUp', 'ArrowUp'].map(visit)).toEqual(['last', 'middle', 'first']);
+    expect(['ArrowDown', 'ArrowDown', 'ArrowDown'].map(visit)).toEqual([
+      'middle',
+      'last',
+      'first',
+    ]);
+    expect(['ArrowUp', 'ArrowUp', 'ArrowUp'].map(visit)).toEqual([
+      'last',
+      'middle',
+      'first',
+    ]);
     expect(['End', 'Home'].map(visit)).toEqual(['last', 'first']);
   });
 

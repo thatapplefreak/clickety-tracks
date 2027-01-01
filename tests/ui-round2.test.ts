@@ -13,7 +13,11 @@ import {
   unmatchedPasteText,
 } from '../src/ui/collection-model';
 import { runSuggestions, suggestionFit } from '../src/ui/suggest-view';
-import { createLayoutValidator, validateEditorLayout } from '../src/ui/validation';
+import {
+  createLayoutValidator,
+  issueLabel,
+  validateEditorLayout,
+} from '../src/ui/validation';
 import { wreckAlert } from '../src/ui/wreck-alerts';
 import { createWorkspace } from '../src/layout/document';
 import { createTrainsOnLayout } from '../src/train/follower';
@@ -137,6 +141,10 @@ describe('validation overlay issues', () => {
     const issues = validateEditorLayout(layout, collection);
     expect(issues.some((issue) => issue.code === 'open')).toBe(true);
     expect(issues.some((issue) => issue.code === 'shortfall')).toBe(true);
+  });
+
+  it('labels shortfall issues in plain words', () => {
+    expect(issueLabel('shortfall')).toBe('Not enough owned');
   });
 
   it('validates again only when the layout or collection changes', () => {

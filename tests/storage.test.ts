@@ -7,19 +7,29 @@ import {
   MAX_IMPORT_BYTES,
   parseWorkspace,
 } from '../src/layout/document';
-import { downloadWorkspace, layoutFileName, readWorkspaceFile } from '../src/persist/storage';
+import {
+  downloadWorkspace,
+  layoutFileName,
+  readWorkspaceFile,
+} from '../src/persist/storage';
 
-const file = (text: string) => new File([text], 'layout.json', { type: 'application/json' });
+const file = (text: string) =>
+  new File([text], 'layout.json', { type: 'application/json' });
 const NOT_JSON = 'This file is not a Clickety Tracks workspace: it is not valid JSON.';
 
 describe('readWorkspaceFile', () => {
-  it.each(['xyz', '', '{"version": 1'])('explains that %j is not valid JSON', async (text) => {
-    await expect(readWorkspaceFile(file(text))).rejects.toThrow(NOT_JSON);
-  });
+  it.each(['xyz', '', '{"version": 1'])(
+    'explains that %j is not valid JSON',
+    async (text) => {
+      await expect(readWorkspaceFile(file(text))).rejects.toThrow(NOT_JSON);
+    },
+  );
 
   it('gives the size limit in MB', async () => {
     const big = file(' '.repeat(MAX_IMPORT_BYTES + 1));
-    await expect(readWorkspaceFile(big)).rejects.toThrow('This file is larger than 1.5 MB.');
+    await expect(readWorkspaceFile(big)).rejects.toThrow(
+      'This file is larger than 1.5 MB.',
+    );
   });
 
   it('keeps the validation message for JSON that is not a workspace', async () => {
@@ -35,7 +45,9 @@ describe('readWorkspaceFile', () => {
 
   it('reads a valid workspace', async () => {
     const doc = createWorkspace();
-    expect(await readWorkspaceFile(file(JSON.stringify(doc)))).toEqual(parseWorkspace(doc));
+    expect(await readWorkspaceFile(file(JSON.stringify(doc)))).toEqual(
+      parseWorkspace(doc),
+    );
   });
 });
 
