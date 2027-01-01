@@ -35,13 +35,15 @@ import {
   validateWorkspace,
 } from '../src/commands/workspace';
 import { usageRows } from '../src/layout/collection';
-import { activeLayout, emptyLayout } from '../src/layout/document';
+import { activeLayout, emptyLayout, replaceActiveLayout } from '../src/layout/document';
 import { unusedConnectors } from '../src/layout/graph';
 import { validateLayout } from '../src/layout/validate';
 import { geometryOf } from '../src/catalog/geometry';
 import { handleSuggestRequest } from '../src/suggest';
+import { uncoupleDef } from '../src/train/couple';
+import { setSafeRunning, setTrainOptions, speedName } from '../src/train/roster';
 import type { WorkspaceStore } from '../src/persist/store';
-import type { CollectionProduct, WorkspaceDocument } from '../src/layout/types';
+import type { CollectionProduct, Layout, WorkspaceDocument } from '../src/layout/types';
 import { MemoryPlaybackStore, type PlaybackStore } from './playback';
 
 const MAX_IMPORT_ITEMS = 200;
@@ -85,6 +87,20 @@ async function mutate(
   const next = mutator(await loadOrCreate(store));
   await store.save(next);
   return next;
+}
+
+/** The running options of a layout, as the train tools report them. */
+function runningOptions(layout: Layout) {
+  return {
+    safeRunning: layout.safeRunning ?? false,
+    trains: layout.trains.map((train) => ({
+      id: train.id,
+      name: train.name,
+      cars: train.cars.map((car) => car.kind),
+      speed: speedName(train.speedMmS ?? 90) ?? 'custom',
+      routing: train.routing ?? 'set',
+    })),
+  };
 }
 
 function inferMovingConnector(typeId: string, targetGender: 'male' | 'female'): string {
@@ -749,16 +765,48 @@ export function createServer(
     {
       title: 'Run trains',
       description:
-        'Mark trains as running. In local dev the open editor reads this playback flag from the MCP data directory.',
-      inputSchema: z.object({}),
+        'Mark trains as running, and optionally change how they run on the active layout. In local dev the open editor reads this from the MCP data directory; changed options put the trains back at their starting places. Use get_playback for train ids. Trains always stop for a short time at station track.',
+      inputSchema: z.object({
+        safeRunning: z
+          .boolean()
+          .optional()
+          .describe(
+            'true: trains wait for track held by another train. false: trains can crash.',
+          ),
+        trains: z
+          .array(
+            z.object({
+              trainId: z.string(),
+              speed: z.enum(['slow', 'normal', 'fast']).optional(),
+              routing: z
+                .enum(['set', 'alternate', 'random'])
+                .optional()
+                .describe(
+                  'Branch to take at facing switches: as the switch is set, each in turn, or random.',
+                ),
+            }),
+          )
+          .max(50)
+          .optional(),
+      }),
       annotations: { idempotentHint: true },
     },
-    async () => {
+    async ({ safeRunning, trains = [] }) => {
       try {
+        const change = (doc: WorkspaceDocument) => {
+          let layout = activeLayout(doc);
+          for (const { trainId, ...options } of trains) {
+            layout = setTrainOptions(layout, trainId, options);
+          }
+          if (safeRunning !== undefined) layout = setSafeRunning(layout, safeRunning);
+          return replaceActiveLayout(doc, layout);
+        };
+        const changed = safeRunning !== undefined || trains.length > 0;
+        const doc = changed ? await mutate(store, change) : await loadOrCreate(store);
         const current = await playback.load();
         const next = { running: true, revision: current.revision + 1 };
         await playback.save(next);
-        return text(next);
+        return text({ ...next, ...runningOptions(activeLayout(doc)) });
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not run trains');
       }
@@ -790,15 +838,41 @@ export function createServer(
     'get_playback',
     {
       title: 'Get playback',
-      description: 'Read whether MCP has asked trains to run or stop.',
+      description:
+        'Read whether MCP has asked trains to run or stop, and the running options of each train on the active layout.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
     async () => {
       try {
-        return text(await playback.load());
+        const options = runningOptions(activeLayout(await loadOrCreate(store)));
+        return text({ ...(await playback.load()), ...options });
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not read playback');
+      }
+    },
+  );
+
+  server.registerTool(
+    'uncouple_train',
+    {
+      title: 'Uncouple train',
+      description:
+        'Split the last vehicle off a train on the active layout. Cars with no engine stand still; a slow train that runs into them from behind couples to them.',
+      inputSchema: z.object({ trainId: z.string() }),
+      annotations: { idempotentHint: false },
+    },
+    async ({ trainId }) => {
+      try {
+        let splitId = '';
+        const next = await mutate(store, (doc) => {
+          const result = uncoupleDef(activeLayout(doc), trainId);
+          splitId = result.split.id;
+          return replaceActiveLayout(doc, result.layout);
+        });
+        return text({ splitTrainId: splitId, ...runningOptions(activeLayout(next)) });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not uncouple train');
       }
     },
   );
