@@ -1,3 +1,4 @@
+import { tryGetPieceType } from '../catalog/catalog';
 import { unusedConnectors } from '../layout/graph';
 import { totalPieces } from './inventory';
 import type { GoalWeights, Inventory, LayoutFeatures, ScoreBreakdown } from './types';
@@ -8,9 +9,11 @@ export function analyzeLayout(layout: Layout): LayoutFeatures {
     piece.typeId.startsWith('switch_'),
   ).length;
   const destinations = layout.pieces.filter(
-    (piece) => piece.typeId === 'buffer_stop',
+    (piece) => tryGetPieceType(piece.typeId)?.category === 'buffer',
   ).length;
-  const ramps = layout.pieces.filter((piece) => piece.typeId === 'ramp_ascending').length;
+  const ramps = layout.pieces.filter(
+    (piece) => tryGetPieceType(piece.typeId)?.category === 'ramp',
+  ).length;
   const crossings = layout.pieces.filter((piece) =>
     piece.typeId.startsWith('crossing'),
   ).length;
