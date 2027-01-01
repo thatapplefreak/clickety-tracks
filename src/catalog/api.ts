@@ -16,7 +16,7 @@ import {
   listCatalogProducts,
   listCatalogSets,
 } from './products';
-import type { CatalogProduct, CatalogSet, CatalogSetPiece, PieceType } from './types';
+import type { CatalogProduct, CatalogSet, CatalogSetPiece } from './types';
 
 export type {
   CatalogProduct,
@@ -66,10 +66,6 @@ export function productsForMaker(maker: string): CatalogProduct[] {
 export function setsForMaker(maker: string): CatalogSet[] {
   const needle = maker.trim().toLowerCase();
   return listCatalogSets().filter((set) => set.maker.toLowerCase().includes(needle));
-}
-
-export function pieceTypeOrThrow(typeId: string): PieceType {
-  return getPieceType(typeId);
 }
 
 function expandPiece(piece: CatalogSetPiece, copies: number): ExpandedSetPiece {

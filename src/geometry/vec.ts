@@ -60,7 +60,3 @@ export function wrapAngle(radians: number): number {
 export function angleDelta(a: number, b: number): number {
   return wrapAngle(a - b);
 }
-
-export function nearlyEqual(a: number, b: number, epsilon = 1e-6): boolean {
-  return Math.abs(a - b) <= epsilon;
-}
