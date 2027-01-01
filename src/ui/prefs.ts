@@ -45,7 +45,11 @@ export function savePrefs(
   prefs: UiPrefs,
   storage: Pick<Storage, 'setItem'> = localStorage,
 ): void {
-  storage.setItem(KEY, JSON.stringify(prefs));
+  try {
+    storage.setItem(KEY, JSON.stringify(prefs));
+  } catch {
+    // Storage is blocked or full: the settings last for this session only.
+  }
 }
 
 export type PanelSide = 'left' | 'right';
