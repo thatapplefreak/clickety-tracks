@@ -30,7 +30,7 @@ function touch(layout: Layout, pieces: PlacedPiece[]): Layout {
     ...layout,
     revision: layout.revision + 1,
     pieces,
-    connections: rebuildConnections(pieces),
+    connections: rebuildConnections(pieces, layout.connections),
   };
 }
 
