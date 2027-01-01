@@ -7,6 +7,7 @@ import {
   setCollectionQuantity,
   toggleSwitch,
   updatePiece,
+  upsertCollectionProduct,
 } from '../commands/workspace';
 import { activeLayout, createWorkspace, replaceActiveLayout } from '../layout/document';
 import {
@@ -16,22 +17,37 @@ import {
 } from '../layout/samples';
 import { rebuildConnections } from '../layout/connections';
 import { ghostPose } from './ghost';
-import { dragPiece } from './drag';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
 import { IndexedDbStore } from '../persist/store';
 import { placeObject } from '../layout/objects';
-import { PathHistory } from '../train/follower';
+import { createTrainsOnLayout, PathHistory } from '../train/follower';
 import {
   currentLayout,
   derailMissingPieces,
   saveIfEnabled,
   spawnTrains,
 } from './session';
-import { resetTrains } from '../train/sim';
 import type { SimEvent } from '../train/events';
 import { playbackFrame } from './playback';
-import { hitWreck, rerailTrain } from '../train/wreck';
+import { rerailTrain } from '../train/wreck';
+import {
+  applyPasteMatches,
+  catalogProductRow,
+  matchPaste,
+  setCatalogQuantity,
+} from '../ui/collection-model';
+import { drawIssueOverlay } from '../ui/overlay';
+import {
+  breakdownLines,
+  defaultGoals,
+  previewSvg,
+  runSuggestions,
+} from '../ui/suggest-view';
+import { validateEditorLayout } from '../ui/validation';
+import { wreckAlert } from '../ui/wreck-alerts';
+import { bindCanvasInput } from '../ui/canvas-input';
+import type { GoalWeights, LayoutSuggestion, UnlockSuggestion } from '../suggest';
 import { isTypingTarget } from './dom';
 import { TrackScene } from './scene';
 import { TrackScene3D } from './scene3d';
@@ -48,8 +64,7 @@ import { addTrain, removeTrain, setTrainDirection, setTrainSpeed } from '../trai
 import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
 import { isRedoShortcut, isUndoShortcut } from '../ui/shortcuts';
-import { pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
-import { clampTrainSpeed, snapRotation } from '../ui/train-speed';
+import { clampTrainSpeed } from '../ui/train-speed';
 import { mountShell, setStatus, type ShellState } from '../ui/shell';
 import type { PieceCategory } from '../catalog/types';
 
@@ -84,11 +99,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let snapOk = false;
   let playing = true;
   let speedMmS = 90;
-  let dragging: { id: string; dx: number; dy: number } | null = null;
-  let panning: { x: number; y: number } | null = null;
-  const pointers = new Map<number, { x: number; y: number }>();
-  let pinch: { distance: number; angle: number } | null = null;
-  let pinchRotated = false;
   let lastFrame = performance.now();
   const spawned = spawnTrains(activeLayout(workspace));
   let trains: TrainState[] = spawned.trains.map((item) => ({
@@ -97,6 +107,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     targetSpeedMmS: item.targetSpeedMmS ?? speedMmS,
   }));
   let lastEvents: SimEvent[] = [];
+  let productSearch = '';
+  let lastWreckAlert = '';
+  let suggestGoals: GoalWeights = defaultGoals();
+  let suggestionCache: {
+    layouts: LayoutSuggestion[];
+    unlocks: UnlockSuggestion[];
+  } | null = null;
   let histories: PathHistory[] = spawned.histories;
   if (warning) {
     setStatus(ui.status, warning, 'error');
@@ -174,6 +191,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       prefs,
       canUndo: history.canUndo,
       canRedo: history.canRedo,
+      issues: validateEditorLayout(layout(), workspace.collection),
+      productSearch,
     };
   }
 
@@ -238,6 +257,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
       placingObjectId = objectButton.dataset.object ?? null;
       placingTypeId = null;
       ghost = null;
+      drawUi();
+      return;
+    }
+    const issueButton = target.closest<HTMLElement>('[data-issue-piece]');
+    if (issueButton?.dataset.issuePiece) {
+      selectedId = issueButton.dataset.issuePiece;
       drawUi();
       return;
     }
@@ -306,13 +331,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
         playing = !playing;
         drawUi();
       } else if (action === 'rerail') {
-        trains = resetTrains(layout(), trains);
+        trains = rerailSpaced(layout(), trains);
         histories = trains.map((item) => {
           const historyItem = new PathHistory();
           historyItem.seed(layout(), item);
           return historyItem;
         });
-        ui.toast.show('Trains re-railed');
+        lastWreckAlert = '';
+        ui.toast.show('All trains re-railed');
+        drawUi();
       } else if (action === 'add-train') {
         pushUndo();
         const added = addTrain(layout(), trains, { speedMmS });
@@ -395,6 +422,40 @@ export async function startApp(root: HTMLElement): Promise<void> {
         drawUi();
         scene.resize();
         scene3d.resize();
+      } else if (action === 'open-collection') {
+        ui.collectionDialog.showModal();
+        drawUi();
+      } else if (action === 'close-collection') {
+        ui.collectionDialog.close();
+      } else if (action === 'open-suggest') {
+        const width =
+          ui.suggestDialog.querySelector<HTMLInputElement>('[data-suggest-width]');
+        const depth =
+          ui.suggestDialog.querySelector<HTMLInputElement>('[data-suggest-depth]');
+        if (width) width.value = String(layout().table.widthMm);
+        if (depth) depth.value = String(layout().table.depthMm);
+        ui.suggestDialog.showModal();
+      } else if (action === 'close-suggest') {
+        ui.suggestDialog.close();
+      } else if (action === 'import-paste') {
+        applyPaste();
+      } else if (action === 'run-suggest') {
+        runSuggestPanel();
+      } else if (action === 'load-suggestion') {
+        const id = target.closest<HTMLElement>('[data-suggestion]')?.dataset.suggestion;
+        await loadSuggestion(id);
+      } else if (action === 'add-unlock') {
+        const index = Number(
+          target.closest<HTMLElement>('[data-unlock]')?.dataset.unlock ?? '-1',
+        );
+        await addUnlock(index);
+      } else if (target.closest('[data-issue-piece]')) {
+        const pieceId =
+          target.closest<HTMLElement>('[data-issue-piece]')?.dataset.issuePiece;
+        if (pieceId) {
+          selectedId = pieceId;
+          drawUi();
+        }
       } else if (action === 'help') {
         root.querySelector<HTMLDialogElement>('[data-help]')?.showModal();
       } else if (action === 'close-help') {
@@ -424,6 +485,19 @@ export async function startApp(root: HTMLElement): Promise<void> {
     drawUi();
   });
 
+  root.addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement;
+    if (input.dataset.productSearch !== undefined) {
+      productSearch = input.value;
+      drawUi();
+      return;
+    }
+    if (input.dataset.goal) {
+      const key = input.dataset.goal as keyof GoalWeights;
+      suggestGoals = { ...suggestGoals, [key]: Number(input.value) };
+    }
+  });
+
   root.addEventListener('change', async (event) => {
     const input = event.target as HTMLInputElement | HTMLSelectElement;
     if (input instanceof HTMLInputElement && input.dataset.ownedOnly !== undefined) {
@@ -445,6 +519,34 @@ export async function startApp(root: HTMLElement): Promise<void> {
       prefs = { ...prefs, showHints: input.checked };
       persistPrefs();
       drawUi();
+      return;
+    }
+    if (input instanceof HTMLInputElement && input.dataset.productQty) {
+      try {
+        history.pushCollection(workspace.collection);
+        const row = catalogProductRow(input.dataset.productQty, Number(input.value));
+        if (!row) throw new Error('Unknown product');
+        const existing = workspace.collection.products.some(
+          (product) => product.id === row.id,
+        );
+        workspace = existing
+          ? {
+              ...workspace,
+              revision: workspace.revision + 1,
+              collection: setCatalogQuantity(
+                workspace.collection,
+                row.id,
+                Number(input.value),
+              ),
+            }
+          : upsertCollectionProduct(workspace, row);
+        drawUi();
+        await persist();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Invalid quantity';
+        setStatus(ui.status, message, 'error');
+        ui.toast.show(message, 'error');
+      }
       return;
     }
     if (!(input instanceof HTMLInputElement) || !input.dataset.qty) return;
@@ -501,160 +603,64 @@ export async function startApp(root: HTMLElement): Promise<void> {
     trains = setTrainSpeed(trains, input.dataset.trainSpeed, speed);
   });
 
-  function canvasPoint(event: PointerEvent): { x: number; y: number } {
-    return { x: event.clientX, y: event.clientY };
-  }
-
-  ui.canvas.addEventListener('pointerdown', (event) => {
-    ui.canvas.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, canvasPoint(event));
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()];
-      const sample = pinchSample(a!, b!);
-      pinch = { distance: sample.distance, angle: sample.angle };
-      dragging = null;
-      panning = null;
-      return;
-    }
-    const world = scene.screenToWorld(event.clientX, event.clientY);
-    if (event.button === 1 || event.button === 2 || event.shiftKey) {
-      panning = { x: event.clientX, y: event.clientY };
-      return;
-    }
-    if (placingObjectId) {
+  bindCanvasInput({
+    canvas: ui.canvas,
+    scene,
+    layout,
+    trains: () => trains,
+    placingTypeId: () => placingTypeId,
+    placingObjectId: () => placingObjectId,
+    selectedId: () => selectedId,
+    setSelectedId: (id) => {
+      selectedId = id;
+    },
+    selectedPiece,
+    placeObjectAt: (x, y) => {
+      if (!placingObjectId) return;
       try {
         pushUndo();
         void commit(
-          replaceActiveLayout(
-            workspace,
-            placeObject(layout(), placingObjectId, world.x, world.y),
-          ),
+          replaceActiveLayout(workspace, placeObject(layout(), placingObjectId, x, y)),
         );
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Could not place object';
         setStatus(ui.status, message, 'error');
         ui.toast.show(message, 'error');
       }
-      return;
-    }
-    if (placingTypeId) {
-      placeGhost(world);
+    },
+    placeGhost,
+    commitGhost: () => {
       void commitGhost();
-      return;
-    }
-    const wreckHit = trains.findIndex((item) => hitWreck(item, world.x, world.y));
-    if (wreckHit >= 0) {
-      const restored = rerailTrain(layout(), trains[wreckHit]!);
-      if (restored) {
-        trains[wreckHit] = restored;
-        histories[wreckHit] = new PathHistory();
-        histories[wreckHit]!.seed(layout(), restored);
-      }
-      return;
-    }
-    const hit = scene.hitPiece(layout(), world.x, world.y);
-    if (hit) {
-      selectedId = hit.id;
-      if (hit.geometry.switchable && event.detail >= 2) {
-        pushUndo();
-        void commit(toggleSwitch(workspace, hit.id));
-        return;
-      }
-      pushUndo();
-      dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y };
+    },
+    rerailAt: (index) => {
+      const restored = rerailTrain(layout(), trains[index]!);
+      if (!restored) return;
+      trains[index] = restored;
+      histories[index] = new PathHistory();
+      histories[index]!.seed(layout(), restored);
+      lastWreckAlert = '';
       drawUi();
-    } else {
-      selectedId = null;
-      panning = { x: event.clientX, y: event.clientY };
-      drawUi();
-    }
-  });
-
-  ui.canvas.addEventListener('pointermove', (event) => {
-    if (pointers.has(event.pointerId)) pointers.set(event.pointerId, canvasPoint(event));
-    if (pointers.size === 2 && pinch) {
-      const [a, b] = [...pointers.values()];
-      const sample = pinchSample(a!, b!);
-      scene.zoomAt(
-        sample.midX,
-        sample.midY,
-        pinchZoomFactor(pinch.distance, sample.distance),
-      );
-      const turn = pinchRotateDelta(pinch.angle, sample.angle);
-      if (selectedId && Math.abs(turn) > 0.02) {
-        const piece = selectedPiece();
-        if (piece) {
-          if (!pinchRotated) pushUndo();
-          pinchRotated = true;
-          workspace = replaceActiveLayout(workspace, {
-            ...layout(),
-            pieces: layout().pieces.map((item) =>
-              item.id === selectedId ? { ...item, rotation: item.rotation + turn } : item,
-            ),
-          });
-        }
-      }
-      pinch = { distance: sample.distance, angle: sample.angle };
-      return;
-    }
-    const world = scene.screenToWorld(event.clientX, event.clientY);
-    if (panning) {
-      scene.panByPixels(event.clientX - panning.x, event.clientY - panning.y);
-      panning = { x: event.clientX, y: event.clientY };
-      return;
-    }
-    if (placingTypeId) {
-      placeGhost(world);
-      return;
-    }
-    if (!dragging) return;
-    workspace = replaceActiveLayout(workspace, {
-      ...layout(),
-      pieces: dragPiece(
-        layout(),
-        dragging.id,
-        world.x + dragging.dx,
-        world.y + dragging.dy,
-      ),
-    });
-  });
-
-  function endPointer(event: PointerEvent): void {
-    pointers.delete(event.pointerId);
-    if (pointers.size < 2) pinch = null;
-    if (pinchRotated && selectedId) {
-      const piece = selectedPiece();
-      if (piece) {
-        void commit(
-          updatePiece(workspace, selectedId, { rotation: snapRotation(piece.rotation) }),
-        );
-      }
-      pinchRotated = false;
-    }
-    if (dragging) {
+    },
+    pushUndo,
+    toggleSwitch: (pieceId) => {
+      void commit(toggleSwitch(workspace, pieceId));
+    },
+    replacePieces: (pieces) => {
+      workspace = replaceActiveLayout(workspace, { ...layout(), pieces });
+    },
+    commitDrag: () => {
       void commit(
         replaceActiveLayout(workspace, {
           ...layout(),
           connections: rebuildConnections(layout().pieces),
         }),
       );
-    }
-    dragging = null;
-    panning = null;
-  }
-
-  ui.canvas.addEventListener('pointerup', endPointer);
-  ui.canvas.addEventListener('pointercancel', endPointer);
-
-  ui.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-  ui.canvas.addEventListener(
-    'wheel',
-    (event) => {
-      event.preventDefault();
-      scene.zoomAt(event.clientX, event.clientY, event.deltaY > 0 ? 1.08 : 0.92);
     },
-    { passive: false },
-  );
+    commitRotation: (pieceId, rotation) => {
+      void commit(updatePiece(workspace, pieceId, { rotation }));
+    },
+    drawUi,
+  });
 
   window.addEventListener('keydown', (event) => {
     if (event.key === '?' || (event.shiftKey && event.key === '/')) {
@@ -716,6 +722,200 @@ export async function startApp(root: HTMLElement): Promise<void> {
     scene.resize();
     scene3d.resize();
   });
+
+  function applyPaste(): void {
+    const report = root.querySelector<HTMLElement>('[data-paste-report]');
+    const result = matchPaste(ui.pasteBox.value);
+    if (result.matched.length > 0) {
+      history.pushCollection(workspace.collection);
+      workspace = {
+        ...workspace,
+        revision: workspace.revision + 1,
+        collection: applyPasteMatches(workspace.collection, result.matched, 'add'),
+      };
+      void persist();
+      drawUi();
+    }
+    if (!report) return;
+    report.replaceChildren();
+    const matched = document.createElement('p');
+    matched.textContent = `Matched ${result.matched.length} line(s).`;
+    report.append(matched);
+    if (result.unmatched.length === 0) {
+      const ok = document.createElement('p');
+      ok.textContent = 'Every line matched.';
+      report.append(ok);
+      return;
+    }
+    const heading = document.createElement('p');
+    heading.textContent = 'Unmatched lines to fix:';
+    const list = document.createElement('ul');
+    for (const item of result.unmatched) {
+      const li = document.createElement('li');
+      const hint = item.match.candidates[0]
+        ? ` Closest: ${item.match.candidates[0].name}`
+        : '';
+      li.textContent = `${item.line.raw}.${hint}`;
+      list.append(li);
+    }
+    report.append(heading, list);
+  }
+
+  function runSuggestPanel(): void {
+    const width = Number(
+      ui.suggestDialog.querySelector<HTMLInputElement>('[data-suggest-width]')?.value,
+    );
+    const depth = Number(
+      ui.suggestDialog.querySelector<HTMLInputElement>('[data-suggest-depth]')?.value,
+    );
+    const table = {
+      widthMm: Number.isFinite(width) ? width : layout().table.widthMm,
+      depthMm: Number.isFinite(depth) ? depth : layout().table.depthMm,
+    };
+    ui.suggestResults.replaceChildren();
+    const pending = document.createElement('p');
+    pending.textContent = 'Finding layouts…';
+    ui.suggestResults.append(pending);
+    window.setTimeout(() => {
+      const result = runSuggestions(workspace.collection, table, suggestGoals);
+      const seen = new Set<string>();
+      const layouts = result.layouts.filter((item) => {
+        if (seen.has(item.name)) return false;
+        seen.add(item.name);
+        return true;
+      });
+      suggestionCache = { layouts, unlocks: result.unlocks };
+      renderSuggestionResults();
+      ui.suggestResults.scrollIntoView({ block: 'nearest' });
+    }, 0);
+  }
+
+  function renderSuggestionResults(): void {
+    ui.suggestResults.replaceChildren();
+    if (!suggestionCache || suggestionCache.layouts.length === 0) {
+      const empty = document.createElement('p');
+      empty.textContent = 'No closed layout fits this collection and table.';
+      ui.suggestResults.append(empty);
+    }
+    for (const suggestion of suggestionCache?.layouts ?? []) {
+      ui.suggestResults.append(suggestionCard(suggestion, 'load-suggestion'));
+    }
+    const heading = document.createElement('h3');
+    heading.textContent = 'Pieces to add';
+    ui.suggestResults.append(heading);
+    if ((suggestionCache?.unlocks.length ?? 0) === 0) {
+      const none = document.createElement('p');
+      none.className = 'muted';
+      none.textContent = 'No extra pieces would unlock a better layout for this table.';
+      ui.suggestResults.append(none);
+    }
+    suggestionCache?.unlocks.forEach((unlock, index) => {
+      const card = suggestionCard(unlock.preview, 'add-unlock');
+      card.dataset.unlock = String(index);
+      const reason = document.createElement('p');
+      reason.textContent = `${unlock.reason} Add ${unlock.add
+        .map((item) => `${item.quantity} ${item.typeId}`)
+        .join(', ')}.`;
+      card.prepend(reason);
+      ui.suggestResults.append(card);
+    });
+  }
+
+  function suggestionCard(suggestion: LayoutSuggestion, action: string): HTMLElement {
+    const card = document.createElement('article');
+    card.className = 'suggest-card';
+    card.dataset.suggestion = suggestion.id;
+    const title = document.createElement('strong');
+    title.textContent = `${suggestion.name} · ${suggestion.score.toFixed(2)}`;
+    const preview = document.createElement('div');
+    preview.className = 'suggest-preview';
+    preview.innerHTML = previewSvg(suggestion.layout);
+    const scores = document.createElement('p');
+    scores.className = 'muted';
+    scores.textContent = breakdownLines(suggestion.breakdown).join(' · ');
+    const load = document.createElement('button');
+    load.type = 'button';
+    load.dataset.action = action;
+    load.textContent =
+      action === 'add-unlock' ? 'Add pieces and load' : 'Load into editor';
+    card.append(title, preview, scores, load);
+    return card;
+  }
+
+  async function loadSuggestion(id: string | undefined): Promise<void> {
+    const suggestion = suggestionCache?.layouts.find((item) => item.id === id);
+    if (!suggestion) return;
+    const ok = await ui.confirm(
+      'Load suggestion',
+      `Replace the current layout with ${suggestion.name}?`,
+      'Load',
+    );
+    if (!ok) return;
+    pushUndo();
+    await commit(
+      replaceLayout(workspace, {
+        ...suggestion.layout,
+        id: layout().id,
+        name: suggestion.name,
+      }),
+      true,
+    );
+    ui.suggestDialog.close();
+  }
+
+  async function addUnlock(index: number): Promise<void> {
+    const unlock = suggestionCache?.unlocks[index];
+    if (!unlock) return;
+    history.pushCollection(workspace.collection);
+    let collection = workspace.collection;
+    for (const add of unlock.add) {
+      const owned = collection.products
+        .filter((product) => product.typeId === add.typeId)
+        .reduce((sum, product) => sum + product.quantity, 0);
+      workspace = setCollectionQuantity(workspace, add.typeId, owned + add.quantity);
+      collection = workspace.collection;
+    }
+    await persist();
+    const ok = await ui.confirm(
+      'Load unlock layout',
+      'Those pieces are now in your collection. Load the layout they unlock?',
+      'Load',
+    );
+    if (!ok) {
+      drawUi();
+      return;
+    }
+    pushUndo();
+    await commit(
+      replaceLayout(workspace, {
+        ...unlock.preview.layout,
+        id: layout().id,
+        name: unlock.preview.name,
+      }),
+      true,
+    );
+    ui.suggestDialog.close();
+  }
+
+  function rerailSpaced(current: Layout, live: TrainState[]): TrainState[] {
+    const placed = createTrainsOnLayout(current);
+    return live.map((train, index) => {
+      const next = placed[index] ?? placed[0];
+      if (!next) return train;
+      const restored: TrainState = {
+        ...next,
+        id: train.id,
+        cars: train.cars,
+        direction: train.direction,
+        motion: 'running',
+      };
+      const speed = train.speedMmS ?? next.speedMmS;
+      const target = train.targetSpeedMmS ?? next.targetSpeedMmS;
+      if (speed !== undefined) restored.speedMmS = speed;
+      if (target !== undefined) restored.targetSpeedMmS = target;
+      return restored;
+    });
+  }
 
   function placeGhost(world: { x: number; y: number }): void {
     if (!placingTypeId) {
@@ -783,7 +983,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
       lastEvents = stepped.events;
       workspace = stepped.workspace;
     }
-    void lastEvents;
+    const alert = wreckAlert(lastEvents);
+    if (alert && alert !== lastWreckAlert) {
+      lastWreckAlert = alert;
+      ui.toast.show(alert, 'warn', 6000);
+      setStatus(ui.status, alert, 'warn');
+      drawUi();
+    }
+    if (!alert) lastWreckAlert = '';
     const drawn = trains.map((item, index) => {
       const entry: {
         train: TrainState;
@@ -798,7 +1005,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
       return entry;
     });
     if (view3d) scene3d.render(layout(), drawn);
-    else scene.render(layout(), selectedId, ghost, snapOk, drawn);
+    else {
+      scene.render(layout(), selectedId, ghost, snapOk, drawn);
+      drawIssueOverlay(
+        ui.overlay,
+        scene,
+        ui.canvas,
+        validateEditorLayout(layout(), workspace.collection),
+      );
+    }
     requestAnimationFrame(frame);
   }
 
