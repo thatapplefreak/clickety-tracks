@@ -107,12 +107,17 @@ function connectorLocalZ(piece: PlacedPiece, connector: ConnectorDef): number {
   return piece.flipped ? rise - (connector.z ?? 0) : (connector.z ?? 0);
 }
 
-function addEnd(group: THREE.Group, piece: PlacedPiece, connector: ConnectorDef): void {
+function addEnd(
+  group: THREE.Group,
+  piece: PlacedPiece,
+  connector: ConnectorDef,
+  material: THREE.Material,
+): void {
   const heading = piece.flipped ? -connector.heading : connector.heading;
   const y = piece.flipped ? -connector.y : connector.y;
   const z = connectorLocalZ(piece, connector) + TRACK_HEIGHT_MM / 2;
   const add = (geometry: THREE.BufferGeometry, out: number): THREE.Mesh => {
-    const mesh = new THREE.Mesh(geometry, paintMaterial);
+    const mesh = new THREE.Mesh(geometry, material);
     const at = layoutToThree(
       connector.x + Math.cos(heading) * out,
       y + Math.sin(heading) * out,
@@ -203,7 +208,9 @@ export function createTrackMesh(
   group.add(body);
 
   const local = localPiece(piece);
-  for (const connector of geometryOf(local).connectors) addEnd(group, local, connector);
+  for (const connector of geometryOf(local).connectors) {
+    addEnd(group, local, connector, material);
+  }
 
   for (const child of group.children) child.userData.pieceId = piece.id;
   return group;

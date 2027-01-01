@@ -6,6 +6,7 @@ import { makePlacedPiece } from '../src/layout/piece';
 import { buildBridgeLayout, buildOvalLayout } from '../src/layout/samples';
 import type { Layout } from '../src/layout/types';
 import { clampTarget, fitCamera, layoutPoints } from '../src/render3d/camera';
+import { paintMaterial, selectMaterial } from '../src/render3d/materials';
 import { TrackView3D } from '../src/render3d/view';
 
 // Node has no WebGL. Everything else in the view is the real thing.
@@ -145,6 +146,30 @@ describe('3D view', () => {
     expect(view.controls.target.x).toBeCloseTo(layout.table.widthMm / 2);
     expect(view.controls.target.y).toBeCloseTo(0);
     expect(view.camera.position.y).toBeGreaterThan(0);
+  });
+
+  it('colours all of a selected piece and a ghost, pegs included', () => {
+    const count = (material: THREE.Material): number => {
+      let meshes = 0;
+      view.scene.traverseVisible((node) => {
+        if (!(node instanceof THREE.Mesh) || node.material !== material) return;
+        meshes += node instanceof THREE.InstancedMesh ? node.count : 1;
+      });
+      return meshes;
+    };
+    const straight = makePlacedPiece('straight_long', { id: 'one', x: 0, y: 0 });
+    const single = { ...emptyLayout('One'), pieces: [straight] };
+    view.render(single, []);
+    expect(count(selectMaterial)).toBe(0);
+    const plain = count(paintMaterial);
+    view.render(single, [], { selectedId: 'one' });
+    // Body, peg, its neck, and the socket.
+    expect(count(selectMaterial)).toBe(4);
+    expect(count(paintMaterial)).toBe(plain - 4);
+
+    view.render(single, [], { ghost: { ...straight, id: 'ghost', y: 90 } });
+    expect(count(selectMaterial)).toBe(0);
+    expect(count(paintMaterial)).toBe(plain);
   });
 
   it('draws 150 pieces in few calls and reuses models between edits', () => {
