@@ -39,6 +39,19 @@ export function shortfallWarning(status: HTMLElement): (rows: PaletteRow[]) => v
     if (node.textContent !== value) node.textContent = value;
   };
 
+  // A list too long for its box scrolls, so the keyboard must be able to reach it.
+  const updateScroll = (): void => {
+    if (text.scrollHeight > text.clientHeight) {
+      text.tabIndex = 0;
+      text.setAttribute('role', 'group');
+      text.setAttribute('aria-label', 'Pieces used beyond what you own');
+    } else {
+      for (const name of ['tabindex', 'role', 'aria-label']) text.removeAttribute(name);
+    }
+  };
+  if (typeof ResizeObserver !== 'undefined')
+    new ResizeObserver(updateScroll).observe(text);
+
   const drawToggle = (): void => {
     const pieces = `${count} ${count === 1 ? 'piece' : 'pieces'} short`;
     text.hidden = minimized;
@@ -67,5 +80,6 @@ export function shortfallWarning(status: HTMLElement): (rows: PaletteRow[]) => v
     // Any other message replaces these nodes.
     if (toggle.parentElement !== status) status.replaceChildren(text, toggle);
     status.dataset.kind = 'overuse';
+    updateScroll();
   };
 }

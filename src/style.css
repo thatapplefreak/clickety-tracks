@@ -808,6 +808,26 @@ input[type='checkbox'] {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  /* Leaves a gap beside the hint, and room for the train controls below. */
+  max-width: calc(46% - 8px);
+  max-height: min(140px, 40%);
+}
+
+/* A long list wraps, then scrolls beside the button. */
+.status[data-kind='overuse'] > span {
+  align-self: stretch;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.status[data-kind='overuse'] > span[tabindex] {
+  pointer-events: auto;
+}
+
+.status[data-kind='overuse'] > span:focus-visible {
+  outline-color: #fff;
+  outline-offset: -3px;
 }
 
 .status[data-kind='overuse'][data-minimized] {
@@ -1324,6 +1344,11 @@ kbd {
   .hint,
   .wide-only {
     display: none;
+  }
+
+  /* The hint is hidden here, so the warning can use the full width. */
+  .status[data-kind='overuse'] {
+    max-width: calc(100% - 24px);
   }
 
   .layout-tools {
