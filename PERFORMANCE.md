@@ -1,8 +1,51 @@
 # Performance
 
+The newest numbers come first. The older ones below them show what loading the 3D view on demand changed.
+
+## 2027-01-01
+
+"31 Dec" is commit `e03e494`, the build the older numbers below describe. "Base" is commit `64babce`, and "Now" adds the moving lifting bridge to it. All three were built and measured again together.
+
+JavaScript in kB, as Vite reports it.
+
+|                                  | 31 Dec raw | 31 Dec gzip | Base raw | Base gzip | Now raw | Now gzip |
+| -------------------------------- | ---------: | ----------: | -------: | --------: | ------: | -------: |
+| First load                       |      924.9 |       241.9 |    952.0 |     252.5 |   957.3 |    254.4 |
+| Loaded when 3D is opened         |       63.7 |        20.6 |     80.7 |      27.7 |    82.6 |     28.5 |
+| Loaded for ready-made layouts    |          – |           – |     17.4 |       5.7 |    17.4 |      5.7 |
+| Largest chunk (Vite warns > 500) |      359.4 |        85.9 |    359.5 |      86.0 |   359.5 |     86.0 |
+
+The first load now:
+
+| Chunk            |   Raw | Gzip | Contents                                                      |
+| ---------------- | ----: | ---: | ------------------------------------------------------------- |
+| `three-renderer` | 359.5 | 86.0 | Three.js WebGL renderer                                       |
+| `three-core`     | 236.6 | 63.9 | Three.js geometry, materials, and maths                       |
+| `index`          | 173.6 | 55.6 | The editor                                                    |
+| `zod`            |  89.1 | 24.9 | Checks saved and imported workspaces                          |
+| `connections`    |  73.6 | 15.0 | Catalog and geometry code that the 2D and 3D views share      |
+| `objects`        |  17.2 |  6.2 | Table objects and the lifting bridge, shared with the 3D view |
+| `document`       |   7.7 |  2.9 | Workspace format, shared with the ready-made layouts          |
+
+First visit, measured as in the 31 December section below. Median of 7 loads, in milliseconds.
+
+| Network                     | Build  | First paint | 2D table drawn | Train moving | 3D drawn after click |
+| --------------------------- | ------ | ----------: | -------------: | -----------: | -------------------: |
+| Local, no throttling        | 31 Dec |         308 |            192 |          303 |                  129 |
+| Local, no throttling        | Base   |         344 |            210 |          342 |                  158 |
+| Local, no throttling        | Now    |         344 |            206 |          341 |                  153 |
+| Slow 4G, 1.6 Mbit/s, 150 ms | 31 Dec |        1788 |           1692 |         1786 |                  352 |
+| Slow 4G, 1.6 Mbit/s, 150 ms | Base   |        1908 |           1771 |         1905 |                  424 |
+| Slow 4G, 1.6 Mbit/s, 150 ms | Now    |        1896 |           1767 |         1901 |                  430 |
+
+- The lifting bridge adds 1.9 kB gzip to the first load and 0.8 kB to the 3D view. The times do not show it.
+- Since 31 December the first load has grown by 12.5 kB gzip, and first paint on slow 4G is about 0.1 s later.
+
+## 2026-12-31
+
 Measured on 2026-12-31. "Before" is commit `8a9c487`. "After" loads the 3D view on demand and splits the libraries into their own chunks.
 
-## Bundle size
+### Bundle size
 
 JavaScript in kB, as Vite reports it.
 
@@ -26,7 +69,7 @@ The first load after the change:
 
 The library chunks do not make a first visit smaller. They keep the same file name until the library changes, so a returning visitor can reuse them after an app release if the host allows long caching of `/assets`.
 
-## First visit
+### First visit
 
 Median of 7 loads with an empty cache, in headless Chromium at 1000 × 560 with software WebGL. Times are in milliseconds from the start of navigation, except the last column.
 
