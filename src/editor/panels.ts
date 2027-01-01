@@ -6,10 +6,13 @@ import type {
   TableNote,
   UnlockSuggestion,
 } from '../suggest';
+import { getCatalogSet } from '../catalog/api';
 import {
+  addCatalogSet,
   addGenericPieces,
   applyPasteMatches,
   matchPaste,
+  unconfirmedNote,
   unmatchedPasteText,
 } from '../ui/collection-model';
 import {
@@ -19,6 +22,7 @@ import {
   runSuggestions,
   suggestionFit,
 } from '../ui/suggest-view';
+import { unconfirmedBadge } from '../ui/shell';
 import type { EditorRuntime } from './runtime';
 
 /** Paste import and layout suggestions: the dialogs that change the workspace. */
@@ -44,6 +48,35 @@ export class EditorPanels {
     suggestDialog.showModal();
   }
 
+  openSets(): void {
+    const { setsDialog } = this.app.ui;
+    setsDialog.querySelector('[data-set-report]')!.textContent = '';
+    setsDialog.showModal();
+    this.app.drawUi();
+  }
+
+  /** Add one box of a set to the collection, with an undo. */
+  addSet(setId: string | undefined): void {
+    const { app } = this;
+    const set = setId ? getCatalogSet(setId) : undefined;
+    if (!set) return;
+    app.history.pushCollection(app.workspace.collection);
+    app.workspace = {
+      ...app.workspace,
+      revision: app.workspace.revision + 1,
+      collection: addCatalogSet(app.workspace.collection, set.id),
+    };
+    const count = set.pieces.reduce((sum, piece) => sum + piece.quantity, 0);
+    app.drawUi();
+    // Sets can be added from either dialog. Drawing may have replaced the button.
+    const { setsDialog, collectionDialog } = app.ui;
+    const dialog = collectionDialog.open ? collectionDialog : setsDialog;
+    dialog.querySelector('[data-set-report]')!.textContent =
+      `Added ${set.name}: ${count} ${count === 1 ? 'piece' : 'pieces'}.`;
+    dialog.querySelector<HTMLElement>(`[data-set="${CSS.escape(set.id)}"]`)?.focus();
+    void app.persist();
+  }
+
   applyPaste(): void {
     const { app } = this;
     const report = app.root.querySelector<HTMLElement>('[data-paste-report]');
@@ -65,6 +98,13 @@ export class EditorPanels {
     const matched = document.createElement('p');
     matched.textContent = `Matched ${result.matched.length} line(s).`;
     report.append(matched);
+    for (const item of result.matched) {
+      const note = item.setId && unconfirmedNote(item.setId);
+      if (!note) continue;
+      const line = document.createElement('p');
+      line.append(`${item.line.raw} `, unconfirmedBadge(note));
+      report.append(line);
+    }
     if (result.unmatched.length === 0) {
       const ok = document.createElement('p');
       ok.textContent = 'Every line matched.';
