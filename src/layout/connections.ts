@@ -11,7 +11,7 @@ import type { Connection, Layout, PlacedPiece } from './types';
 
 const CELL_MM = 40;
 /** Ends at least this far apart in height are on different levels. */
-const LEVEL_GAP_MM = 8;
+export const LEVEL_GAP_MM = 8;
 
 export function gendersMate(a: WorldConnector, b: WorldConnector): boolean {
   return a.gender !== b.gender;

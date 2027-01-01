@@ -59,6 +59,8 @@ A male peg only mates with a female socket. Connections also require connector h
 
 The 2D view draws a peg with a visible neck and outline, and a socket as a dark hole with a rim. A joined peg sits in the socket so the male/female pair still reads at normal zoom.
 
+In the 2D scene, z is height above the table in millimetres, so the depth test draws higher track and trains on top. Trains and track under higher track are drawn a second time, faded, with a depth test that passes only where they are hidden. Where tracks cross, a click picks the top one.
+
 ## Ramps and elevation
 
 Ramp connectors store z and pitch. A descending ramp is the same piece flipped: connector `z` becomes `rise - z`. The 2D view shades the ramp from low to high and labels both ends from the world heights. A climbing train runs at about 55% speed; a descending train runs a little faster. Bridges, risers, and tunnels use the same joint height check. Grade-separated crossings do not count as overlaps or crashes. `validateLayout` reports open ends, gender mismatches, unsupported elevated pieces, overlaps, off-table pieces, and collection shortfalls; the issue shape is in `docs/VALIDATION.md`.
