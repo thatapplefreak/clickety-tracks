@@ -3,6 +3,9 @@ import {
   addQuantity,
   defaultCollection,
   quantityOf,
+  setProductQuantity,
+  setQuantity,
+  upsertProduct,
   usageRows,
 } from '../src/layout/collection';
 import {
@@ -97,6 +100,20 @@ describe('workspace document', () => {
     const next = addQuantity(defaultCollection(), 'crossing', 3);
     expect(quantityOf(next, 'crossing')).toBe(5);
     expect(() => addQuantity(defaultCollection(), 'crossing', -9)).toThrow();
+  });
+
+  it('explains a bad quantity in plain words', () => {
+    const collection = defaultCollection();
+    const product = collection.products[0]!;
+    const message = 'A quantity must be a number that is 0 or more.';
+    for (const quantity of [-1, NaN, Infinity]) {
+      expect(() => setQuantity(collection, 'crossing', quantity)).toThrow(message);
+      expect(() => setProductQuantity(collection, product.id, quantity)).toThrow(message);
+      expect(() => upsertProduct(collection, { ...product, quantity })).toThrow(message);
+    }
+    expect(() => addQuantity(collection, 'crossing', NaN)).toThrow(
+      'The change in quantity must be a number.',
+    );
   });
 
   it('does not treat a corrupt save as a fresh default', async () => {

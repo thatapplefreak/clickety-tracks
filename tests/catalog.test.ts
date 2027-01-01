@@ -161,6 +161,11 @@ describe('catalog', () => {
       (row) => row.typeId === 'curve_large',
     );
     expect(curves?.quantity).toBe(24);
+    for (const copies of [0, 1.5]) {
+      expect(() => expandCatalogSet('brio.33773', copies)).toThrow(
+        'Set copies must be a whole number of 1 or more.',
+      );
+    }
   });
 
   it('does not take one ordinary word for a boxed set', () => {
