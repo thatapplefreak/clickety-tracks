@@ -419,11 +419,11 @@ function drawEnd(
     );
     neck.rotation.z = connector.heading;
     const peg = outlinedCircle(PEG_DIAMETER_MM / 2 + 0.6, PEG);
-    const pegOut = joined ? 1.2 : PEG_LENGTH_MM;
+    const pegOut = joined ? 0 : PEG_LENGTH_MM;
     peg.position.set(
       connector.position.x + hx * pegOut,
       connector.position.y + hy * pegOut,
-      0.72,
+      0.78,
     );
     group.add(neck, peg);
   } else {
@@ -446,7 +446,7 @@ function drawEnd(
       0.52,
     );
     rim.position.copy(hole.position);
-    rim.position.z = 0.58;
+    rim.position.z = 0.7;
     group.add(hole, rim);
   }
   return group;
