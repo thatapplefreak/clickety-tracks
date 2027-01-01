@@ -102,8 +102,7 @@ test('switches between the 2D and 3D views', async ({ page, table }) => {
   // Machines without a GPU draw 3D slowly: allow more time, and use a small window.
   test.slow();
   await page.setViewportSize({ width: 1000, height: 560 });
-  await page.getByRole('button', { name: '3D', exact: true }).click();
-  await expect(table.canvas3d).toBeVisible();
+  await table.open3d();
   await expect(table.canvas2d).toBeHidden();
   // Let the 3D scene draw, so a rendering error reaches the console check.
   const start = await table.train();
