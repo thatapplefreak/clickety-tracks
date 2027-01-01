@@ -186,6 +186,18 @@ describe('catalog', () => {
     }
   });
 
+  it('marks sets whose source leaves a size or switch hand open', () => {
+    const sets = new Map(listCatalogSets().map((set) => [set.id, set]));
+    for (const id of [
+      'hape.e3777',
+      'thomas.lc99101',
+      'thomas.lc99402',
+      'thomas.lc99511',
+    ]) {
+      expect(sets.get(id)?.unconfirmed, id).toBe(true);
+    }
+  });
+
   it('requires a note on a set marked unconfirmed', () => {
     const set = {
       id: 'example.pack',
