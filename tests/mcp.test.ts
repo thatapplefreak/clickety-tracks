@@ -686,9 +686,9 @@ describe('MCP tools', () => {
 
       const loaded = await call('load_ready_layout', { id: 'logging-line' });
       expect(loaded.isError).toBe(false);
-      const layout = loaded.data.layout as { name: string; objects: { name: string }[] };
+      const layout = loaded.data.layout as { name: string; pieces: { typeId: string }[] };
       expect(layout.name).toBe('Classic Sodor logging line');
-      expect(layout.objects.map((object) => object.name)).toContain('Sawmill');
+      expect(layout.pieces.map((piece) => piece.typeId)).toContain('dest_sawmill');
 
       const official = await call('load_ready_layout', { id: 'official-oval-starter' });
       expect(official.isError).toBe(false);
