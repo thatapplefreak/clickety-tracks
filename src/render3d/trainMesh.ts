@@ -3,72 +3,90 @@ import { TRACK_HEIGHT_MM } from '../catalog/dimensions';
 import type { ConsistPose } from '../train/follower';
 import type { Layout } from '../layout/types';
 import { consistCenterHeight, poseToMesh } from './coords';
-import { CAR_RED, GREY_FRONT, woodMaterial } from './materials';
+import { CAR_RED, GREY_FRONT, paintMaterial } from './materials';
+import { ball, block, carve, ModelCache, turned, type Part } from './model';
+import { PAINT } from './scenery';
 import { toppledVehiclePose } from './topplePose';
 import { VEHICLE_SIZE } from './vehicleSize';
 
 const ENGINE_LENGTH = VEHICLE_SIZE.engine.lengthMm;
 const CAR_LENGTH = VEHICLE_SIZE.car.lengthMm;
 const BODY_WIDTH = VEHICLE_SIZE.engine.widthMm;
-const ENGINE_HEIGHT = 28;
-const CAR_HEIGHT = 22;
+const BRASS = 0xd9a93f;
+const MAGNET = 0xc3c7cb;
+const QUARTER = Math.PI / 2;
 
-const engineBody = new THREE.BoxGeometry(ENGINE_LENGTH - 10, ENGINE_HEIGHT, BODY_WIDTH);
-const engineCab = new THREE.BoxGeometry(24, 30, BODY_WIDTH - 2);
-const engineFront = new THREE.BoxGeometry(7, 20, 24);
-const chimney = new THREE.CylinderGeometry(4, 5, 12, 10);
-const carBody = new THREE.BoxGeometry(CAR_LENGTH - 6, CAR_HEIGHT, BODY_WIDTH);
-const wheel = new THREE.CylinderGeometry(6, 6, 4, 12);
-wheel.rotateX(Math.PI / 2);
+/** One model for each kind and colour. All vehicles share the paint material. */
+const models = new ModelCache();
 
 export interface TrainMeshPose extends ConsistPose {
   pitch?: number;
 }
 
-function addWheels(group: THREE.Group, length: number, color: number): void {
-  const material = woodMaterial(color);
-  const offsets = [-length / 2 + 14, length / 2 - 14];
-  for (const x of offsets) {
-    for (const z of [-12, 12]) {
-      const mesh = new THREE.Mesh(wheel, material);
-      mesh.position.set(x, 6, z);
-      mesh.castShadow = true;
-      group.add(mesh);
+/** Frame, wheels over the grooves, and a round magnet at each end. */
+function runningGear(length: number, axles: number[]): Part[] {
+  const parts: Part[] = [block([length - 8, 5, 22], PAINT.dark, { y: 8 })];
+  for (const side of [-1, 1]) {
+    parts.push(
+      turned(4, 4, MAGNET, { rz: QUARTER, x: side * (length / 2 - 2), y: 9 }, 14),
+    );
+    for (const x of axles) {
+      parts.push(
+        turned(6, 4, PAINT.dark, { rx: QUARTER, x, y: 6, z: side * 13 }, 16),
+        turned(2.4, 1, BRASS, { rx: QUARTER, x, y: 6, z: side * 15.3 }, 10),
+      );
     }
   }
+  return parts;
+}
+
+/** Small tank engine with a plain grey disc for a front. */
+function engineParts(color: number): Part[] {
+  return [
+    ...runningGear(ENGINE_LENGTH, [-22, 0, 22]),
+    block([66, 4, 28], color, { y: 12 }),
+    turned(10.8, 42, color, { rz: QUARTER, x: 12, y: 21 }, 24),
+    turned(11.3, 2, BRASS, { rz: QUARTER, x: 6, y: 21 }, 24),
+    turned(11.3, 2, BRASS, { rz: QUARTER, x: 30, y: 21 }, 24),
+    turned(9.6, 3, GREY_FRONT, { rz: QUARTER, x: 34, y: 21 }, 24),
+    turned([5, 3.6], 9, PAINT.dark, { x: 23, y: 33.5 }),
+    ball(4.8, BRASS, { x: 8, y: 31.5 }),
+    block([24, 22, 28], color, { x: -21, y: 23 }),
+    block([12, 9, 28.8], PAINT.glass, { x: -21, y: 26 }, 0.4),
+    block([24.8, 8, 18], PAINT.glass, { x: -21, y: 27 }, 0.4),
+    block([30, 3.4, BODY_WIDTH], PAINT.dark, { x: -21, y: 35 }),
+  ];
+}
+
+/** Open wagon with a load of logs. */
+function carParts(color: number): Part[] {
+  const logs = [-9, 0, 9].map((z) =>
+    turned(4.6, 46, PAINT.wood, { rz: QUARTER, y: 21.4, z }, 12),
+  );
+  return [
+    ...runningGear(CAR_LENGTH, [-17, 17]),
+    block([54, 12, 29], color, { y: 15 }),
+    block([56, 3, BODY_WIDTH], color, { y: 20 }),
+    ...logs,
+  ];
+}
+
+function vehicle(kind: ConsistPose['kind'], color: number): THREE.Group {
+  const geometry = models.get(`${kind}:${color}`, () =>
+    carve(kind === 'engine' ? engineParts(color) : carParts(color)),
+  );
+  const mesh = new THREE.Mesh(geometry, paintMaterial);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return new THREE.Group().add(mesh);
 }
 
 export function createEngineMesh(color: number): THREE.Group {
-  const group = new THREE.Group();
-  const bodyMat = woodMaterial(color);
-  const body = new THREE.Mesh(engineBody, bodyMat);
-  body.position.set(-4, ENGINE_HEIGHT / 2 + 4, 0);
-  body.castShadow = true;
-  const cab = new THREE.Mesh(engineCab, bodyMat);
-  cab.position.set(-18, 22, 0);
-  cab.castShadow = true;
-  const front = new THREE.Mesh(
-    engineFront,
-    new THREE.MeshStandardMaterial({ color: GREY_FRONT, roughness: 0.55 }),
-  );
-  front.position.set(ENGINE_LENGTH / 2 - 6, 16, 0);
-  front.castShadow = true;
-  const stack = new THREE.Mesh(chimney, woodMaterial(0x3a2a1c));
-  stack.position.set(16, 32, 0);
-  stack.castShadow = true;
-  group.add(body, cab, front, stack);
-  addWheels(group, ENGINE_LENGTH, 0x3a2a1c);
-  return group;
+  return vehicle('engine', color);
 }
 
 export function createCarMesh(color = CAR_RED): THREE.Group {
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(carBody, woodMaterial(color));
-  body.position.set(0, CAR_HEIGHT / 2 + 4, 0);
-  body.castShadow = true;
-  group.add(body);
-  addWheels(group, CAR_LENGTH, 0x3a2a1c);
-  return group;
+  return vehicle('car', color);
 }
 
 /** Place an upright vehicle on the rails. */
@@ -109,8 +127,8 @@ export interface VehicleMeshSpec {
 
 /**
  * Make `root` hold one mesh per spec, in the same order. Matching meshes are kept;
- * a mismatch is replaced in place, so later vehicles keep their own meshes. The
- * materials of dropped vehicles are freed.
+ * a mismatch is replaced in place, so later vehicles keep their own meshes. Models are
+ * shared, so a dropped vehicle has nothing of its own to free.
  */
 export function syncVehicleMeshes(
   root: THREE.Group,
@@ -128,27 +146,16 @@ export function syncVehicleMeshes(
   });
   const kept = new Set<THREE.Object3D>(next);
   for (const child of previous) {
-    if (kept.has(child)) continue;
-    child.parent = null;
-    disposeVehicleMaterials(child);
+    if (!kept.has(child)) child.parent = null;
   }
   for (const child of next) child.parent = root;
   root.children = next;
   return next;
 }
 
-/** Each vehicle has its own materials. Its geometry is shared, so it stays. */
-function disposeVehicleMaterials(vehicle: THREE.Object3D): void {
-  vehicle.traverse((node) => {
-    if (node instanceof THREE.Mesh) (node.material as THREE.Material).dispose();
-  });
-}
-
-/** Free the geometry that all vehicles share. */
-export function disposeVehicleGeometry(): void {
-  for (const geometry of [engineBody, engineCab, engineFront, chimney, carBody, wheel]) {
-    geometry.dispose();
-  }
+/** Free the models that all vehicles share. */
+export function disposeVehicleModels(): void {
+  models.dispose();
 }
 
 export function consistLength(kind: ConsistPose['kind']): number {

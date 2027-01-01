@@ -186,7 +186,7 @@ describe('3D pointer events', () => {
     const engine = view.scene.children
       .flatMap((root) => root.children)
       .find((child) => child.userData.wreckAt)!;
-    const body = engine.children[0]!.getWorldPosition(new THREE.Vector3());
+    const body = new THREE.Box3().setFromObject(engine).getCenter(new THREE.Vector3());
     point('pointerdown', body.x, -body.z, body.y);
     const { x, y } = engine.userData.wreckAt as { x: number; y: number };
     expect(editor.rerailAt).toHaveBeenCalledWith(x, y);
@@ -194,14 +194,6 @@ describe('3D pointer events', () => {
 });
 
 describe('3D view resources', () => {
-  const materialsUnder = (root: THREE.Object3D): Set<THREE.Material> => {
-    const found = new Set<THREE.Material>();
-    root.traverse((node) => {
-      if (node instanceof THREE.Mesh) found.add(node.material as THREE.Material);
-    });
-    return found;
-  };
-
   it('reuses two ghost materials', () => {
     const { editor, view, draw } = setup(layoutOf());
     const seen = new Set<THREE.Material>();
@@ -216,20 +208,17 @@ describe('3D view resources', () => {
     expect(seen.size).toBe(2);
   });
 
-  it('frees the materials of dropped vehicles but not shared geometry', () => {
+  it('shares one model between equal vehicles and keeps it when one goes', () => {
     const root = new THREE.Group();
     const spec = { trainId: 'a', kind: 'engine' as const, color: 1 };
     const [kept, dropped] = syncVehicleMeshes(root, [spec, { ...spec, trainId: 'b' }]);
-    const freed = new Set<THREE.Material>();
+    const model = (vehicle: THREE.Group) => vehicle.children[0] as THREE.Mesh;
+    expect(model(dropped!).geometry).toBe(model(kept!).geometry);
+    expect(model(dropped!).material).toBe(model(kept!).material);
     const wrong = vi.fn();
-    const materials = materialsUnder(dropped!);
-    for (const item of materials) {
-      item.addEventListener('dispose', () => freed.add(item));
-    }
-    for (const item of materialsUnder(kept!)) item.addEventListener('dispose', wrong);
-    (dropped!.children[0] as THREE.Mesh).geometry.addEventListener('dispose', wrong);
+    model(kept!).geometry.addEventListener('dispose', wrong);
+    (model(kept!).material as THREE.Material).addEventListener('dispose', wrong);
     syncVehicleMeshes(root, [spec]);
-    expect(freed).toEqual(materials);
     expect(wrong).not.toHaveBeenCalled();
   });
 

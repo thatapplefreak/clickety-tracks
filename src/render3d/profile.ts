@@ -7,6 +7,8 @@ import {
 
 /** Groove depth for 40 mm wooden track, millimetres. */
 export const GROOVE_DEPTH_MM = 3;
+/** Softened top edge, which catches the light. */
+export const EDGE_BEVEL_MM = 1.2;
 
 export interface ProfilePoint {
   /** Lateral offset from the centreline, millimetres. Positive is local right. */
@@ -31,16 +33,18 @@ export function trackProfile(): ProfilePoint[] {
   return [
     { s: -halfW, h: 0, groove: false },
     { s: halfW, h: 0, groove: false },
-    { s: halfW, h: top, groove: false },
+    { s: halfW, h: top - EDGE_BEVEL_MM, groove: false },
+    { s: halfW - EDGE_BEVEL_MM, h: top, groove: false },
     { s: right + halfG, h: top, groove: false },
     { s: right + halfG, h: floor, groove: true },
     { s: right - halfG, h: floor, groove: true },
-    { s: right - halfG, h: top, groove: true },
+    { s: right - halfG, h: top, groove: false },
     { s: left + halfG, h: top, groove: false },
     { s: left + halfG, h: floor, groove: true },
     { s: left - halfG, h: floor, groove: true },
-    { s: left - halfG, h: top, groove: true },
-    { s: -halfW, h: top, groove: false },
+    { s: left - halfG, h: top, groove: false },
+    { s: -halfW + EDGE_BEVEL_MM, h: top, groove: false },
+    { s: -halfW, h: top - EDGE_BEVEL_MM, groove: false },
   ];
 }
 
