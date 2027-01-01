@@ -94,6 +94,15 @@ describe('panels', () => {
     });
   });
 
+  it('closes the panel on show when narrow, without showing the other', () => {
+    const closed = togglePanel(both, 'left', true);
+    expect(visiblePanels(closed, true)).toEqual({ left: false, right: false });
+    expect(visiblePanels(togglePanel(closed, 'right', true), true)).toEqual({
+      left: false,
+      right: true,
+    });
+  });
+
   it('toggles each panel alone when wide', () => {
     expect(togglePanel(both, 'left', false)).toMatchObject({
       leftOpen: false,

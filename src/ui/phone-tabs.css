@@ -1,0 +1,68 @@
+/* Phone tab bar for the side panels. See src/ui/phone-tabs.ts. */
+
+/* Wider layouts keep the Pieces and Inspect buttons in the toolbar. */
+.phone-tabs {
+  display: none;
+}
+
+/* Matches NARROW in src/ui/shell.ts: the one-panel phone layout. */
+@media (max-width: 600px) {
+  .shell {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  /* The tab bar replaces these, so only one set is in the accessibility tree. */
+  .topbar .panel-toggles {
+    display: none;
+  }
+
+  /* A row of its own below the table and panels, so it covers neither. */
+  .shell .phone-tabs {
+    position: relative;
+    z-index: 3;
+    display: grid;
+    grid-area: 3 / 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 6px max(8px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  .phone-tabs .phone-tab {
+    min-width: 44px;
+    min-height: 48px;
+    border-color: var(--btn-line);
+    background: transparent;
+    color: var(--ink);
+  }
+
+  .phone-tabs .phone-tab:hover {
+    background: var(--btn-hover);
+  }
+
+  .phone-tabs .phone-tab[aria-expanded='true'] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+
+  /* The tab bar takes the bottom safe area, so the panels and dock above it need not. */
+  .shell .panel {
+    padding-bottom: 14px;
+  }
+
+  .shell .train-dock {
+    padding-bottom: 8px;
+  }
+}
+
+@media (max-width: 600px) and (forced-colors: active) {
+  .phone-tabs .phone-tab[aria-expanded='true'] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
