@@ -1,6 +1,5 @@
 import { geometryOf } from '../catalog/geometry';
 import { worldConnector } from '../geometry/pose';
-import { closeLoop } from './closeLoop';
 import { rebuildConnections } from './connections';
 import { emptyLayout } from './document';
 import { makePlacedPiece } from './piece';
@@ -158,11 +157,7 @@ export function buildFigureEightLayout(flex = true): Layout {
   pieces.push(crossing);
   buildLobe(pieces, crossing, 'e', 'n', false, flex);
   buildLobe(pieces, crossing, 'w', 's', true, flex);
-  const layout = finish('Figure-8', pieces);
-  if (!flex) {
-    return closeLoop(closeLoop(layout).layout).layout;
-  }
-  return layout;
+  return finish('Figure-8', pieces);
 }
 
 export function buildRampDemoLayout(): Layout {

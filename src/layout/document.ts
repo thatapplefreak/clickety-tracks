@@ -33,7 +33,25 @@ const geometrySchema = z.object({
       from: z.string(),
       to: z.string(),
       via: z.enum(['through', 'main', 'diverge', 'left', 'right']),
-      segments: z.array(z.unknown()),
+      segments: z.array(
+        z.union([
+          z.object({
+            kind: z.literal('line'),
+            x1: finite,
+            y1: finite,
+            x2: finite,
+            y2: finite,
+          }),
+          z.object({
+            kind: z.literal('arc'),
+            cx: finite,
+            cy: finite,
+            radius: finite.positive(),
+            startAngle: finite,
+            sweep: finite,
+          }),
+        ]),
+      ),
     }),
   ),
   switchable: z.boolean(),
@@ -52,7 +70,7 @@ const pieceSchema = z.object({
   pitch: finite,
   flipped: z.boolean(),
   switchState: z.enum(['main', 'diverge', 'left', 'right']).optional(),
-  geometry: geometrySchema,
+  geometry: geometrySchema.optional(),
 });
 
 const layoutSchema = z.object({
@@ -139,10 +157,18 @@ export function emptyLayout(name = 'Untitled layout'): Layout {
     trains: [
       {
         id: newId('train'),
-        name: 'Local train',
+        name: 'Blue train',
         cars: [
           { kind: 'engine', lengthMm: 78 },
           { kind: 'car', lengthMm: 62 },
+          { kind: 'car', lengthMm: 62 },
+        ],
+      },
+      {
+        id: newId('train'),
+        name: 'Green train',
+        cars: [
+          { kind: 'engine', lengthMm: 78 },
           { kind: 'car', lengthMm: 62 },
         ],
       },
@@ -227,11 +253,14 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
 
   const collectionRaw = raw.collection as
     { items?: { typeId: string; quantity: number }[] } | undefined;
-  const collection = defaultCollection();
+  const collection = emptyCollection();
   if (collectionRaw?.items) {
     for (const item of collectionRaw.items) {
       if (!Number.isFinite(item.quantity) || item.quantity < 0) {
         throw new Error('v1 collection quantity is invalid');
+      }
+      if (!tryGetPieceType(item.typeId)) {
+        throw new Error(`Unknown collection type ${item.typeId}`);
       }
       const product = collection.products.find((entry) => entry.typeId === item.typeId);
       if (product) product.quantity = Math.floor(item.quantity);
@@ -246,7 +275,8 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
     pieces,
     connections: rebuildConnections(pieces),
   };
-  return createWorkspace(layout, collection);
+  const migrated = createWorkspace(layout, collection);
+  return parseWorkspace(migrated);
 }
 
 export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocument {
@@ -263,12 +293,20 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
   if (doc.version === 1) {
     return migrateV1(doc);
   }
-  const parsed = workspaceSchemaV2.parse(raw);
+  const parsed = workspaceSchemaV2.parse(hydrateGeometry(raw));
+  const layoutIds = new Set<string>();
   const ids = new Set<string>();
+  const productIds = new Set(parsed.collection.products.map((product) => product.id));
   for (const layout of parsed.layouts) {
+    if (layoutIds.has(layout.id)) throw new Error(`Duplicate layout id ${layout.id}`);
+    layoutIds.add(layout.id);
     for (const piece of layout.pieces) {
       if (ids.has(piece.id)) throw new Error(`Duplicate piece id ${piece.id}`);
       ids.add(piece.id);
+      if (!piece.geometry) throw new Error(`Piece ${piece.id} is missing geometry`);
+      if (piece.productId && !productIds.has(piece.productId)) {
+        throw new Error(`Piece ${piece.id} refers to missing product ${piece.productId}`);
+      }
       if (!tryGetPieceType(piece.typeId) && piece.geometry.typeId !== piece.typeId) {
         throw new Error(`Unknown piece type ${piece.typeId}`);
       }
@@ -284,8 +322,35 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
   return parsed as WorkspaceDocument;
 }
 
+function hydrateGeometry(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const doc = raw as WorkspaceDocument;
+  if (!Array.isArray(doc.layouts)) return raw;
+  return {
+    ...doc,
+    layouts: doc.layouts.map((layout) => ({
+      ...layout,
+      pieces: layout.pieces.map((piece) => ({
+        ...piece,
+        geometry: piece.geometry ?? geometryFromTypeId(piece.typeId),
+      })),
+    })),
+  };
+}
+
 export function serializeWorkspace(doc: WorkspaceDocument): string {
-  return `${JSON.stringify(doc, null, 2)}\n`;
+  const slim = {
+    ...doc,
+    layouts: doc.layouts.map((layout) => ({
+      ...layout,
+      pieces: layout.pieces.map(({ geometry: _geometry, ...piece }) => piece),
+    })),
+  };
+  return `${JSON.stringify(slim, null, 2)}\n`;
+}
+
+export function workspaceByteLength(doc: WorkspaceDocument): number {
+  return serializeWorkspace(doc).length;
 }
 
 export { emptyCollection };

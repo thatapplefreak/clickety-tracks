@@ -50,6 +50,8 @@ describe('workspace document', () => {
     expect(parsed.version).toBe(2);
     expect(activeLayout(parsed).pieces[0]?.geometry.connectors).toHaveLength(2);
     expect(quantityOf(parsed.collection, 'curve_large')).toBe(9);
+    expect(quantityOf(parsed.collection, 'straight_long')).toBe(0);
+    expect(quantityOf(parsed.collection, 'adapter_male_male')).toBe(0);
   });
 
   it('rejects missing coordinates, duplicate ids, and bad quantities', () => {

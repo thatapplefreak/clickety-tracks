@@ -84,6 +84,9 @@ export function setProductQuantity(
   if (!Number.isFinite(quantity) || quantity < 0) {
     throw new Error('Quantity must be a finite number >= 0');
   }
+  if (!collection.products.some((product) => product.id === productId)) {
+    throw new Error(`Unknown product ${productId}`);
+  }
   return {
     revision: collection.revision + 1,
     products: collection.products.map((product) =>

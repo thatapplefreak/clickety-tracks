@@ -38,7 +38,8 @@ export function poseToMate(
     y: target.position.y - rotated.y,
     z: target.z - (local.z ?? 0),
     rotation,
-    pitch: target.pitch - (local.pitch ?? 0),
+    // A flat piece keeps its own pitch. Only a ramp carries a slope.
+    pitch: moving.pitch,
   };
 }
 
@@ -103,12 +104,27 @@ export function overlapWarning(
   moving: PlacedPiece,
   placed: PlacedPiece[],
 ): string | null {
+  const movingEnds = worldConnectors(moving, geometryOf(moving));
   for (const other of placed) {
     if (other.id === moving.id) continue;
-    const dist = Math.hypot(moving.x - other.x, moving.y - other.y);
-    if (dist < 28 && Math.abs(moving.z - other.z) < 8) {
-      return `Overlaps ${other.geometry.name}`;
-    }
+    if (Math.abs(moving.z - other.z) >= 8) continue;
+    const otherEnds = worldConnectors(other, geometryOf(other));
+    const nearBody =
+      Math.hypot(moving.x - other.x, moving.y - other.y) < 36 ||
+      movingEnds.some((a) =>
+        otherEnds.some(
+          (b) =>
+            Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y) < 18,
+        ),
+      );
+    const joined = movingEnds.some((a) =>
+      otherEnds.some(
+        (b) =>
+          a.gender !== b.gender &&
+          Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y) < 4,
+      ),
+    );
+    if (nearBody && !joined) return `Overlaps ${other.geometry.name}`;
   }
   return null;
 }

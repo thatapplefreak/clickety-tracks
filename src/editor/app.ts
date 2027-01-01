@@ -8,7 +8,12 @@ import {
   toggleSwitch,
   updatePiece,
 } from '../commands/workspace';
-import { activeLayout, replaceActiveLayout } from '../layout/document';
+import {
+  activeLayout,
+  createWorkspace,
+  emptyLayout,
+  replaceActiveLayout,
+} from '../layout/document';
 import {
   buildFigureEightLayout,
   buildOvalLayout,
@@ -20,14 +25,18 @@ import { makePlacedPiece } from '../layout/piece';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
 import { IndexedDbStore } from '../persist/store';
+import { placeObject } from '../layout/objects';
 import {
   advanceTrain,
-  createTrainOnLayout,
+  createTrainsOnLayout,
   PathHistory,
   poseOnTrain,
 } from '../train/follower';
+import { trafficDelta } from '../train/traffic';
 import { isTypingTarget } from './dom';
 import { TrackScene } from './scene';
+import { TrackScene3D } from './scene3d';
+import type { TrainState } from '../layout/types';
 import { mountShell, renderLayouts, renderPalette, renderUsage, setStatus } from './ui';
 
 const ROTATE_STEP = Math.PI / 4;
@@ -43,12 +52,18 @@ export async function startApp(root: HTMLElement): Promise<void> {
     workspace = createEmptyWorkspace();
     warning = `Saved workspace could not be read and was left unchanged: ${loaded.error}`;
   } else {
-    workspace = replaceLayout(createEmptyWorkspace(), buildOvalLayout());
+    workspace = createWorkspace(buildOvalLayout());
   }
 
   const ui = mountShell(root);
   const scene = new TrackScene(ui.canvas);
-  const undo: WorkspaceDocument[] = [];
+  const scene3d = new TrackScene3D(ui.canvas3d);
+  let view3d = false;
+  let placingObjectId: string | null = null;
+  const undo: Array<
+    | { scope: 'layout'; layoutId: string; layout: Layout }
+    | { scope: 'collection'; collection: WorkspaceDocument['collection'] }
+  > = [];
   let selectedId: string | null = activeLayout(workspace).pieces[0]?.id ?? null;
   let placingTypeId: string | null = null;
   let ghost: PlacedPiece | null = null;
@@ -58,9 +73,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let dragging: { id: string; dx: number; dy: number } | null = null;
   let panning: { x: number; y: number } | null = null;
   let lastFrame = performance.now();
-  let train = createTrainOnLayout(activeLayout(workspace));
-  const history = new PathHistory();
-  if (train) history.seed(activeLayout(workspace), train);
+  let trains: TrainState[] = createTrainsOnLayout(activeLayout(workspace));
+  let histories: PathHistory[] = trains.map((item) => {
+    const history = new PathHistory();
+    history.seed(activeLayout(workspace), item);
+    return history;
+  });
   if (warning) setStatus(ui.status, warning, 'error');
 
   function layout(): Layout {
@@ -68,19 +86,57 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   function pushUndo(): void {
-    undo.push(structuredClone(workspace));
+    undo.push({
+      scope: 'layout',
+      layoutId: layout().id,
+      layout: structuredClone(layout()),
+    });
     if (undo.length > 40) undo.shift();
   }
 
+  function pushCollectionUndo(): void {
+    undo.push({ scope: 'collection', collection: structuredClone(workspace.collection) });
+    if (undo.length > 40) undo.shift();
+  }
+
+  async function applyUndo(): Promise<void> {
+    const previous = undo.pop();
+    if (!previous) return;
+    if (previous.scope === 'collection') {
+      workspace = {
+        ...workspace,
+        revision: workspace.revision + 1,
+        collection: previous.collection,
+      };
+    } else {
+      workspace = {
+        ...workspace,
+        revision: workspace.revision + 1,
+        layouts: workspace.layouts.map((item) =>
+          item.id === previous.layoutId
+            ? { ...previous.layout, revision: item.revision + 1 }
+            : item,
+        ),
+      };
+    }
+    drawUi();
+    await persist();
+  }
+
+  let savesEnabled = loaded.status !== 'corrupt';
+
   async function persist(): Promise<void> {
-    if (loaded.status === 'corrupt') return;
+    if (!savesEnabled) return;
     await store.save(workspace);
   }
 
   function refreshTrain(): void {
-    train = createTrainOnLayout(layout());
-    history.clear();
-    if (train) history.seed(layout(), train);
+    trains = createTrainsOnLayout(layout());
+    histories = trains.map((item) => {
+      const history = new PathHistory();
+      history.seed(layout(), item);
+      return history;
+    });
   }
 
   function drawUi(): void {
@@ -94,7 +150,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
     selectedId = layout().pieces.some((piece) => piece.id === selectedId)
       ? selectedId
       : (layout().pieces[0]?.id ?? null);
-    refreshTrain();
+    if (
+      !trains.every((item) => layout().pieces.some((piece) => piece.id === item.pieceId))
+    ) {
+      refreshTrain();
+    }
     drawUi();
     await persist();
     if (refit) scene.fitLayout(layout());
@@ -109,8 +169,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const typeButton = target.closest<HTMLButtonElement>('[data-type]');
     if (typeButton) {
       placingTypeId = typeButton.dataset.type ?? null;
+      placingObjectId = null;
       ghost = null;
       drawUi();
+      return;
+    }
+    const objectButton = target.closest<HTMLButtonElement>('[data-object]');
+    if (objectButton) {
+      placingObjectId = objectButton.dataset.object ?? null;
+      placingTypeId = null;
+      ghost = null;
       return;
     }
     const action = target.closest<HTMLButtonElement>('[data-action]')?.dataset.action;
@@ -133,6 +201,33 @@ export async function startApp(root: HTMLElement): Promise<void> {
     ) {
       pushUndo();
       await commit(replaceLayout(workspace, buildRampDemoLayout()), true);
+    } else if (action === 'add-layout') {
+      pushUndo();
+      const created = emptyLayout(`Layout ${workspace.layouts.length + 1}`);
+      await commit(
+        {
+          ...workspace,
+          layouts: [...workspace.layouts, created],
+          activeLayoutId: created.id,
+          revision: workspace.revision + 1,
+        },
+        true,
+      );
+    } else if (
+      action === 'delete-layout' &&
+      workspace.layouts.length > 1 &&
+      confirmReplace('Delete the current layout?')
+    ) {
+      const remaining = workspace.layouts.filter((item) => item.id !== layout().id);
+      await commit(
+        {
+          ...workspace,
+          layouts: remaining,
+          activeLayoutId: remaining[0]!.id,
+          revision: workspace.revision + 1,
+        },
+        true,
+      );
     } else if (action === 'new' && confirmReplace('Clear the current layout?')) {
       pushUndo();
       await commit(
@@ -143,14 +238,18 @@ export async function startApp(root: HTMLElement): Promise<void> {
       pushUndo();
       await commit(closeActiveLoop(workspace));
     } else if (action === 'undo') {
-      const previous = undo.pop();
-      if (previous) await commit(previous, true);
+      await applyUndo();
     } else if (action === 'export') {
       downloadWorkspace(workspace);
     } else if (action === 'import') {
       ui.fileInput.click();
     } else if (action === 'reload-mcp') {
       await reloadMcpFile();
+    } else if (action === 'view3d') {
+      view3d = !view3d;
+      ui.canvas.classList.toggle('hidden', view3d);
+      ui.canvas3d.classList.toggle('hidden', !view3d);
+      scene3d.resize();
     } else if (action === 'play') {
       playing = !playing;
       ui.playButton.textContent = playing ? 'Pause' : 'Play';
@@ -191,6 +290,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const input = event.target as HTMLInputElement;
     if (!input.dataset.qty) return;
     try {
+      pushCollectionUndo();
       workspace = setCollectionQuantity(
         workspace,
         input.dataset.qty,
@@ -214,6 +314,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     try {
       pushUndo();
       await commit(await readWorkspaceFile(file), true);
+      savesEnabled = true;
       setStatus(ui.status, 'Imported workspace', 'info');
     } catch (error) {
       setStatus(
@@ -234,6 +335,24 @@ export async function startApp(root: HTMLElement): Promise<void> {
       panning = { x: event.clientX, y: event.clientY };
       return;
     }
+    if (placingObjectId) {
+      try {
+        pushUndo();
+        void commit(
+          replaceActiveLayout(
+            workspace,
+            placeObject(layout(), placingObjectId, world.x, world.y),
+          ),
+        );
+      } catch (error) {
+        setStatus(
+          ui.status,
+          error instanceof Error ? error.message : 'Could not place object',
+          'error',
+        );
+      }
+      return;
+    }
     if (placingTypeId) {
       placeGhost(world);
       void commitGhost();
@@ -242,6 +361,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const hit = scene.hitPiece(layout(), world.x, world.y);
     if (hit) {
       selectedId = hit.id;
+      pushUndo();
       dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y };
     } else {
       selectedId = null;
@@ -268,7 +388,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
     );
     const moving = pieces.find((piece) => piece.id === dragging!.id)!;
     const others = pieces.filter((piece) => piece.id !== moving.id);
-    const snap = findSnap(moving, others, layout().connections);
+    const openConnections = layout().connections.filter(
+      (connection) =>
+        connection.aPieceId !== moving.id && connection.bPieceId !== moving.id,
+    );
+    const snap = findSnap(moving, others, openConnections);
     const nextPieces = snap
       ? pieces.map((piece) => (piece.id === moving.id ? applySnap(moving, snap) : piece))
       : pieces;
@@ -306,29 +430,35 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if ((event.key === 'r' || event.key === 'R') && selectedId) {
       const piece = layout().pieces.find((item) => item.id === selectedId);
       if (ghost) ghost = { ...ghost, rotation: ghost.rotation + ROTATE_STEP };
-      else if (piece)
+      else if (piece) {
+        pushUndo();
         void commit(
           updatePiece(workspace, selectedId, { rotation: piece.rotation + ROTATE_STEP }),
         );
+      }
     } else if ((event.key === 'f' || event.key === 'F') && (selectedId || ghost)) {
       if (ghost) ghost = { ...ghost, flipped: !ghost.flipped };
       else if (selectedId) {
         const piece = layout().pieces.find((item) => item.id === selectedId)!;
+        pushUndo();
         void commit(updatePiece(workspace, selectedId, { flipped: !piece.flipped }));
       }
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedId) {
+      pushUndo();
       void commit(deletePiece(workspace, selectedId));
     } else if (event.key === 'Escape') {
       placingTypeId = null;
       ghost = null;
       drawUi();
     } else if ((event.ctrlKey || event.metaKey) && event.key === 'z') {
-      const previous = undo.pop();
-      if (previous) void commit(previous, true);
+      void applyUndo();
     }
   });
 
-  window.addEventListener('resize', () => scene.resize());
+  window.addEventListener('resize', () => {
+    scene.resize();
+    scene3d.resize();
+  });
 
   function placeGhost(world: { x: number; y: number }): void {
     if (!placingTypeId) {
@@ -398,12 +528,30 @@ export async function startApp(root: HTMLElement): Promise<void> {
   function frame(now: number): void {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
-    if (playing && train) {
-      train = advanceTrain(layout(), train, speedMmS * dt);
-      const pose = poseOnTrain(layout(), train);
-      if (pose) history.push(pose);
+    if (playing) {
+      trains = trains.map((item, index) => {
+        const delta = trafficDelta(layout(), item, trains, speedMmS * dt);
+        const next = advanceTrain(layout(), item, delta);
+        const pose = poseOnTrain(layout(), next);
+        if (pose) histories[index]?.push(pose);
+        return next;
+      });
     }
-    scene.render(layout(), selectedId, ghost, snapOk, train, history);
+    const drawn = trains.map((item, index) => {
+      const entry: {
+        train: TrainState;
+        history?: PathHistory;
+        color: number;
+      } = {
+        train: item,
+        color: index === 0 ? 0x3d6ea8 : 0x3d8a5a,
+      };
+      const history = histories[index];
+      if (history) entry.history = history;
+      return entry;
+    });
+    if (view3d) scene3d.render(layout(), drawn);
+    else scene.render(layout(), selectedId, ghost, snapOk, drawn);
     requestAnimationFrame(frame);
   }
 
