@@ -777,7 +777,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
         if (!response.ok) return;
         const state = (await response.json()) as { running?: boolean };
         playing = state.running !== false;
-        ui.playButton.textContent = playing ? 'Pause' : 'Play';
+        drawUi();
         setStatus(
           ui.status,
           playing ? 'MCP started trains' : 'MCP stopped trains',
