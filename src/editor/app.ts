@@ -40,17 +40,17 @@ import type { TrainState } from '../layout/types';
 import { EditorHistory } from '../ui/history';
 import {
   addLayout,
-  addTrain,
   deleteLayout,
   duplicateLayout,
-  removeTrain,
   renameLayout,
   setTableSize,
 } from '../ui/layout-ops';
+import { addTrain, removeTrain, setTrainDirection, setTrainSpeed } from '../train/roster';
 import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
 import { isRedoShortcut, isUndoShortcut } from '../ui/shortcuts';
 import { pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
+import { clampTrainSpeed, snapRotation } from '../ui/train-speed';
 import { mountShell, setStatus, type ShellState } from '../ui/shell';
 import type { PieceCategory } from '../catalog/types';
 
@@ -89,9 +89,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let panning: { x: number; y: number } | null = null;
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch: { distance: number; angle: number } | null = null;
+  let pinchRotated = false;
   let lastFrame = performance.now();
   const spawned = spawnTrains(activeLayout(workspace));
-  let trains: TrainState[] = spawned.trains;
+  let trains: TrainState[] = spawned.trains.map((item) => ({
+    ...item,
+    speedMmS: item.speedMmS ?? speedMmS,
+    targetSpeedMmS: item.targetSpeedMmS ?? speedMmS,
+  }));
   let lastEvents: SimEvent[] = [];
   let histories: PathHistory[] = spawned.histories;
   if (warning) {
@@ -137,8 +142,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   function refreshTrain(): void {
+    const previous = new Map(trains.map((item) => [item.id, item]));
     const spawned = spawnTrains(layout());
-    trains = spawned.trains;
+    trains = spawned.trains.map((item) => {
+      const prior = previous.get(item.id);
+      return {
+        ...item,
+        speedMmS: prior?.speedMmS ?? item.speedMmS ?? speedMmS,
+        targetSpeedMmS: prior?.targetSpeedMmS ?? item.targetSpeedMmS ?? speedMmS,
+        direction: prior?.direction ?? item.direction,
+      };
+    });
     histories = spawned.histories;
   }
 
@@ -302,13 +316,37 @@ export async function startApp(root: HTMLElement): Promise<void> {
         ui.toast.show('Trains re-railed');
       } else if (action === 'add-train') {
         pushUndo();
-        await commit(addTrain(workspace));
-        refreshTrain();
-        drawUi();
+        const added = addTrain(layout(), trains, { speedMmS });
+        trains = added.trains;
+        histories = trains.map((item) => {
+          const historyItem = new PathHistory();
+          historyItem.seed(added.layout, item);
+          return historyItem;
+        });
+        await commit(replaceActiveLayout(workspace, added.layout));
       } else if (action === 'remove-train') {
+        const trainId =
+          target.closest<HTMLElement>('[data-train]')?.dataset.train ??
+          layout().trains[layout().trains.length - 1]?.id;
+        if (!trainId) return;
         pushUndo();
-        await commit(removeTrain(workspace));
-        refreshTrain();
+        const removed = removeTrain(layout(), trains, trainId);
+        trains = removed.trains;
+        histories = trains.map((item) => {
+          const historyItem = new PathHistory();
+          historyItem.seed(removed.layout, item);
+          return historyItem;
+        });
+        await commit(replaceActiveLayout(workspace, removed.layout));
+      } else if (action === 'reverse-train') {
+        const trainId = target.closest<HTMLElement>('[data-train]')?.dataset.train;
+        if (!trainId) return;
+        const live = trains.find((item) => item.id === trainId);
+        trains = setTrainDirection(trains, trainId, live?.direction === -1 ? 1 : -1);
+        drawUi();
+      } else if (action === 'dismiss-onboarding') {
+        prefs = { ...prefs, dismissedOnboarding: true };
+        persistPrefs();
         drawUi();
       } else if (action === 'rotate' && selectedId) {
         pushUndo();
@@ -451,7 +489,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
   });
 
   ui.speedInput.addEventListener('input', () => {
-    speedMmS = Number(ui.speedInput.value);
+    speedMmS = clampTrainSpeed(Number(ui.speedInput.value));
+    for (const train of trains) {
+      trains = setTrainSpeed(trains, train.id, speedMmS);
+    }
+  });
+
+  root.addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement;
+    if (!input.dataset.trainSpeed) return;
+    const speed = clampTrainSpeed(Number(input.value));
+    trains = setTrainSpeed(trains, input.dataset.trainSpeed, speed);
   });
 
   function canvasPoint(event: PointerEvent): { x: number; y: number } {
@@ -537,6 +585,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       if (selectedId && Math.abs(turn) > 0.02) {
         const piece = selectedPiece();
         if (piece) {
+          if (!pinchRotated) pushUndo();
+          pinchRotated = true;
           workspace = replaceActiveLayout(workspace, {
             ...layout(),
             pieces: layout().pieces.map((item) =>
@@ -573,6 +623,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
   function endPointer(event: PointerEvent): void {
     pointers.delete(event.pointerId);
     if (pointers.size < 2) pinch = null;
+    if (pinchRotated && selectedId) {
+      const piece = selectedPiece();
+      if (piece) {
+        void commit(
+          updatePiece(workspace, selectedId, { rotation: snapRotation(piece.rotation) }),
+        );
+      }
+      pinchRotated = false;
+    }
     if (dragging) {
       void commit(
         replaceActiveLayout(workspace, {
@@ -728,7 +787,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     if (playing) {
-      trains = trains.map((train) => ({ ...train, targetSpeedMmS: speedMmS }));
       const stepped = playbackFrame(workspace, layout(), trains, histories, speedMmS, dt);
       trains = stepped.trains;
       lastEvents = stepped.events;
