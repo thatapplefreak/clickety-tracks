@@ -90,6 +90,8 @@ function mcpLiveBridge(): Plugin {
 export default defineConfig({
   root: '.',
   publicDir: 'public',
+  // The e2e server sets its own, so it can run beside `npm run dev`.
+  cacheDir: process.env.TRAIN_TABLE_VITE_CACHE_DIR ?? 'node_modules/.vite',
   server: {
     port: 5173,
     strictPort: true,

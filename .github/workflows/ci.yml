@@ -18,6 +18,8 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # The e2e test hook must not ship. Source maps contain the original source, so skip them.
+      - run: '! grep -l __trainTable dist/assets/*.js'
 
   e2e:
     runs-on: ubuntu-latest
@@ -31,8 +33,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        # Shorter than the job's limit, which would cancel the upload below.
+        timeout-minutes: 5
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
           name: playwright-traces
           path: test-results/
+          if-no-files-found: ignore
