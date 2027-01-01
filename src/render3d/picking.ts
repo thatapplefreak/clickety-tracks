@@ -13,6 +13,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const LOW_DECK_MM = 12;
 /** Slack when comparing ray distances to the same surface, millimetres. */
 const SAME_DEPTH_MM = 0.5;
+/** User data that marks what a mesh belongs to. */
+const ITEM_KEYS = ['pieceId', 'objectId'] as const;
 
 export interface LayoutHit {
   x: number;
@@ -62,13 +64,24 @@ export function hitPiece(
   ndc: THREE.Vector2,
   root: THREE.Object3D,
 ): PieceHit | null {
-  return firstTrackHit(camera, ndc, root)?.hit ?? null;
+  return firstHit(camera, ndc, root, ['pieceId'])?.hit ?? null;
 }
 
-function firstTrackHit(
+/** Nearest track piece or table object under the pointer. */
+export function hitItem(
   camera: THREE.Camera,
   ndc: THREE.Vector2,
   root: THREE.Object3D,
+): PieceHit | null {
+  return firstHit(camera, ndc, root, ITEM_KEYS)?.hit ?? null;
+}
+
+/** Nearest mesh marked with one of `keys` in its user data, which holds its id. */
+function firstHit(
+  camera: THREE.Camera,
+  ndc: THREE.Vector2,
+  root: THREE.Object3D,
+  keys: readonly string[],
 ): { hit: PieceHit; distance: number } | null {
   const raycaster = new THREE.Raycaster();
   raycaster.setFromCamera(ndc, camera);
@@ -76,7 +89,7 @@ function firstTrackHit(
     root.children,
     true,
   )) {
-    const id = ancestorData(object, 'pieceId');
+    const id = keys.map((key) => ancestorData(object, key)).find(Boolean);
     if (typeof id === 'string') {
       return { hit: { id, ...threeToLayout(point.x, point.y, point.z) }, distance };
     }
@@ -118,7 +131,7 @@ export function placementPoint(
   heights: number[] = [],
   snapsAt: SnapTest = () => false,
 ): PlacementPoint | null {
-  const track = firstTrackHit(camera, ndc, trackRoot);
+  const track = firstHit(camera, ndc, trackRoot, ['pieceId']);
   const eye = camera.getWorldPosition(new THREE.Vector3());
   let best: (PlacementPoint & { distance: number }) | null = null;
   for (const z of heights) {
@@ -137,15 +150,15 @@ export function placementPoint(
 }
 
 /**
- * Simulation position of the wrecked vehicle under the pointer, unless track is in
- * front of it. A toppled body is drawn beside its track, so the point the ray struck
+ * Simulation position of the wrecked vehicle under the pointer, unless track or an object
+ * in `itemRoot` is in front of it. A toppled body is drawn beside its track, so the point the ray struck
  * can be far from that position.
  */
 export function hitWreckedVehicle(
   camera: THREE.Camera,
   ndc: THREE.Vector2,
   trainRoot: THREE.Object3D,
-  trackRoot: THREE.Object3D,
+  itemRoot: THREE.Object3D,
 ): LayoutHit | null {
   const raycaster = new THREE.Raycaster();
   raycaster.setFromCamera(ndc, camera);
@@ -153,8 +166,8 @@ export function hitWreckedVehicle(
   if (!first) return null;
   const wreckAt = ancestorData(first.object, 'wreckAt') as LayoutHit | null | undefined;
   if (!wreckAt) return null;
-  const track = firstTrackHit(camera, ndc, trackRoot);
-  return track && track.distance <= first.distance ? null : wreckAt;
+  const item = firstHit(camera, ndc, itemRoot, ITEM_KEYS);
+  return item && item.distance <= first.distance ? null : wreckAt;
 }
 
 function ancestorData(object: THREE.Object3D, key: string): unknown {

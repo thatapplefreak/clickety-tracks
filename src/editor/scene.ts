@@ -9,8 +9,13 @@ import {
 } from '../catalog/dimensions';
 import { sampleCenterline } from '../geometry/paths';
 import { transformSegments, worldConnectors } from '../geometry/pose';
-import { levelMarks, pieceHeightMm, supportingRisers } from '../layout/elevation';
-import { presetOf } from '../layout/objects';
+import {
+  isElevated,
+  levelMarks,
+  pieceHeightMm,
+  supportingRisers,
+} from '../layout/elevation';
+import { objectsBackToFront, presetOf } from '../layout/objects';
 import {
   connectorKey,
   nearbyLikeGenderPairs,
@@ -29,6 +34,9 @@ const SNAP = 0x2e9d57;
 const PEG = 0xd9a441;
 const SOCKET = 0x6b8cae;
 const CLASH = 0xb42318;
+/** Drawing height of table objects, and how far raised track is lifted to cover them. */
+const OBJECT_Z = 0.6;
+const RAISED_Z = 0.56;
 
 /** Table colours for each theme in style.css. */
 const SURFACES = {
@@ -173,26 +181,8 @@ export class TrackScene {
     this.renderer.render(this.scene, this.camera);
   }
 
-  hitPiece(layout: Layout, x: number, y: number): PlacedPiece | null {
-    let best: PlacedPiece | null = null;
-    let bestDist = TRACK_WIDTH_MM * 0.7;
-    for (const piece of layout.pieces) {
-      for (const route of geometryOf(piece).routes) {
-        const points = sampleCenterline(transformSegments(piece, route.segments), 8);
-        for (const point of points) {
-          const dist = Math.hypot(point.x - x, point.y - y);
-          if (dist < bestDist) {
-            best = piece;
-            bestDist = dist;
-          }
-        }
-      }
-    }
-    return best;
-  }
-
   private syncTrack(layout: Layout, selectedId: string | null): void {
-    let poseHash = layout.revision + layout.objects.length;
+    let poseHash = layout.revision;
     for (const piece of layout.pieces) {
       poseHash =
         (poseHash * 33 +
@@ -203,8 +193,11 @@ export class TrackScene {
           (piece.flipped ? 1 : 0)) %
         1_000_000_007;
     }
+    const objects = layout.objects
+      .map((item) => `${item.id}:${item.name}:${item.x}:${item.y}:${item.rotation}`)
+      .join('|');
     const theme = document.documentElement.dataset.theme === 'dusk' ? 'dusk' : 'warm';
-    const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedId ?? ''}:${poseHash}:${layout.connections.length}`;
+    const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedId ?? ''}:${poseHash}:${layout.connections.length}:${objects}`;
     if (key === this.lastTrackKey) return;
     this.lastTrackKey = key;
     this.clear(this.trackRoot);
@@ -213,12 +206,14 @@ export class TrackScene {
     this.renderer.setClearColor(surface.floor, 1);
     this.drawTable(layout, surface);
     this.drawGrid(layout, surface.grid);
-    this.drawObjects(layout);
+    this.drawObjects(layout, selectedId);
     const occupied = occupiedConnectors(layout.connections);
     for (const piece of layout.pieces) {
       const group = new THREE.Group();
       this.drawPiece(group, piece, piece.id === selectedId, false);
       this.drawConnectors(group, piece, occupied);
+      // Objects are drawn over track on the table, but under raised track.
+      if (isElevated(piece)) group.position.z = RAISED_Z;
       this.trackRoot.add(group);
       this.pieceGroups.set(piece.id, group);
     }
@@ -276,20 +271,30 @@ export class TrackScene {
     );
   }
 
-  private drawObjects(layout: Layout): void {
-    for (const object of layout.objects) {
+  private drawObjects(layout: Layout, selectedId: string | null): void {
+    objectsBackToFront(layout).forEach((object, index, all) => {
       const preset = presetOf(object);
       const group = new THREE.Group();
       const body = new THREE.Mesh(
         new THREE.PlaneGeometry(preset.widthMm, preset.depthMm),
         new THREE.MeshBasicMaterial({ color: preset.color }),
       );
-      body.position.set(object.x, object.y, 0.6);
+      // Just above track on the table, each object a little over the one behind it.
+      body.position.set(object.x, object.y, OBJECT_Z + (index / all.length) * 0.05);
       body.rotation.z = object.rotation;
       group.add(body);
+      if (object.id === selectedId) {
+        const outline = new THREE.Mesh(
+          new THREE.PlaneGeometry(preset.widthMm + 8, preset.depthMm + 8),
+          new THREE.MeshBasicMaterial({ color: SELECT }),
+        );
+        outline.position.copy(body.position).setZ(OBJECT_Z - 0.01);
+        outline.rotation.z = object.rotation;
+        group.add(outline);
+      }
       group.add(heightLabelAt(object.x, object.y + preset.depthMm / 2 + 8, object.name));
       this.trackRoot.add(group);
-    }
+    });
   }
 
   private drawGrid(layout: Layout, color: number): void {

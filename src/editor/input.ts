@@ -9,7 +9,16 @@ import { isDrag, pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/ge
 import { snapRotation } from '../ui/train-speed';
 import { dragPiece } from './drag';
 import { ghostTarget } from './ghost';
-import { placeObjectAt } from './objects';
+import {
+  deleteSelectedObject,
+  dragObject,
+  duplicateSelectedObject,
+  placeObjectAt,
+  rotateSelectedObject,
+  selectedObject,
+  twistObject,
+} from './objects';
+import { pickAt } from './pick';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
 
 const PREVENT_DEFAULT = new Set<ShortcutId>(['play', 'undo', 'redo']);
@@ -46,7 +55,7 @@ function runShortcut(
             rotation: piece.rotation + ROTATE_STEP,
           }),
         );
-      }
+      } else rotateSelectedObject(app, ROTATE_STEP);
       break;
     case 'flip':
       if (app.ghost) {
@@ -57,9 +66,15 @@ function runShortcut(
       } else if (piece) void app.flipSelected();
       break;
     case 'delete':
-      if (!piece) break;
+      if (!piece) {
+        deleteSelectedObject(app);
+        break;
+      }
       app.pushUndo();
       void app.commit(deletePiece(app.workspace, piece.id));
+      break;
+    case 'duplicate':
+      duplicateSelectedObject(app);
       break;
     case 'cancel': {
       const placing = app.placingTypeId !== null || app.placingObjectId !== null;
@@ -125,8 +140,15 @@ export function bindInput(app: EditorRuntime): void {
       }
       return;
     }
-    const hit = app.scene.hitPiece(app.layout(), world.x, world.y);
-    if (hit) {
+    const picked = pickAt(app.layout(), world.x, world.y);
+    if (picked && 'object' in picked) {
+      const { id, x, y, z } = picked.object;
+      app.selectedId = id;
+      pressedAt = canvasPoint(event);
+      app.dragging = { id, dx: x - world.x, dy: y - world.y, z };
+      app.drawUi();
+    } else if (picked) {
+      const hit = picked.piece;
       app.selectedId = hit.id;
       if (hit.geometry.switchable && event.detail >= 2) {
         app.pushUndo();
@@ -158,9 +180,13 @@ export function bindInput(app: EditorRuntime): void {
       const turn = pinchRotateDelta(app.pinch.angle, sample.angle);
       if (app.selectedId && Math.abs(turn) > 0.02) {
         const piece = app.selectedPiece();
-        if (piece) {
+        const object = selectedObject(app);
+        if (piece || object) {
           if (!app.pinchRotated) app.pushUndo();
           app.pinchRotated = true;
+        }
+        if (object) twistObject(app, object, turn);
+        if (piece) {
           app.workspace = replaceActiveLayout(app.workspace, {
             ...app.layout(),
             pieces: app
@@ -193,15 +219,11 @@ export function bindInput(app: EditorRuntime): void {
       app.pushUndo();
       app.dragging.moved = true;
     }
+    const to = { x: world.x + app.dragging.dx, y: world.y + app.dragging.dy };
+    if (dragObject(app, app.dragging.id, to.x, to.y)) return;
     app.workspace = replaceActiveLayout(app.workspace, {
       ...app.layout(),
-      pieces: dragPiece(
-        app.layout(),
-        app.dragging.id,
-        world.x + app.dragging.dx,
-        world.y + app.dragging.dy,
-        app.dragging.z,
-      ),
+      pieces: dragPiece(app.layout(), app.dragging.id, to.x, to.y, app.dragging.z),
     });
   });
 
@@ -210,6 +232,11 @@ export function bindInput(app: EditorRuntime): void {
     if (app.pointers.size < 2) app.pinch = null;
     if (app.pinchRotated && app.selectedId) {
       const piece = app.selectedPiece();
+      const object = selectedObject(app);
+      if (object) {
+        twistObject(app, object, snapRotation(object.rotation) - object.rotation);
+        void app.commit(app.workspace);
+      }
       if (piece) {
         void app.commit(
           updatePiece(app.workspace, app.selectedId, {
@@ -223,7 +250,7 @@ export function bindInput(app: EditorRuntime): void {
       void app.commit(
         replaceActiveLayout(app.workspace, {
           ...app.layout(),
-          connections: rebuildConnections(app.layout().pieces),
+          connections: rebuildConnections(app.layout().pieces, app.layout().connections),
         }),
       );
     }
