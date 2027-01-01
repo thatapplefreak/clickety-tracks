@@ -91,7 +91,7 @@ Stations, sheds, stops, trees, and hills can be placed on the table. Placement i
 
 Pieces and objects share `EditorRuntime.selectedId`. In 2D, `pickAt` in `src/editor/pick.ts` picks an object over track on the table, and raised track over an object, as they are drawn. In 3D the nearest mesh under the pointer wins. `src/editor/objects.ts` has the edits, each one undo step.
 
-Trains ignore objects. Tunnels are track pieces, not objects: one laid over joined track leaves the joints as they were, so trains still run through (`rebuildConnections` keeps joints that hold).
+Trains ignore objects. Tunnels are track pieces, not objects: one laid over joined track leaves the joints as they were, so trains still run through (`rebuildConnections` keeps joints that hold). `validateLayout` does not report the tunnel's own ends or its overlap there (`tunnelsOverTrack`).
 
 ## MCP and persistence
 
