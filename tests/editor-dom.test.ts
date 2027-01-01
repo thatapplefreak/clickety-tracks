@@ -10,6 +10,7 @@ import { makePlacedPiece } from '../src/layout/piece';
 import { buildOvalLayout } from '../src/layout/samples';
 import type { Collection } from '../src/layout/types';
 import { addTrain, setSafeRunning, setTrainOptions } from '../src/train/roster';
+import { addCatalogSet } from '../src/ui/collection-model';
 import { setTableSize } from '../src/ui/layout-ops';
 import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
 
@@ -204,6 +205,25 @@ describe('suggestions', () => {
     expect(app.layout().id).toBe(id);
     expect(app.layout().pieces.length).toBeGreaterThan(0);
     await vi.waitFor(() => expect(app.ui.suggestDialog.open).toBe(false));
+  });
+
+  it('names the set an official layout copies, and links to its page', async () => {
+    // On top of the starting collection, which has better-scoring layouts of its own.
+    setCollection(addCatalogSet(app.workspace.collection, 'thomas.bdg59'));
+    await openSuggestions();
+    const cards = [...app.root.querySelectorAll('[data-suggestion]')];
+    const card = cards.find((item) =>
+      item.textContent?.includes('As pictured for Thomas Steaming Around Sodor'),
+    )!;
+    expect(card.querySelector('a')!.href).toBe(
+      'https://thomaswoodenrailway.fandom.com/wiki/Steaming_Around_Sodor_(2014)',
+    );
+    expect(card.querySelector('.unconfirmed')!.textContent).toContain('3 inch straight');
+    card.querySelector('button')!.click();
+    await answer('Load');
+    await vi.waitFor(() =>
+      expect(app.layout().name).toBe('Steaming Around Sodor layout'),
+    );
   });
 
   it('adds the unlock pieces and loads the layout they unlock', async () => {
