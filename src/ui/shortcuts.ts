@@ -162,6 +162,7 @@ export const POINTER_HELP: { input: string; action: string }[] = [
     action: 'Raise or lower it (one click in 3D)',
   },
   { input: 'Drag empty table', action: 'Pan (or Shift+drag anywhere)' },
+  { input: 'Right-click while placing', action: 'Stop placing a piece or object' },
   { input: 'Wheel or pinch', action: 'Zoom' },
   { input: 'Two-finger twist', action: 'Rotate the selected piece or object' },
   { input: 'Click a toppled train', action: 'Put it back on the track' },

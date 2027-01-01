@@ -364,6 +364,17 @@ export class EditorRuntime {
     if (next.overlap) setStatus(this.ui.status, next.overlap, 'error');
   }
 
+  /** Go back to moving and selecting. False when nothing is being placed. */
+  stopPlacing(): boolean {
+    if (!this.placingTypeId && !this.placingObjectId) return false;
+    this.placingTypeId = null;
+    this.placingObjectId = null;
+    this.ghost = null;
+    this.snapOk = false;
+    this.drawUi();
+    return true;
+  }
+
   async commitGhost(): Promise<void> {
     if (!this.ghost || !this.placingTypeId) return;
     this.pushUndo();
