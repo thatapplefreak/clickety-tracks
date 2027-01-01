@@ -281,3 +281,64 @@ describe('status line', () => {
     expect(status.textContent).toBe('Import failed');
   });
 });
+
+describe('train options', () => {
+  const pick = (selector: string, value: string) => {
+    const select = find<HTMLSelectElement>(selector);
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
+  it('saves a train’s speed and routing and keeps it where it is', () => {
+    runFrames(10);
+    const { id, pieceId, distanceMm } = app.trains[0]!;
+    pick(`[data-train-pace="${id}"]`, 'slow');
+    pick(`[data-train-routing="${id}"]`, 'random');
+    expect(app.layout().trains[0]).toMatchObject({ speedMmS: 45, routing: 'random' });
+    expect(app.trains[0]).toMatchObject({ pieceId, distanceMm, targetSpeedMmS: 45 });
+    expect(find<HTMLSelectElement>(`[data-train-pace="${id}"]`).value).toBe('slow');
+  });
+
+  it('shows a speed set by slider as custom', () => {
+    const { id } = app.trains[0]!;
+    const slider = find<HTMLInputElement>(`[data-train-speed="${id}"]`);
+    slider.value = '120';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    app.drawUi();
+    expect(find<HTMLSelectElement>(`[data-train-pace="${id}"]`).value).toBe('custom');
+  });
+
+  it('uses a speed that was saved elsewhere when the layout is loaded again', async () => {
+    const layout = app.layout();
+    const trains = layout.trains.map((train) => ({ ...train, speedMmS: 150 }));
+    await app.commit(replaceLayout(app.workspace, { ...layout, trains }), true);
+    expect(app.trains[0]!.targetSpeedMmS).toBe(150);
+  });
+
+  it('turns safe running on for the layout, and undoes it', async () => {
+    const box = find<HTMLInputElement>('[data-safe-running]');
+    expect(box.checked).toBe(false);
+    box.click();
+    expect(app.layout().safeRunning).toBe(true);
+    await app.applyUndo();
+    expect(app.layout().safeRunning ?? false).toBe(false);
+  });
+
+  it('uncouples the last car into a train of its own', () => {
+    const count = app.trains.length;
+    const { id, cars } = app.trains[0]!;
+    find(`[data-action="uncouple-train"][data-train="${id}"]`).click();
+    expect(app.trains).toHaveLength(count + 1);
+    expect(app.layout().trains).toHaveLength(count + 1);
+    expect(app.histories).toHaveLength(count + 1);
+    expect(app.trains[0]!.cars).toHaveLength(cars.length - 1);
+    runFrames(30);
+    const loose = app.trains.at(-1)!;
+    expect(app.root.querySelector(`[data-train-pace="${loose.id}"]`)).toBeNull();
+    expect(find(`[data-train-motion="${loose.id}"]`).textContent).toBe('parked');
+    const button = find<HTMLButtonElement>(
+      `[data-action="uncouple-train"][data-train="${loose.id}"]`,
+    );
+    expect(button.disabled).toBe(true);
+  });
+});
