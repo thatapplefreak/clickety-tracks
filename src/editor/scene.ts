@@ -291,7 +291,9 @@ export class TrackScene {
           new THREE.PlaneGeometry(preset.widthMm + 8, preset.depthMm + 8),
           new THREE.MeshBasicMaterial({ color: SELECT }),
         );
-        outline.position.copy(body.position).setZ(OBJECT_Z - 0.01);
+        // Under its own object but over the one behind, so a tree on a hill shows it.
+        outline.position.copy(body.position);
+        outline.position.z -= Math.min(0.01, 0.025 / all.length);
         outline.rotation.z = object.rotation;
         group.add(outline);
       }
