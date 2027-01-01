@@ -258,7 +258,7 @@ export function replaceActiveLayout(
 function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
   const layoutRaw = raw.layout as Record<string, unknown> | undefined;
   if (!layoutRaw || !Array.isArray(layoutRaw.pieces)) {
-    throw new Error('v1 workspace is missing a layout');
+    throw new Error('This older saved file is missing its layout.');
   }
   const seenIds = new Set<string>();
   const pieces: PlacedPiece[] = layoutRaw.pieces.map((item) => {
@@ -272,7 +272,7 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
       seenIds.add(piece.id);
     }
     if (![piece.x, piece.y, piece.rotation].every((value) => Number.isFinite(value))) {
-      throw new Error('v1 piece is missing finite coordinates');
+      throw new Error('This older saved file has a piece without a position.');
     }
     const placed: PlacedPiece = {
       id: typeof piece.id === 'string' ? piece.id : newId('p'),
@@ -302,7 +302,9 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
   if (collectionRaw?.items) {
     for (const item of collectionRaw.items) {
       if (!Number.isFinite(item.quantity) || item.quantity < 0) {
-        throw new Error('v1 collection quantity is invalid');
+        throw new Error(
+          'This older saved file has a collection count that is not valid.',
+        );
       }
       if (!tryGetPieceType(item.typeId)) {
         console.warn(`Skipping unknown v1 collection type ${item.typeId}`);
@@ -367,7 +369,14 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
   if (doc.version === 1) {
     return migrateV1(doc);
   }
-  const parsed = workspaceSchemaV2.parse(hydrateGeometry(raw));
+  const result = workspaceSchemaV2.safeParse(hydrateGeometry(raw));
+  if (!result.success) {
+    throw new Error(
+      `This file is not a valid Clickety Tracks workspace: ${describeIssue(result.error)}.`,
+      { cause: result.error },
+    );
+  }
+  const parsed = result.data;
   const layoutIds = new Set<string>();
   const ids = new Set<string>();
   const productIds = new Set(parsed.collection.products.map((product) => product.id));
@@ -391,10 +400,37 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
     }
   }
   if (!parsed.layouts.some((layout) => layout.id === parsed.activeLayoutId)) {
-    throw new Error('activeLayoutId does not match a layout');
+    throw new Error('This file names an open layout that it does not contain.');
   }
   const workspace = parsed as WorkspaceDocument;
   return { ...workspace, layouts: workspace.layouts.map(detachOrphans) };
+}
+
+/** The first schema problem in plain words, such as "layouts[0].pieces[0].x should be a number". */
+function describeIssue(error: z.ZodError): string {
+  const [issue] = error.issues;
+  if (!issue) return 'part of it could not be read';
+  const path = issue.path
+    .map((part) => (typeof part === 'number' ? `[${part}]` : `.${String(part)}`))
+    .join('')
+    .replace(/^\./, '');
+  const where = path || 'the file';
+  switch (issue.code) {
+    case 'invalid_type':
+      return /received undefined$/.test(issue.message)
+        ? `${where} is missing`
+        : `${where} should be ${/^[aeiou]/.test(issue.expected) ? 'an' : 'a'} ${issue.expected}`;
+    case 'too_small':
+      return issue.origin === 'number' || issue.origin === 'bigint'
+        ? `${where} should be ${issue.inclusive ? 'at least' : 'more than'} ${String(issue.minimum)}`
+        : `${where} is too short`;
+    case 'too_big':
+      return issue.origin === 'number' || issue.origin === 'bigint'
+        ? `${where} should be ${issue.inclusive ? 'at most' : 'less than'} ${String(issue.maximum)}`
+        : `${where} is too long`;
+    default:
+      return `${where} is not valid`;
+  }
 }
 
 function hydrateGeometry(raw: unknown): unknown {
