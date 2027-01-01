@@ -1,5 +1,8 @@
+import { TRACK_WIDTH_MM } from '../catalog/dimensions';
 import { geometryOf } from '../catalog/geometry';
-import { worldConnectors } from '../geometry/pose';
+import { sampleCenterline } from '../geometry/paths';
+import { transformSegments, worldConnectors } from '../geometry/pose';
+import type { Vec2 } from '../geometry/vec';
 import type { Layout, PlacedPiece } from './types';
 
 const SUPPORT_RADIUS_MM = 48;
@@ -30,9 +33,61 @@ export function supportingRisers(layout: Layout, piece: PlacedPiece): PlacedPiec
   });
 }
 
+function centerline(piece: PlacedPiece): Vec2[] {
+  return geometryOf(piece).routes.flatMap((route) =>
+    sampleCenterline(transformSegments(piece, route.segments)),
+  );
+}
+
+/**
+ * True when a riser's deck is directly under the piece. Stricter than
+ * `supportingRisers`, which also counts risers standing beside the track.
+ */
+export function restsOnRiser(piece: PlacedPiece, others: PlacedPiece[]): boolean {
+  const risers = others.filter(
+    (other) =>
+      other.id !== piece.id &&
+      geometryOf(other).category === 'riser' &&
+      Math.abs(pieceHeightMm(other) - piece.z) <= TABLE_HEIGHT_MM,
+  );
+  if (risers.length === 0) return false;
+  const line = centerline(piece);
+  return risers.some((riser) =>
+    centerline(riser).some((a) =>
+      line.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < TRACK_WIDTH_MM / 2),
+    ),
+  );
+}
+
 export function isSupported(layout: Layout, piece: PlacedPiece): boolean {
   if (!isElevated(piece)) return true;
   const category = geometryOf(piece).category;
   if (category === 'riser' || category === 'bridge' || category === 'ramp') return true;
   return supportingRisers(layout, piece).length > 0;
+}
+
+export function isDescendingRamp(piece: PlacedPiece): boolean {
+  return geometryOf(piece).category === 'ramp' && piece.flipped;
+}
+
+export interface LevelMark {
+  pieceId: string;
+  heightMm: number;
+  elevated: boolean;
+  supported: boolean;
+  riserIds: string[];
+}
+
+/** Per-piece height and riser support for the 2D level helper. */
+export function levelMarks(layout: Layout): LevelMark[] {
+  return layout.pieces.map((piece) => {
+    const risers = supportingRisers(layout, piece);
+    return {
+      pieceId: piece.id,
+      heightMm: pieceHeightMm(piece),
+      elevated: isElevated(piece),
+      supported: isSupported(layout, piece),
+      riserIds: risers.map((riser) => riser.id),
+    };
+  });
 }
