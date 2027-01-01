@@ -95,11 +95,17 @@ export function beginCrash(
   };
 }
 
-/** `skip` leaves out pairs the caller has already dealt with. */
+/**
+ * First pair of trains that have hit each other. Trains on the same or joined pieces
+ * crash when their engines are close. Others are only near each other, on another track
+ * or above it, so their vehicles must touch. `skip` leaves out pairs the caller has
+ * already dealt with, and `historyOf` gives the way a train came.
+ */
 export function detectCrash(
   layout: Layout,
   trains: TrainState[],
   skip: (left: TrainState, right: TrainState) => boolean = () => false,
+  historyOf: (train: TrainState) => PathHistory | undefined = () => undefined,
 ): [TrainState, TrainState] | null {
   const live = trains.filter(
     (train) => (train.motion ?? 'running') === 'running' || train.motion === 'stopped',
@@ -113,6 +119,12 @@ export function detectCrash(
       const b = poseOnTrain(layout, right);
       if (!a || !b) continue;
       if (Math.abs(a.z - b.z) >= LEVEL_CLEARANCE_MM) continue;
+      if (
+        !onJoinedPieces(layout, left, right) &&
+        !bodiesTouch(layout, left, right, historyOf(left), historyOf(right))
+      ) {
+        continue;
+      }
       if (Math.hypot(a.x - b.x, a.y - b.y) <= CRASH_DISTANCE_MM) {
         return [left, right];
       }
@@ -122,6 +134,16 @@ export function detectCrash(
     }
   }
   return null;
+}
+
+function onJoinedPieces(layout: Layout, left: TrainState, right: TrainState): boolean {
+  const ids = [left.pieceId, right.pieceId];
+  return (
+    left.pieceId === right.pieceId ||
+    layout.connections.some(
+      (joint) => ids.includes(joint.aPieceId) && ids.includes(joint.bPieceId),
+    )
+  );
 }
 
 /**

@@ -1,4 +1,4 @@
-import { listPieceTypes } from '../catalog/catalog';
+import { CATALOG, listPieceTypes } from '../catalog/catalog';
 import { newId } from './ids';
 import type { Collection, CollectionProduct, Layout } from './types';
 
@@ -139,7 +139,8 @@ export function usedCounts(layout: Layout): Record<string, number> {
 
 export function usageRows(collection: Collection, layout: Layout) {
   const used = usedCounts(layout);
-  return listPieceTypes().map((piece) => ({
+  const types = CATALOG.pieceTypes.filter((piece) => !piece.retired || used[piece.id]);
+  return types.map((piece) => ({
     typeId: piece.id,
     name: piece.name,
     used: used[piece.id] ?? 0,

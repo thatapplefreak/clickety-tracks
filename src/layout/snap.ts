@@ -9,8 +9,12 @@ import {
 } from '../geometry/pose';
 import { angleDelta, distance, rotate, vec, wrapAngle } from '../geometry/vec';
 import { connectorKey, gendersMate, occupiedConnectors } from './connections';
-import { pieceHeightMm } from './elevation';
+import { gradeSeparated } from './elevation';
+import { runsThroughWood } from './underpass';
 import type { Connection, PlacedPiece } from './types';
+
+/** Rounding allowance when checking that track is not below the table. */
+const TABLE_EPSILON_MM = 1e-6;
 
 export interface SnapCandidate {
   movingConnectorId: string;
@@ -54,6 +58,11 @@ export function poseToMate(
   };
 }
 
+/** True when the foot of a piece would be under the table, as for a hill on flat track. */
+export function sinksBelowTable(piece: PlacedPiece): boolean {
+  return piece.z < -TABLE_EPSILON_MM;
+}
+
 export function findSnap(
   moving: PlacedPiece,
   placed: PlacedPiece[],
@@ -84,12 +93,14 @@ export function findSnap(
       );
       if (headingError > SNAP_HEADING_RAD) continue;
 
+      const pose = poseToMate(moving, movingDef, target);
+      if (sinksBelowTable({ ...moving, ...pose })) continue;
       const score = dist + headingError * 20 + Math.abs(movingWorld.z - target.z);
       if (!best || score < best.score) {
         best = {
           movingConnectorId: movingDef.id,
           target,
-          pose: poseToMate(moving, movingDef, target),
+          pose,
           score,
         };
       }
@@ -119,7 +130,6 @@ export function overlapWarning(
   const movingPts = bodyPoints(moving);
   for (const other of placed) {
     if (other.id === moving.id) continue;
-    if (Math.abs(pieceHeightMm(moving) - pieceHeightMm(other)) >= 8) continue;
     const otherEnds = worldConnectors(other, geometryOf(other));
     const joined = movingEnds.some((a) =>
       otherEnds.some(
@@ -130,9 +140,13 @@ export function overlapWarning(
     );
     if (joined) continue;
     const otherPts = bodyPoints(other);
-    const hits = movingPts.some((a) =>
-      otherPts.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < 28),
-    );
+    const level = !gradeSeparated(moving, other);
+    const hits =
+      runsThroughWood(moving, other) ||
+      (level &&
+        movingPts.some((a) =>
+          otherPts.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < 28),
+        ));
     if (hits) return `Overlaps ${other.geometry.name}`;
   }
   return null;

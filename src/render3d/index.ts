@@ -11,8 +11,7 @@ export {
   deckHeightMm,
   elevationAt,
   localHeightAt,
-  localRiseAt,
-  rampPitch,
+  pitchAt,
   sampleElevatedRoute,
   sampleLocalRoute,
 } from '../geometry/elevatedRoute';

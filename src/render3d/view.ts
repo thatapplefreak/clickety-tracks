@@ -56,7 +56,7 @@ import {
   disposeVehicleModels,
   syncVehicleMeshes,
 } from './trainMesh';
-import { vehiclePitches } from './vehiclePitch';
+import { vehicleStances } from './vehicleStance';
 
 export interface DrawnTrain {
   train: TrainState;
@@ -385,12 +385,12 @@ export class TrackView3D {
     const drawn = trains.flatMap((item) => {
       this.trackImpact(item.train);
       const wrecked = isWrecked(item.train);
-      const pitches = wrecked ? [] : vehiclePitches(layout, item.train, item.history);
+      const stances = wrecked ? [] : vehicleStances(layout, item.train, item.history);
       return consistPoses(layout, item.train, item.history).map((pose, index) => ({
         train: item.train,
-        pose,
+        pose: { ...pose, z: stances[index]?.z ?? pose.z },
         wrecked,
-        pitch: pitches[index] ?? 0,
+        pitch: stances[index]?.pitch ?? 0,
         color: pose.kind === 'engine' ? (item.color ?? ENGINE_BLUE) : CAR_RED,
       }));
     });
@@ -579,7 +579,7 @@ function pieceGroup(
   material: THREE.Material,
 ): THREE.Group {
   const group = createTrackMesh(piece, material);
-  const structure = createStructure(piece, pieces, material);
+  const structure = createStructure(piece, material);
   if (structure) group.add(structure);
   applyPieceTransform(group, piece);
   return group;

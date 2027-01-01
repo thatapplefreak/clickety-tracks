@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { geometryOf } from '../src/catalog/geometry';
+import { attachPiece, createEmptyWorkspace } from '../src/commands/workspace';
 import { pickAt, pieceAt } from '../src/editor/pick';
 import { TrackScene } from '../src/editor/scene';
+import { routeLength } from '../src/geometry/paths';
+import { worldConnectors } from '../src/geometry/pose';
 import { withRebuiltConnections } from '../src/layout/connections';
-import { emptyLayout } from '../src/layout/document';
+import { activeLayout, emptyLayout, replaceActiveLayout } from '../src/layout/document';
 import { placeObject } from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
 import { buildOverUnderLayout, buildRampDemoLayout } from '../src/layout/samples';
@@ -114,6 +118,41 @@ describe('2D draw order', () => {
       const start = on === ramp ? ramp.x - 108 : ramp.x + 108;
       for (let part = -36; part <= 30; part += 3) {
         expect(stack(start + mm + part, 3)[0], `${mm} ${part}`).toBe(`train:${on.id}`);
+      }
+    }
+  });
+
+  it('draws a train over a hill and its end ramps, and their shade over the wood', () => {
+    const end = makePlacedPiece('ramp_hill_end', { id: 'up', x: 0, y: 0 });
+    let doc = replaceActiveLayout(createEmptyWorkspace(), {
+      ...emptyLayout(),
+      pieces: [end],
+    });
+    const high = worldConnectors(end, geometryOf(end)).find((item) => item.z > 1)!;
+    doc = attachPiece(doc, 'ramp_hill_arch', 'up', high.connectorId, 'a');
+    const hill = activeLayout(doc);
+    for (const piece of hill.pieces) {
+      const route = geometryOf(piece).routes[0]!;
+      const length = routeLength(route.segments);
+      for (let mm = 0; mm <= length; mm += 12) {
+        draw([trainOn(piece.id, mm, hill)], hill);
+        const body = scene.scene.getObjectByName(`train:${piece.id}`)!;
+        for (let part = -36; part <= 30; part += 6) {
+          const drawn = stack(body.position.x + part, body.position.y + 3);
+          expect(drawn[0], `${piece.typeId} ${mm} ${part}`).toBe(`train:${piece.id}`);
+        }
+      }
+      const meshes: THREE.Mesh[] = [];
+      scene.scene.getObjectByName(`track:${piece.id}`)!.traverse((node) => {
+        if (node instanceof THREE.Mesh) meshes.push(node);
+      });
+      const shade = meshes.find((mesh) => mesh.geometry.getAttribute('color'))!;
+      const wood = meshes[0]!;
+      const shadeAt = shade.geometry.getAttribute('position');
+      const woodAt = wood.geometry.getAttribute('position');
+      expect(shadeAt.count).toBe(woodAt.count);
+      for (let i = 0; i < woodAt.count; i += 1) {
+        expect(shadeAt.getZ(i) - woodAt.getZ(i)).toBeCloseTo(0.1);
       }
     }
   });

@@ -8,7 +8,7 @@ import {
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
 import { worldConnectors } from '../geometry/pose';
-import { sampleElevatedRoute } from '../geometry/elevatedRoute';
+import { localHeightAt, sampleElevatedRoute } from '../geometry/elevatedRoute';
 import {
   isElevated,
   levelMarks,
@@ -52,6 +52,8 @@ const TRAIN_LIFT = 24;
 /** The preview of a piece being placed, above everything. */
 const GHOST_LIFT = 5000;
 const CAMERA_Z = 10_000;
+/** Distance between samples along the drawn track. */
+const RIBBON_STEP_MM = 5;
 
 // Drawing order of the see-through parts. Trains come after the faded copies, so a copy
 // only shows through track and not through another train.
@@ -361,7 +363,7 @@ export class TrackScene {
     const type = geometryOf(piece);
     const color = ghost ? (selected ? SNAP : 0xb7c7b0) : WOOD;
     for (const route of type.routes) {
-      const points = sampleElevatedRoute(piece, route.segments, 5, route);
+      const points = sampleElevatedRoute(piece, route.segments, RIBBON_STEP_MM, route);
       parent.add(
         ribbonMesh(points, TRACK_WIDTH_MM, color, ghost ? 0.55 : 1, selected && !ghost),
       );
@@ -391,6 +393,8 @@ export class TrackScene {
           heightLabel(piece, connector.connectorId, `${Math.round(connector.z)} mm`),
         );
       }
+    }
+    if (type.category === 'ramp' || type.peakMm !== undefined) {
       parent.add(rampShade(piece));
     }
     if (type.category === 'tunnel') {
@@ -565,7 +569,7 @@ function trainMaterial(color: number): THREE.MeshBasicMaterial {
 /** Faint outline of a piece, seen where higher track or an object is over it. */
 function coveredTrack(piece: PlacedPiece): THREE.LineSegments {
   const positions = geometryOf(piece).routes.flatMap((route) => {
-    const points = sampleElevatedRoute(piece, route.segments, 5, route);
+    const points = sampleElevatedRoute(piece, route.segments, RIBBON_STEP_MM, route);
     return [-TRACK_WIDTH_MM / 2, TRACK_WIDTH_MM / 2].flatMap((offset) =>
       offsetLine(points, offset, MARK_LIFT + 2),
     );
@@ -719,47 +723,35 @@ function tunnelMark(piece: PlacedPiece, height: number): THREE.Group {
   return group;
 }
 
+/** Colour by height along a ramp or hill, dark at table level and light at the top. */
 function rampShade(piece: PlacedPiece): THREE.Mesh {
-  const a = worldConnectors(piece, geometryOf(piece)).find(
-    (item) => item.connectorId === 'a',
-  )!;
-  const b = worldConnectors(piece, geometryOf(piece)).find(
-    (item) => item.connectorId === 'b',
-  )!;
+  const route = geometryOf(piece).routes[0]!;
+  // The same samples as the track ribbon, so the shade follows just above its curve.
+  const points = sampleElevatedRoute(piece, route.segments, RIBBON_STEP_MM, route);
+  const heights = points.map((_, i) =>
+    localHeightAt(piece, i / (points.length - 1), route),
+  );
+  const top = Math.max(...heights, 1);
+  const low = new THREE.Color(0.45, 0.32, 0.18);
+  const high = new THREE.Color(0.95, 0.82, 0.45);
+  const nx = -Math.sin(piece.rotation) * 16;
+  const ny = Math.cos(piece.rotation) * 16;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  points.forEach((point, i) => {
+    const color = low.clone().lerp(high, heights[i]! / top);
+    const z = point.z + 0.2;
+    positions.push(point.x + nx, point.y + ny, z, point.x - nx, point.y - ny, z);
+    colors.push(...color.toArray(), ...color.toArray());
+    if (i === 0) return;
+    const at = i * 2;
+    indices.push(at - 2, at - 1, at, at - 1, at + 1, at);
+  });
   const geometry = new THREE.BufferGeometry();
-  const nx = -(b.position.y - a.position.y);
-  const ny = b.position.x - a.position.x;
-  const len = Math.hypot(nx, ny) || 1;
-  const ox = (nx / len) * 16;
-  const oy = (ny / len) * 16;
-  geometry.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute(
-      [
-        a.position.x + ox,
-        a.position.y + oy,
-        a.z + 0.2,
-        a.position.x - ox,
-        a.position.y - oy,
-        a.z + 0.2,
-        b.position.x + ox,
-        b.position.y + oy,
-        b.z + 0.2,
-        b.position.x - ox,
-        b.position.y - oy,
-        b.z + 0.2,
-      ],
-      3,
-    ),
-  );
-  geometry.setAttribute(
-    'color',
-    new THREE.Float32BufferAttribute(
-      [0.45, 0.32, 0.18, 0.45, 0.32, 0.18, 0.95, 0.82, 0.45, 0.95, 0.82, 0.45],
-      3,
-    ),
-  );
-  geometry.setIndex([0, 1, 2, 1, 3, 2]);
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
   return new THREE.Mesh(
     geometry,
     new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55 }),

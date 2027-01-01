@@ -5,7 +5,7 @@ import type { Layout } from '../layout/types';
 import { consistCenterHeight, poseToMesh } from './coords';
 import { CAR_RED, GREY_FRONT, paintMaterial } from './materials';
 import { ball, block, carve, ModelCache, turned, type Part } from './model';
-import { PAINT } from './scenery';
+import { PAINT } from './paint';
 import { toppledVehiclePose } from './topplePose';
 import { VEHICLE_SIZE } from './vehicleSize';
 

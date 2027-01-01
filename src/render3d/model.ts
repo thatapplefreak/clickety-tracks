@@ -94,6 +94,86 @@ export function board(
   return put(geometry, color, at);
 }
 
+/**
+ * Painted detail: a flat shape in the XY plane that faces +Z. Place it a little above
+ * the part it is painted on.
+ */
+export function flat(
+  points: [x: number, y: number][],
+  color: number,
+  at: Placement = {},
+): Part {
+  const corners = points.map(([x, y]) => new THREE.Vector2(x, y));
+  return put(new THREE.ShapeGeometry(new THREE.Shape(corners)), color, at);
+}
+
+/** Painted regular shape, such as a disc or an octagon, that faces +Z. */
+export function spot(
+  radius: number,
+  color: number,
+  at: Placement = {},
+  sides = 20,
+  turn = 0,
+): Part {
+  const points = Array.from({ length: sides }, (_, i): [number, number] => {
+    const angle = turn + (i / sides) * Math.PI * 2;
+    return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+  });
+  return flat(points, color, at);
+}
+
+/** Painted straight stripe between two points, facing +Z. */
+export function bar(
+  from: [x: number, y: number],
+  to: [x: number, y: number],
+  width: number,
+  color: number,
+  at: Placement = {},
+): Part {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+  const nx = (-(to[1] - from[1]) / length) * (width / 2);
+  const ny = ((to[0] - from[0]) / length) * (width / 2);
+  return flat(
+    [
+      [from[0] - nx, from[1] - ny],
+      [to[0] - nx, to[1] - ny],
+      [to[0] + nx, to[1] + ny],
+      [from[0] + nx, from[1] + ny],
+    ],
+    color,
+    at,
+  );
+}
+
+type Point3 = [x: number, y: number, z: number];
+
+/** Dowel between two points. */
+export function dowel(
+  from: Point3,
+  to: Point3,
+  radius: number,
+  color: number,
+  sides = 8,
+): Part {
+  const start = new THREE.Vector3(...from);
+  const along = new THREE.Vector3(...to).sub(start);
+  const geometry = new THREE.CylinderGeometry(radius, radius, along.length(), sides);
+  geometry.applyQuaternion(
+    new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      along.clone().normalize(),
+    ),
+  );
+  geometry.translate(...start.addScaledVector(along, 0.5).toArray());
+  return { geometry, color };
+}
+
+/** Turn and move finished parts together. */
+export function place(parts: Part[], at: Placement): Part[] {
+  for (const { geometry, color } of parts) put(geometry, color, at);
+  return parts;
+}
+
 /** Lay the grain over a geometry, along its longest side. */
 function addGrainUv(geometry: THREE.BufferGeometry, shift: number): void {
   geometry.computeBoundingBox();

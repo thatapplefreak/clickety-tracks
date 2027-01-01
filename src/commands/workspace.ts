@@ -17,14 +17,11 @@ import { isClosedLoop } from '../layout/graph';
 import { newId } from '../layout/ids';
 import { makePlacedPiece } from '../layout/piece';
 import { geometryOf } from '../catalog/geometry';
-import { worldConnector, worldConnectors } from '../geometry/pose';
-import { applySnap, findSnap, poseToMate } from '../layout/snap';
+import { worldConnector } from '../geometry/pose';
+import { applySnap, findSnap, poseToMate, sinksBelowTable } from '../layout/snap';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 
 export class CommandError extends Error {}
-
-/** Rounding allowance when checking that track is not below the table. */
-const TABLE_EPSILON_MM = 1e-6;
 
 /** Changing any of these moves a piece's ends. */
 const POSE_KEYS = ['x', 'y', 'z', 'rotation', 'pitch', 'flipped'] as const;
@@ -102,6 +99,11 @@ export function attachPiece(
     ...moving,
     ...poseToMate(moving, movingConnector, worldConnector(target, targetConnector)),
   };
+  if (sinksBelowTable(placed)) {
+    throw new CommandError(
+      `${geometryOf(moving).name} would be below the table; join it to higher track`,
+    );
+  }
   return replaceActiveLayout(doc, settle(layout, [...layout.pieces, placed], placed.id));
 }
 
@@ -186,8 +188,7 @@ function flippedRamp(
         : 'Flipping this ramp would break its joint',
     );
   }
-  const ends = worldConnectors(next, geometryOf(next));
-  if (ends.some((end) => end.z < -TABLE_EPSILON_MM)) {
+  if (sinksBelowTable(next)) {
     throw new CommandError('Flipping this ramp would put its other end below the table');
   }
   return next;
