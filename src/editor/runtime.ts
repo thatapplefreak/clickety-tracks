@@ -5,6 +5,7 @@ import { activeLayout } from '../layout/document';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
 import { PathHistory } from '../train/follower';
+import { BridgeLifts } from '../train/lifts';
 import { rerailAll } from '../train/wreck';
 import { everyTrainWaiting, trainStatus } from '../train/roster';
 import {
@@ -32,7 +33,7 @@ import {
 } from '../ui/shell';
 import { drawIssueOverlay } from '../ui/overlay';
 import { createLayoutValidator } from '../ui/validation';
-import { ALL_WAITING, toppledCount, wreckAlert } from '../ui/wreck-alerts';
+import { allWaitingText, toppledCount, wreckAlert } from '../ui/wreck-alerts';
 import { flipPiece } from './flip';
 import { ghostPose, type GhostTarget } from './ghost';
 import { EditorPanels } from './panels';
@@ -85,6 +86,7 @@ export class EditorRuntime {
   productSearch = '';
   setSearch = '';
   histories: PathHistory[];
+  readonly lifts = new BridgeLifts();
   savesEnabled: boolean;
   private readonly trainColors = new TrainColors();
   private readonly validate = createLayoutValidator();
@@ -443,6 +445,7 @@ export class EditorRuntime {
   private frame(now: number): void {
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
+    this.lifts.step(this.layout(), dt, this.prefs.reducedMotion);
     if (this.playing) {
       const stepped = playbackFrame(
         this.workspace,
@@ -451,6 +454,7 @@ export class EditorRuntime {
         this.histories,
         this.speedMmS,
         dt,
+        { isOpen: this.lifts.isOpen },
       );
       const coupled = stepped.events.some((event) => event.type === 'couple');
       // Coupling takes a train off the saved layout, so keep the one from before it.
@@ -501,8 +505,10 @@ export class EditorRuntime {
         ghost: this.ghost,
         snapOk: this.snapOk,
         events: this.lastEvents.filter((event) => event.type !== 'couple'),
+        liftShare: this.lifts.share,
       });
     } else {
+      this.scene.liftShare = this.lifts.share;
       this.scene.render(this.layout(), this.selectedIds, this.ghost, this.snapOk, drawn);
       drawIssueOverlay(
         this.ui.overlay,
@@ -532,7 +538,7 @@ export class EditorRuntime {
     const { kind } = status.dataset;
     const starting = before < ALL_WAITING_S && kind !== 'warn';
     if (starting || !kind || kind === 'overuse') {
-      setStatus(status, ALL_WAITING, 'waiting');
+      setStatus(status, allWaitingText(this.trains), 'waiting');
     }
   }
 

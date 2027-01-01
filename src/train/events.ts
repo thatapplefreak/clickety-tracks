@@ -16,6 +16,8 @@ export type SimEvent =
       speedMmS: number;
       direction: 1 | -1;
       impact: ImpactPose;
+      /** Set when it ran off, or stood on, a raised bridge. */
+      atBridge?: boolean;
     }
   | {
       type: 'crash';

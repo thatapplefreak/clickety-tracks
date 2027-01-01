@@ -47,6 +47,8 @@ export interface PlacedPiece {
   flipped: boolean;
   switchState?: SwitchState;
   switchMode?: SwitchMode;
+  /** A lifting bridge that is up. Missing means down. */
+  raised?: boolean;
   geometry: PieceGeometry;
 }
 
@@ -113,6 +115,8 @@ export interface WreckPose {
   yaw: number;
   sideOffsetMm: number;
   squash: number;
+  /** Fell through a raised bridge, so it lies on the table and not on the deck. */
+  fell?: boolean;
 }
 
 export interface TrainState {
@@ -138,6 +142,8 @@ export interface TrainState {
   station?: { dwellS: number };
   /** Safe running is holding the train for another one. */
   waiting?: boolean;
+  /** What it waits for is a raised bridge. */
+  waitingForBridge?: boolean;
   /** Track ahead kept for this train by safe running. */
   claims?: TrackClaim[];
   /** Branches chosen for facing switches ahead, by piece id. */

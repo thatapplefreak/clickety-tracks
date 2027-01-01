@@ -4,6 +4,7 @@ import { dropPiece, toggleSwitch, updatePiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
+import { toggleBridgeAt } from './bridge';
 import { isPressable, isTypingTarget } from './dom';
 import { shortcutFor, type ShortcutId } from '../ui/shortcuts';
 import { isDrag, pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
@@ -47,6 +48,7 @@ function runShortcut(
       app.setView(true);
       break;
     case 'switch':
+      if (toggleBridgeAt(app, app.selectedId)) break;
       if (!piece?.geometry.switchable) break;
       app.pushUndo();
       void app.commit(toggleSwitch(app.workspace, piece.id));
@@ -161,11 +163,6 @@ export function bindInput(app: EditorRuntime): void {
         return;
       }
       app.selectedId = hit.id;
-      if (hit.geometry.switchable && event.detail >= 2) {
-        app.pushUndo();
-        void app.commit(toggleSwitch(app.workspace, hit.id));
-        return;
-      }
       pressedAt = canvasPoint(event);
       app.dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y, z: hit.z };
       app.drawUi();
@@ -269,6 +266,18 @@ export function bindInput(app: EditorRuntime): void {
     app.dragging = null;
     app.panning = null;
   };
+
+  // A `pointerdown` does not count clicks, so this cannot be part of the press above.
+  app.ui.canvas.addEventListener('dblclick', (event) => {
+    if (event.shiftKey || app.placingTypeId || app.placingObjectId) return;
+    const world = app.scene.screenToWorld(event.clientX, event.clientY);
+    const picked = pickAt(app.layout(), world.x, world.y);
+    if (!picked || !('piece' in picked)) return;
+    const { id, geometry } = picked.piece;
+    if (toggleBridgeAt(app, id) || !geometry.switchable) return;
+    app.pushUndo();
+    void app.commit(toggleSwitch(app.workspace, id));
+  });
 
   app.ui.canvas.addEventListener('pointerup', endPointer);
   app.ui.canvas.addEventListener('pointercancel', endPointer);

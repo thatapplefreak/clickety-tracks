@@ -12,13 +12,13 @@ import { geometryOf, underpassOf } from '../catalog/geometry';
 import { routeLength } from '../geometry/paths';
 import type { PlacedPiece } from '../layout/types';
 import { localHeightAt } from '../geometry/elevatedRoute';
+import { spanHeadroomMm } from './liftSpan';
 import { paintMaterial } from './materials';
 import {
   ball,
   block,
   board,
   carve,
-  dowel,
   flat,
   ModelCache,
   place,
@@ -198,7 +198,7 @@ function copyOf(part: Part): Part {
   return { ...part, geometry: part.geometry.clone() };
 }
 
-/** Brick piers, a green lattice deck between them, a hut, and a hand wheel. */
+/** Brick piers, a hut, and a hand wheel. `liftSpan.ts` has the deck that lifts between them. */
 function liftingBridgeParts(length: number, deck: number): Part[] {
   const end = length / 2 - 2;
   const { fromMm, toMm } = LIFTING_BRIDGE_OPENING_MM;
@@ -237,34 +237,6 @@ function liftingBridgeParts(length: number, deck: number): Part[] {
       );
     }
   }
-  // Lattice sides of the part that lifts.
-  const [from, to] = [gap[0] - 4, gap[1] + 4];
-  const low = deck + 2;
-  const high = deck + 34;
-  const bays = 4;
-  const bay = (to - from) / bays;
-  for (const z of [-side - 1.5, side + 1.5]) {
-    parts.push(
-      block([to - from, 5, 4], PAINT.roofGreen, { x: (from + to) / 2, y: low, z }),
-      block([to - from - 14, 4, 4], PAINT.roofGreen, { x: (from + to) / 2, y: high, z }),
-      dowel([from + 1, low, z], [from + 8, high, z], 2.2, PAINT.roofGreen),
-      dowel([to - 1, low, z], [to - 8, high, z], 2.2, PAINT.roofGreen),
-    );
-    for (let i = 0; i < bays; i += 1) {
-      const left = from + i * bay + (i === 0 ? 7 : 0);
-      const right = from + (i + 1) * bay - (i === bays - 1 ? 7 : 0);
-      const up = i % 2 === 0;
-      parts.push(
-        dowel(
-          [left, up ? low : high, z],
-          [right, up ? high : low, z],
-          1.5,
-          PAINT.roofGreen,
-        ),
-      );
-      if (i > 0) parts.push(dowel([left, low, z], [left, high, z], 1.5, PAINT.roofGreen));
-    }
-  }
   const hut = -end + 15;
   const back = -side - 17;
   parts.push(
@@ -278,9 +250,9 @@ function liftingBridgeParts(length: number, deck: number): Part[] {
     turned(17, 7, PAINT.beech, { rx: QUARTER, x: hut + 28, y: 32, z: side + 4 }, 28),
     turned(3, 9, PAINT.beechDark, { rx: QUARTER, x: hut + 20, y: 34, z: side + 11 }, 12),
   );
-  // White gates with plain red discs, swung clear of the track.
+  // White gates with plain red discs, swung clear of the track and of the rising deck.
   for (const [x, z] of [
-    [gap[0] - 10, side + 3],
+    [gap[0] - 32, side + 3],
     [gap[1] + 14, -side - 3],
   ] as const) {
     parts.push(
@@ -585,7 +557,7 @@ const STRUCTURED = new Set<string>([
 export function pieceHeadroomMm(piece: PlacedPiece): number {
   const mesh = createStructure(piece);
   const top = mesh?.geometry.boundingBox?.max.y ?? 0;
-  return Math.max(top, TRACK_HEIGHT_MM);
+  return Math.max(top, spanHeadroomMm(piece), TRACK_HEIGHT_MM);
 }
 
 /** Free the structure models that all views share. */

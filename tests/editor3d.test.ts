@@ -210,3 +210,19 @@ describe('3D editor hooks', () => {
     expect(app.draws).toBe(1);
   });
 });
+
+describe('3D tap', () => {
+  it('raises and lowers a lifting bridge, and leaves other pieces alone', () => {
+    const { app, piece, editor } = fakeApp([
+      makePlacedPiece('bridge_lifting', { id: 'bridge', x: 0, y: 0 }),
+      makePlacedPiece('straight_short', { id: 'low', x: 0, y: 400 }),
+    ]);
+    editor.tap!('bridge');
+    expect(piece('bridge').raised).toBe(true);
+    editor.tap!('bridge');
+    expect(piece('bridge').raised).toBeUndefined();
+    expect(app).toMatchObject({ undos: 2, commits: 2 });
+    editor.tap!('low');
+    expect(app).toMatchObject({ undos: 2, commits: 2 });
+  });
+});
