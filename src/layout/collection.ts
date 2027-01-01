@@ -59,7 +59,7 @@ export function setQuantity(
   quantity: number,
 ): Collection {
   if (!Number.isFinite(quantity) || quantity < 0) {
-    throw new Error('Quantity must be a finite number >= 0');
+    throw new Error('A quantity must be a number that is 0 or more.');
   }
   const next = Math.floor(quantity);
   const existing = collection.products.find(
@@ -85,7 +85,7 @@ export function setProductQuantity(
   quantity: number,
 ): Collection {
   if (!Number.isFinite(quantity) || quantity < 0) {
-    throw new Error('Quantity must be a finite number >= 0');
+    throw new Error('A quantity must be a number that is 0 or more.');
   }
   if (!collection.products.some((product) => product.id === productId)) {
     throw new Error(`Unknown product ${productId}`);
@@ -104,7 +104,7 @@ export function upsertProduct(
   product: CollectionProduct,
 ): Collection {
   if (!Number.isFinite(product.quantity) || product.quantity < 0) {
-    throw new Error('Quantity must be a finite number >= 0');
+    throw new Error('A quantity must be a number that is 0 or more.');
   }
   const next = { ...product, quantity: Math.floor(product.quantity) };
   const exists = collection.products.some((item) => item.id === product.id);
@@ -122,7 +122,7 @@ export function addQuantity(
   delta: number,
 ): Collection {
   if (!Number.isFinite(delta)) {
-    throw new Error('Delta must be a finite number');
+    throw new Error('The change in quantity must be a number.');
   }
   const next = quantityOf(collection, typeId) + delta;
   if (next < 0) {
