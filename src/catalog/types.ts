@@ -133,6 +133,8 @@ export interface CatalogSet {
   wikiUrl?: string;
   aliases?: string[];
   pieces: CatalogSetPiece[];
+  /** True when the source leaves counts, sizes or hands open. `notes` says which. */
+  unconfirmed?: boolean;
   notes?: string;
 }
 

@@ -44,6 +44,8 @@ Each product maps one maker item onto a generic `typeId`.
 
 A set is a boxed pack. `pieces` lists generic types and counts. `expandCatalogSet(setId, copies)` returns those counts multiplied by `copies`.
 
+`wikiUrl` on a set is the page its piece list came from. `unconfirmed: true` marks a set whose source leaves counts, sizes or switch hands open, and `notes` must then say which. Notes also name any boxed track that has no generic type and was left out.
+
 `listCatalogSets()`, `getCatalogSet(id)`, and `setsForMaker(maker)` feed an "add set" control.
 
 Adding a set to a saved collection is a command-layer write. MCP exposes `add_set_to_collection`. The UI should call the same expansion, then `upsertCollectionProduct` / quantity helpers.
@@ -60,4 +62,4 @@ Adding a set to a saved collection is a command-layer write. MCP exposes `add_se
 - `validateProductFile` — schema, known `typeId`s, https wiki URLs, no image fields
 - `dimensions.ts` — sourced millimetre geometry
 
-To extend the catalog, add a JSON row and run `npm test`. Do not reuse a `typeId` or product `id` for a different shape.
+To extend the catalog, add a JSON row and run `npm test`. Do not put an ordinary piece phrase such as "curved track" in a set name or alias, because pasted lists would then match the whole set. Do not reuse a `typeId` or product `id` for a different shape.
