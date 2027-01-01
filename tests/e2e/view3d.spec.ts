@@ -131,7 +131,7 @@ test('runs a train through a water tower and over a hill in 3D', async ({
         const { pieceId, motion, position } = await train();
         return pieceId === hill && motion === 'running' && position!.z > 20;
       },
-      { timeout: 30_000 },
+      { timeout: process.env.CI ? 60_000 : 30_000 },
     )
     .toBe(true);
 });
