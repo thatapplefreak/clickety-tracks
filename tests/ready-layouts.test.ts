@@ -17,6 +17,14 @@ describe('ready-made layouts', () => {
     expect([...new Set(READY_LAYOUTS.map((item) => item.group))]).toEqual(groups);
   });
 
+  it('names the brand of the two Classic Figure 8 sets, and keeps their ids', () => {
+    const nameOf = (id: string) => READY_LAYOUTS.find((item) => item.id === id)?.name;
+    expect(nameOf('official-twin-circles')).toBe('BRIO Classic Figure-8 Set layout');
+    expect(nameOf('official-classic-figure-8')).toBe(
+      'Thomas Classic Figure 8 Set layout',
+    );
+  });
+
   it.each(READY_LAYOUTS)('opens $id on the play table as a new layout', (item) => {
     const [layout, again] = [item.build(), item.build()];
     expect(layout.name).toBe(item.name);
