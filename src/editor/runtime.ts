@@ -1,10 +1,4 @@
-import {
-  createEmptyWorkspace,
-  flipRamp,
-  placePiece,
-  replaceLayout,
-  updatePiece,
-} from '../commands/workspace';
+import { createEmptyWorkspace, placePiece, replaceLayout } from '../commands/workspace';
 import { activeLayout, createWorkspace } from '../layout/document';
 import { buildOvalLayout } from '../layout/samples';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
@@ -25,6 +19,7 @@ import { EditorHistory } from '../ui/history';
 import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
 import { mountShell, setStatus, type EditorDom, type ShellState } from '../ui/shell';
+import { flipPiece } from './flip';
 import { ghostPose } from './ghost';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
@@ -183,17 +178,13 @@ export class EditorRuntime {
     if (!piece) return;
     let next: WorkspaceDocument;
     try {
-      next =
-        piece.geometry.category === 'ramp'
-          ? flipRamp(this.workspace, piece.id)
-          : updatePiece(this.workspace, piece.id, { flipped: !piece.flipped });
+      next = flipPiece(this.workspace, this.history, piece.id);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not flip piece';
       setStatus(this.ui.status, message, 'error');
       this.ui.toast.show(message, 'error');
       return;
     }
-    this.pushUndo();
     await this.commit(next);
   }
 

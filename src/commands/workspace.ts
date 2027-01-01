@@ -16,11 +16,14 @@ import {
 import { newId } from '../layout/ids';
 import { makePlacedPiece } from '../layout/piece';
 import { geometryOf } from '../catalog/geometry';
-import { worldConnector } from '../geometry/pose';
+import { worldConnector, worldConnectors } from '../geometry/pose';
 import { applySnap, findSnap, poseToMate } from '../layout/snap';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 
 export class CommandError extends Error {}
+
+/** Rounding allowance when checking that track is not below the table. */
+const TABLE_EPSILON_MM = 1e-6;
 
 function touch(layout: Layout, pieces: PlacedPiece[]): Layout {
   return {
@@ -130,7 +133,8 @@ export function updatePiece(
 
 /**
  * Flipping swaps a ramp's end heights. Shift the ramp so a joined end stays at its
- * old height ('a' first, then 'b'), and refuse a flip that would break a joint.
+ * old height ('a' first, then 'b'), and refuse a flip that would break a joint or
+ * push the other end below the table.
  */
 function flippedRamp(
   layout: Layout,
@@ -158,6 +162,10 @@ function flippedRamp(
         ? 'Cannot flip a ramp that is joined at both ends; disconnect one end first'
         : 'Flipping this ramp would break its joint',
     );
+  }
+  const ends = worldConnectors(next, geometryOf(next));
+  if (ends.some((end) => end.z < -TABLE_EPSILON_MM)) {
+    throw new CommandError('Flipping this ramp would put its other end below the table');
   }
   return next;
 }
