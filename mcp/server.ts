@@ -34,7 +34,7 @@ import {
   upsertCollectionProduct,
   validateWorkspace,
 } from '../src/commands/workspace';
-import { quantityOf, usageRows } from '../src/layout/collection';
+import { usageRows } from '../src/layout/collection';
 import { activeLayout, emptyLayout } from '../src/layout/document';
 import { unusedConnectors } from '../src/layout/graph';
 import { validateLayout } from '../src/layout/validate';
@@ -259,7 +259,7 @@ export function createServer(
     {
       title: 'Import collection',
       description:
-        'Bulk, idempotent collection import from a messy list. Each row is fuzzy-matched to a catalog product or generic type. Matched rows set owned quantity. Unmatched rows are returned so the caller can resolve them with match_products or a typeId. Re-running with the same rows leaves quantities unchanged.',
+        'Bulk collection import from a messy list. Each row is fuzzy-matched to a catalog product or generic type. Matched rows set owned quantity. Unmatched rows are returned so the caller can resolve them with match_products or a typeId. Re-running with the same rows leaves quantities unchanged in set mode; add mode adds them again.',
       inputSchema: z.object({
         items: z
           .array(
@@ -279,7 +279,7 @@ export function createServer(
           .optional()
           .describe('set replaces quantity; add increments. Default set.'),
       }),
-      annotations: { idempotentHint: true },
+      annotations: { idempotentHint: false },
     },
     async ({ items, mode }) => {
       try {
@@ -870,7 +870,7 @@ export function createServer(
         maker: z.string().max(80).optional(),
         mode: z.enum(['set', 'add']).optional(),
       }),
-      annotations: { idempotentHint: true },
+      annotations: { idempotentHint: false },
     },
     async ({ text: paste, maker, mode }) => {
       try {
@@ -913,7 +913,7 @@ export function createServer(
         quantity: z.number().int().min(1).max(99).optional(),
         mode: z.enum(['set', 'add']).optional(),
       }),
-      annotations: { idempotentHint: true },
+      annotations: { idempotentHint: false },
     },
     async ({ setId, quantity, mode }) => {
       try {
@@ -1070,7 +1070,8 @@ function applyMatchedRow(
     return upsertCollectionProduct(doc, nextProduct);
   }
   if (!row.typeId) throw new Error('Matched row needs a typeId');
-  const current = quantityOf(doc.collection, row.typeId);
+  // Generic row only: counting branded pieces here would copy them into it.
+  const current = existingQuantity(doc, { typeId: row.typeId });
   const quantity = mode === 'add' ? current + row.quantity : row.quantity;
   return setCollectionQuantity(doc, row.typeId, quantity);
 }
@@ -1081,6 +1082,7 @@ function applySetToCollection(
   copies: number,
   mode: 'set' | 'add',
 ): WorkspaceDocument {
+  if (copies < 1) return doc;
   let current = doc;
   for (const piece of expandCatalogSet(setId, copies)) {
     current = applyMatchedRow(

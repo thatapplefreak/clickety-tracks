@@ -4,10 +4,12 @@ import { buildOvalLayout } from '../layout/samples';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
 import { PathHistory } from '../train/follower';
+import { rerailAll } from '../train/wreck';
 import {
   currentLayout,
   derailMissingPieces,
   saveIfEnabled,
+  seedHistories,
   spawnTrains,
 } from './session';
 import type { SimEvent } from '../train/events';
@@ -18,9 +20,19 @@ import type { TrainState } from '../layout/types';
 import { EditorHistory } from '../ui/history';
 import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
-import { mountShell, setStatus, type EditorDom, type ShellState } from '../ui/shell';
+import {
+  clearStatus,
+  mountShell,
+  setStatus,
+  type EditorDom,
+  type ShellState,
+} from '../ui/shell';
+import { drawIssueOverlay } from '../ui/overlay';
+import { createLayoutValidator } from '../ui/validation';
+import { toppledCount, wreckAlert } from '../ui/wreck-alerts';
 import { flipPiece } from './flip';
 import { ghostPose } from './ghost';
+import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
 
@@ -35,6 +47,7 @@ export class EditorRuntime {
   readonly scene: TrackScene;
   readonly scene3d: TrackScene3D;
   readonly history = new EditorHistory();
+  readonly panels = new EditorPanels(this);
   readonly pointers = new Map<number, { x: number; y: number }>();
 
   workspace: WorkspaceDocument;
@@ -53,8 +66,11 @@ export class EditorRuntime {
   pinchRotated = false;
   trains: TrainState[];
   lastEvents: SimEvent[] = [];
+  lastWreckAlert = '';
+  productSearch = '';
   histories: PathHistory[];
   savesEnabled: boolean;
+  private readonly validate = createLayoutValidator();
   private lastFrame = performance.now();
 
   private constructor(
@@ -168,6 +184,13 @@ export class EditorRuntime {
     this.histories = spawned.histories;
   }
 
+  rerailAll(): void {
+    this.trains = rerailAll(this.layout(), this.trains);
+    this.histories = seedHistories(this.layout(), this.trains);
+    this.lastWreckAlert = '';
+    this.drawUi();
+  }
+
   selectedPiece(): PlacedPiece | null {
     return this.layout().pieces.find((piece) => piece.id === this.selectedId) ?? null;
   }
@@ -189,6 +212,11 @@ export class EditorRuntime {
   }
 
   drawUi(): void {
+    // The wreck message stays up until every train is back on the track.
+    const { status } = this.ui;
+    if (status.dataset.kind === 'warn' && toppledCount(this.trains) === 0) {
+      clearStatus(status);
+    }
     this.ui.render(this.shellState());
   }
 
@@ -309,6 +337,8 @@ export class EditorRuntime {
       prefs: this.prefs,
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
+      issues: this.validate(this.layout(), this.workspace.collection),
+      productSearch: this.productSearch,
     };
   }
 
@@ -328,7 +358,13 @@ export class EditorRuntime {
       this.lastEvents = stepped.events;
       this.workspace = stepped.workspace;
     }
-    void this.lastEvents;
+    const alert = wreckAlert(this.lastEvents);
+    if (alert && alert !== this.lastWreckAlert) {
+      this.ui.toast.show(alert, 'warn', 6000);
+      setStatus(this.ui.status, alert, 'warn');
+      this.drawUi();
+    }
+    this.lastWreckAlert = alert ?? '';
     const drawn = this.trains.map((item, index) => {
       const entry: {
         train: TrainState;
@@ -343,8 +379,15 @@ export class EditorRuntime {
       return entry;
     });
     if (this.view3d) this.scene3d.render(this.layout(), drawn);
-    else
+    else {
       this.scene.render(this.layout(), this.selectedId, this.ghost, this.snapOk, drawn);
+      drawIssueOverlay(
+        this.ui.overlay,
+        this.scene,
+        this.ui.canvas,
+        this.validate(this.layout(), this.workspace.collection),
+      );
+    }
     requestAnimationFrame((next) => this.frame(next));
   }
 
