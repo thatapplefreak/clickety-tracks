@@ -24,9 +24,11 @@ export function readable(error: unknown): Error {
 
 // The dialog shows this text directly. Keep the field paths in tool responses.
 export function pasteError(error: unknown, workspace: boolean): Error {
+  // parseWorkspace wraps a schema error in its plain file message; read the schema error.
+  if (error instanceof Error && error.cause instanceof z.ZodError) error = error.cause;
   if (!(error instanceof z.ZodError)) {
     const message = readable(error).message;
-    if (message === 'activeLayoutId does not match a layout') {
+    if (message === 'This file names an open layout that it does not contain.') {
       return new Error('The selected layout is missing from this workspace.', {
         cause: error,
       });
