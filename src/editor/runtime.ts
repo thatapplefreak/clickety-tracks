@@ -158,6 +158,24 @@ export class EditorRuntime {
     applyTheme(this.prefs.theme, this.prefs.reducedMotion);
   }
 
+  showWelcome(): void {
+    this.prefs = { ...this.prefs, dismissedOnboarding: false };
+    this.persistPrefs();
+    this.drawUi();
+    this.ui.welcome.focus();
+  }
+
+  dismissWelcome(): void {
+    // Hiding the card drops focus that is inside it. Focus elsewhere stays put.
+    const active = document.activeElement;
+    const moveFocus =
+      !active || active === document.body || this.ui.welcome.contains(active);
+    this.prefs = { ...this.prefs, dismissedOnboarding: true };
+    this.persistPrefs();
+    this.drawUi();
+    if (moveFocus) (this.view3d ? this.ui.canvas3d : this.ui.canvas).focus();
+  }
+
   pushUndo(): void {
     this.history.pushLayout(this.layout());
   }

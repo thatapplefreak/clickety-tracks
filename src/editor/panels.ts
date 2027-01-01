@@ -22,7 +22,7 @@ import {
   runSuggestions,
   suggestionFit,
 } from '../ui/suggest-view';
-import { unconfirmedBadge } from '../ui/shell';
+import { unconfirmedLine } from '../ui/shell';
 import type { EditorRuntime } from './runtime';
 
 /** Paste import and layout suggestions: the dialogs that change the workspace. */
@@ -102,7 +102,7 @@ export class EditorPanels {
       const note = item.setId && unconfirmedNote(item.setId);
       if (!note) continue;
       const line = document.createElement('p');
-      line.append(`${item.line.raw} `, unconfirmedBadge(note));
+      line.append(`${item.line.raw} `, unconfirmedLine(note));
       report.append(line);
     }
     if (result.unmatched.length === 0) {

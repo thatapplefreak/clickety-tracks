@@ -55,6 +55,7 @@ export interface EditorDom {
   speedInput: HTMLInputElement;
   status: HTMLElement;
   dock: HTMLElement;
+  welcome: HTMLElement;
   layoutSelect: HTMLSelectElement;
   searchInput: HTMLInputElement;
   render: (state: ShellState) => void;
@@ -391,6 +392,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   const onboarding = el('section', {
     class: 'welcome hidden',
     role: 'dialog',
+    tabindex: '-1',
     'aria-modal': 'false',
     'aria-labelledby': 'onboarding-title',
     'data-onboarding': '',
@@ -409,7 +411,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     el(
       'p',
       { class: 'muted' },
-      'This sample is yours to change. Everything is saved in this browser only.',
+      'The table is yours to change. Your work is saved in this browser only.',
     ),
     steps,
     modalActions(
@@ -533,11 +535,12 @@ export function mountShell(root: HTMLElement): EditorDom {
   const shell = el('div', { class: 'shell' });
   shell.append(
     skip,
+    // Early in the page, so the keyboard reaches it before the toolbar.
+    onboarding,
     top,
     workspace,
     help,
     settings,
-    onboarding,
     collectionDialog,
     suggestDialog,
     setsDialog,
@@ -635,6 +638,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     speedInput,
     status,
     dock,
+    welcome: onboarding,
     layoutSelect,
     searchInput,
     render,
@@ -903,7 +907,6 @@ function setCard(row: SetRow): HTMLElement {
   const text = el('div', { class: 'set-text' });
   const title = el('div', { class: 'set-title' });
   title.append(el('strong', {}, row.name));
-  if (row.unconfirmedNote) title.append(unconfirmedBadge(row.unconfirmedNote));
   text.append(
     title,
     el(
@@ -913,6 +916,7 @@ function setCard(row: SetRow): HTMLElement {
     ),
     el('span', { class: 'muted set-contents' }, row.contents),
   );
+  if (row.unconfirmedNote) text.append(unconfirmedLine(row.unconfirmedNote));
   item.append(
     text,
     button('add-set', 'Add', {
@@ -923,11 +927,11 @@ function setCard(row: SetRow): HTMLElement {
   return item;
 }
 
-/** Marks a catalog entry whose source leaves something open. */
-export function unconfirmedBadge(note: string): HTMLElement {
-  const badge = el('span', { class: 'badge', title: note, tabindex: '0' }, 'Unconfirmed');
-  badge.append(el('span', { class: 'sr-only' }, `: ${note}`));
-  return badge;
+/** Marks a catalog entry whose source leaves something open, and says what. */
+export function unconfirmedLine(note: string): HTMLElement {
+  const line = el('span', { class: 'unconfirmed' });
+  line.append(el('span', { class: 'badge' }, 'Unconfirmed'), ` ${note}`);
+  return line;
 }
 
 /** Help panel content, from the same list the key handler uses. */

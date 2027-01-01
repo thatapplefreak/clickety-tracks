@@ -47,7 +47,7 @@ The browser tests need Chromium. Install it once with `npx playwright install ch
 12. Work saves to IndexedDB. **Export** / **Import** in the **Layout** menu move a workspace. **Undo** and **Redo** are on the toolbar.
 13. **Reload MCP** in the **Layout** menu loads `data/workspace.json` while the dev server is running.
 
-Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `Delete` remove, `Esc` cancel placement, Space play/pause, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo.
+Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `Delete` remove, `Esc` cancel placement or close the welcome card, Space play/pause, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo.
 
 ## MCP server
 
