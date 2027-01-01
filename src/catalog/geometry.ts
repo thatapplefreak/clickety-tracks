@@ -1,8 +1,8 @@
-import { getPieceType } from './catalog';
-import type { PieceType } from './types';
+import { getPieceType, tryGetPieceType } from './catalog';
+import type { PieceType, Underpass } from './types';
 import type { PieceGeometry, PlacedPiece } from '../layout/types';
 
-export const CATALOG_REVISION = '40mm-wooden-2027-01-d';
+export const CATALOG_REVISION = '40mm-wooden-2027-01-e';
 
 export function snapshotGeometry(type: PieceType): PieceGeometry {
   const geometry: PieceGeometry = {
@@ -19,6 +19,9 @@ export function snapshotGeometry(type: PieceType): PieceGeometry {
   if (type.defaultSwitch) geometry.defaultSwitch = type.defaultSwitch;
   if (type.riseMm !== undefined) geometry.riseMm = type.riseMm;
   if (type.peakMm !== undefined) geometry.peakMm = type.peakMm;
+  if (type.underpass !== undefined) {
+    geometry.underpass = type.underpass && { ...type.underpass };
+  }
   return geometry;
 }
 
@@ -29,4 +32,13 @@ export function geometryFromTypeId(typeId: string): PieceGeometry {
 /** Prefer the frozen snapshot stored on the piece. */
 export function geometryOf(piece: PlacedPiece): PieceGeometry {
   return piece.geometry ?? geometryFromTypeId(piece.typeId);
+}
+
+/**
+ * Opening in a piece's solid foot, null when it has none, or undefined when the piece is
+ * open underneath. Layouts saved before openings were stored use the catalog's.
+ */
+export function underpassOf(piece: PlacedPiece): Underpass | null | undefined {
+  const { underpass } = geometryOf(piece);
+  return underpass === undefined ? tryGetPieceType(piece.typeId)?.underpass : underpass;
 }

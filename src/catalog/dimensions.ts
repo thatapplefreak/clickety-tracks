@@ -141,6 +141,12 @@ export const BRIDGE_EXTRA_LONG_MM = 360;
 /** Estimated from photos of the real pieces. The top is at the two-level height. */
 export const STONE_BRIDGE_LENGTH_MM = 360;
 export const STONE_BRIDGE_RISE_MM = RAMP_RISE_MM;
+/** Half width of the opening under the stone bridge, which clears track and a train. */
+export const STONE_BRIDGE_OPENING_MM = 37;
+/** The lifting bridge's opening along the piece. It is a little off the middle. */
+export const LIFTING_BRIDGE_OPENING_MM = { fromMm: -20, toMm: 62 };
+/** Gap between the two blocks of a riser. Track and an engine fit through it. */
+export const RISER_OPENING_MM = 48;
 export const HILL_LENGTH_MM = STRAIGHT_LONG_MM;
 export const HILL_RISE_MM = 36;
 export const ADAPTER_2IN_MM = STRAIGHT_2IN_MM;

@@ -19,14 +19,17 @@ import {
   ENGINE_SHED_TRACK_MM,
   HILL_LENGTH_MM,
   HILL_RISE_MM,
+  LIFTING_BRIDGE_OPENING_MM,
   RAMP_END_LENGTH_MM,
   RAMP_END_RISE_MM,
   RAMP_LENGTH_MM,
   RAMP_RISE_MM,
   RISER_HEIGHT_MM,
   RISER_LENGTH_MM,
+  RISER_OPENING_MM,
   STATION_TRACK_MM,
   STONE_BRIDGE_LENGTH_MM,
+  STONE_BRIDGE_OPENING_MM,
   STONE_BRIDGE_RISE_MM,
   STRAIGHT_2IN_MM,
   STRAIGHT_4IN_MM,
@@ -50,7 +53,7 @@ import {
   T_SWITCH_LENGTH_MM,
   TURNTABLE_SIZE_MM,
 } from './dimensions';
-import type { ConnectorDef, PathSeg, PieceType, RouteDef } from './types';
+import type { ConnectorDef, PathSeg, PieceType, RouteDef, Underpass } from './types';
 
 function connectorEnd(
   id: string,
@@ -76,6 +79,11 @@ function straightConnectors(
     connectorEnd('a', -half, 0, Math.PI, genderA, zA),
     connectorEnd('b', half, 0, 0, genderB, zB),
   ];
+}
+
+/** Opening of this width in the middle of a piece. */
+function middleOpening(widthMm: number): Underpass {
+  return { fromMm: -widthMm / 2, toMm: widthMm / 2 };
 }
 
 function straightRoute(lengthMm: number): RouteDef {
@@ -606,6 +614,7 @@ function makeHill(
   lengthMm: number,
   peakMm: number,
   category: 'ramp' | 'bridge',
+  underpass: Underpass | null,
 ): PieceType {
   return {
     id,
@@ -617,6 +626,7 @@ function makeHill(
     routes: [straightRoute(lengthMm)],
     switchable: false,
     peakMm,
+    underpass,
   };
 }
 
@@ -637,6 +647,7 @@ function makeLiftingBridge(): PieceType {
     ),
     routes: [straightRoute(BRIDGE_MEDIUM_MM)],
     switchable: false,
+    underpass: LIFTING_BRIDGE_OPENING_MM,
   };
 }
 
@@ -656,6 +667,7 @@ function makeRiser(): PieceType {
     ),
     routes: [straightRoute(RISER_LENGTH_MM)],
     switchable: false,
+    underpass: middleOpening(RISER_OPENING_MM),
   };
 }
 
@@ -938,6 +950,7 @@ export function buildPieceTypes(): PieceType[] {
       STONE_BRIDGE_LENGTH_MM,
       STONE_BRIDGE_RISE_MM,
       'bridge',
+      middleOpening(STONE_BRIDGE_OPENING_MM * 2),
     ),
     makeLiftingBridge(),
     makeStraight(
@@ -995,7 +1008,7 @@ export function buildPieceTypes(): PieceType[] {
       RAMP_END_RISE_MM,
       '54 mm, assumed 12 mm rise',
     ),
-    makeHill('ramp_hill', 'Hill', 'Hill', HILL_LENGTH_MM, HILL_RISE_MM, 'ramp'),
+    makeHill('ramp_hill', 'Hill', 'Hill', HILL_LENGTH_MM, HILL_RISE_MM, 'ramp', null),
     makeRiser(),
     makeStraight(
       'tunnel_portal',

@@ -71,6 +71,7 @@ const geometrySchema = z.object({
   defaultSwitch: z.enum(['main', 'diverge', 'left', 'right']).optional(),
   riseMm: finite.optional(),
   peakMm: finite.optional(),
+  underpass: z.object({ fromMm: finite, toMm: finite }).nullable().optional(),
 });
 
 const pieceSchema = z.object({

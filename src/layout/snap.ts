@@ -9,7 +9,8 @@ import {
 } from '../geometry/pose';
 import { angleDelta, distance, rotate, vec, wrapAngle } from '../geometry/vec';
 import { connectorKey, gendersMate, occupiedConnectors } from './connections';
-import { pieceHeightMm } from './elevation';
+import { gradeSeparated } from './elevation';
+import { runsThroughWood } from './underpass';
 import type { Connection, PlacedPiece } from './types';
 
 export interface SnapCandidate {
@@ -119,7 +120,6 @@ export function overlapWarning(
   const movingPts = bodyPoints(moving);
   for (const other of placed) {
     if (other.id === moving.id) continue;
-    if (Math.abs(pieceHeightMm(moving) - pieceHeightMm(other)) >= 8) continue;
     const otherEnds = worldConnectors(other, geometryOf(other));
     const joined = movingEnds.some((a) =>
       otherEnds.some(
@@ -130,9 +130,13 @@ export function overlapWarning(
     );
     if (joined) continue;
     const otherPts = bodyPoints(other);
-    const hits = movingPts.some((a) =>
-      otherPts.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < 28),
-    );
+    const level = !gradeSeparated(moving, other);
+    const hits =
+      runsThroughWood(moving, other) ||
+      (level &&
+        movingPts.some((a) =>
+          otherPts.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < 28),
+        ));
     if (hits) return `Overlaps ${other.geometry.name}`;
   }
   return null;

@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { TRACK_HEIGHT_MM, TRACK_WIDTH_MM } from '../catalog/dimensions';
+import {
+  LIFTING_BRIDGE_OPENING_MM,
+  RISER_OPENING_MM,
+  STONE_BRIDGE_OPENING_MM,
+  TRACK_HEIGHT_MM,
+  TRACK_WIDTH_MM,
+} from '../catalog/dimensions';
 import { geometryOf } from '../catalog/geometry';
 import { routeLength } from '../geometry/paths';
 import type { PlacedPiece } from '../layout/types';
@@ -103,8 +109,7 @@ function hillTrackParts(length: number, heightAt: (x: number) => number): Part[]
   return [solidUnder(bumpSide(length, heightAt, opening))];
 }
 
-/** Half width of the opening under the stone bridge, which clears track and a train. */
-const STONE_OPENING_MM = 37;
+const STONE_OPENING_MM = STONE_BRIDGE_OPENING_MM;
 const STONE_BAND_MM = 9;
 
 /** Arched bridge: two stone ramps over a strip of grass, and a stone span. */
@@ -191,7 +196,8 @@ function copyOf(part: Part): Part {
 /** Brick piers, a green lattice deck between them, a hut, and a hand wheel. */
 function liftingBridgeParts(length: number, deck: number): Part[] {
   const end = length / 2 - 2;
-  const gap: [number, number] = [-20, 62];
+  const { fromMm, toMm } = LIFTING_BRIDGE_OPENING_MM;
+  const gap: [number, number] = [fromMm, toMm];
   const side = DECK_HALF_MM + 2;
   const parts: Part[] = [];
   for (const [from, to] of [
@@ -424,15 +430,12 @@ function suspensionBridgeParts(length: number, double: boolean): Part[] {
   return parts;
 }
 
-/** Gap between the two blocks of a riser. Track and an engine fit through it. */
-const RISER_GAP_MM = 48;
-
 /** Two plain wooden blocks under the ends of a raised straight. */
 function riserParts(length: number, deck: number): Part[] {
-  const long = (length - 1 - RISER_GAP_MM) / 2;
+  const long = (length - 1 - RISER_OPENING_MM) / 2;
   return [-1, 1].map((side) =>
     block([long, deck, 44], PAINT.beech, {
-      x: side * (RISER_GAP_MM / 2 + long / 2),
+      x: side * (RISER_OPENING_MM / 2 + long / 2),
       y: deck / 2,
     }),
   );
