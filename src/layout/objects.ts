@@ -1,11 +1,10 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { destinationPlan } from '../catalog/destinations';
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
-import { geometryOf } from '../catalog/geometry';
+import { buildingGrounds, geometryOf } from '../catalog/geometry';
 import { elevationAt } from '../geometry/elevatedRoute';
 import { routeLength, sampleCenterline, sampleRoute } from '../geometry/paths';
-import { localPoint, transformSegments } from '../geometry/pose';
+import { transformSegments } from '../geometry/pose';
 import type { Vec2 } from '../geometry/vec';
 import { newId } from './ids';
 import type { Layout, PlacedPiece, SceneObject, TrackAttachment } from './types';
@@ -136,6 +135,7 @@ export const OBJECT_PRESETS: readonly ObjectPreset[] = [
     widthMm: 60,
     depthMm: 124,
     color: 0x7d858e,
+    retired: true,
   },
   {
     id: 'grain_mill',
@@ -153,6 +153,7 @@ export const OBJECT_PRESETS: readonly ObjectPreset[] = [
     widthMm: 152,
     depthMm: 114,
     color: 0x6d747b,
+    retired: true,
   },
   {
     id: 'barn',
@@ -306,7 +307,7 @@ function nearestOnRoute(
 /**
  * Place beside the nearest track for an object that holds on to it, on the side nearer
  * the point. Null when no track has its middle within `maxDistMm`, or when the object
- * would leave the table or stand in a building with its own track there.
+ * would leave the table there or stand in the building of any piece.
  */
 export function findTrackSnapForObject(
   layout: Layout,
@@ -322,7 +323,7 @@ export function findTrackSnapForObject(
     if (best && near.distMm >= best.distMm) continue;
     const pose = attachedPose(piece, near.attachedTo, preset.depthMm);
     if (!pose || !insideTable(layout, pose.x, pose.y)) continue;
-    if (coversDestination(layout, rectCorners(pose, preset), pose.rotation)) continue;
+    if (onBuilding(layout, groundAt(pose, preset))) continue;
     best = { distMm: near.distMm, snap: { ...pose, attachedTo: near.attachedTo } };
   }
   return best?.snap ?? null;
@@ -554,6 +555,7 @@ export function duplicateObject(layout: Layout, objectId: string): Layout {
         (spot) =>
           footprint(spot).every((corner) => insideTable(layout, corner.x, corner.y)) &&
           !coversTrack(layout, spot) &&
+          !coversBuilding(layout, spot) &&
           !layout.objects.some((other) => objectsOverlap(spot, other)),
       ) ??
     spots.find((spot) => insideTable(layout, spot.x, spot.y)) ??
@@ -575,18 +577,20 @@ export function clampToTable(
   };
 }
 
-/** Corners of the ground an object covers. */
-export function footprint(object: SceneObject): { x: number; y: number }[] {
-  return rectCorners(object, presetOf(object));
+/** A rectangle on the table. */
+interface Ground {
+  corners: Vec2[];
+  angle: number;
 }
 
-function rectCorners(
+/** Ground of an object of this size. */
+function groundAt(
   { x, y, rotation }: Pick<SceneObject, 'x' | 'y' | 'rotation'>,
   { widthMm, depthMm }: Pick<ObjectPreset, 'widthMm' | 'depthMm'>,
-): Vec2[] {
+): Ground {
   const cos = Math.cos(rotation);
   const sin = Math.sin(rotation);
-  return [
+  const corners = [
     [-1, -1],
     [1, -1],
     [1, 1],
@@ -596,6 +600,12 @@ function rectCorners(
     const dy = (sy! * depthMm) / 2;
     return { x: x + dx * cos - dy * sin, y: y + dx * sin + dy * cos };
   });
+  return { corners, angle: rotation };
+}
+
+/** Corners of the ground an object covers. */
+export function footprint(object: SceneObject): Vec2[] {
+  return groundAt(object, presetOf(object)).corners;
 }
 
 /** Distance from a point to the ground an object covers. 0 when it is on it. */
@@ -614,20 +624,14 @@ function distanceToObject(object: SceneObject, x: number, y: number): number {
 /** Overlap too small to count, millimetres. */
 const TOUCHING_MM = 0.01;
 
-/** Whether two rectangles overlap by more than `slackMm`. Each has its corners and angle. */
-function rectsOverlap(
-  a: Vec2[],
-  angleA: number,
-  b: Vec2[],
-  angleB: number,
-  slackMm = 0,
-): boolean {
+/** Whether two rectangles overlap by more than `slackMm`. */
+function groundsOverlap(a: Ground, b: Ground, slackMm = 0): boolean {
   // Two rectangles are apart when they are apart along a side of either one.
-  return [angleA, angleB]
+  return [a.angle, b.angle]
     .flatMap((angle) => [angle, angle + Math.PI / 2])
     .every((angle) => {
-      const [first, second] = [a, b].map((points) => {
-        const along = points.map(
+      const [first, second] = [a, b].map(({ corners }) => {
+        const along = corners.map(
           (point) => point.x * Math.cos(angle) + point.y * Math.sin(angle),
         );
         return { min: Math.min(...along), max: Math.max(...along) };
@@ -638,22 +642,21 @@ function rectsOverlap(
 
 /** Whether two objects stand on some of the same ground. */
 export function objectsOverlap(a: SceneObject, b: SceneObject): boolean {
-  return rectsOverlap(footprint(a), a.rotation, footprint(b), b.rotation);
+  return groundsOverlap(groundAt(a, presetOf(a)), groundAt(b, presetOf(b)));
 }
 
-/** Whether a rectangle is on the wood beside the track of a building with its own track. */
-function coversDestination(layout: Layout, corners: Vec2[], angle: number): boolean {
+/** Whether this ground is under the building of any piece. Only touching it is fine. */
+function onBuilding(layout: Layout, ground: Ground): boolean {
   return layout.pieces.some((piece) =>
-    destinationPlan(piece.typeId)?.bases.some(({ fromX, toX, fromY, toY }) => {
-      const base = [
-        { x: fromX, y: fromY },
-        { x: toX, y: fromY },
-        { x: toX, y: toY },
-        { x: fromX, y: toY },
-      ].map((corner) => localPoint(piece, corner));
-      return rectsOverlap(corners, angle, base, piece.rotation, TOUCHING_MM);
-    }),
+    buildingGrounds(piece).some((corners) =>
+      groundsOverlap(ground, { corners, angle: piece.rotation }, TOUCHING_MM),
+    ),
   );
+}
+
+/** Whether an object stands on ground that the building of any piece covers. */
+export function coversBuilding(layout: Layout, object: SceneObject): boolean {
+  return onBuilding(layout, groundAt(object, presetOf(object)));
 }
 
 /** Whether an object stands within `marginMm` of any track, at any height. */

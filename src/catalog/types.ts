@@ -79,6 +79,14 @@ export interface Underpass {
   toMm: number;
 }
 
+/** Ground that a building on a piece covers, centred on the piece's origin. */
+export interface PieceFootprint {
+  widthMm: number;
+  depthMm: number;
+  /** Flat colour for views that draw only the footprint. */
+  color: number;
+}
+
 export interface PieceType {
   id: string;
   name: string;
@@ -105,6 +113,8 @@ export interface PieceType {
    * none a train fits through. Left out for pieces that are open underneath.
    */
   underpass?: Underpass | null;
+  /** Set when a building reaches well past the piece's track. Not stored in layouts. */
+  footprint?: PieceFootprint;
 }
 
 export interface BrandMapping {

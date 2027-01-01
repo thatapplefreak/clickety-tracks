@@ -53,10 +53,3 @@ export const DESTINATION_PLANS: Readonly<Record<string, DestinationPlan>> = {
 export function destinationPlan(typeId: string): DestinationPlan | undefined {
   return Object.hasOwn(DESTINATION_PLANS, typeId) ? DESTINATION_PLANS[typeId] : undefined;
 }
-
-/** Whether a point in the piece's local frame is on the wood beside its track. */
-export function onPlan(plan: DestinationPlan, x: number, y: number): boolean {
-  return plan.bases.some(
-    (base) => x >= base.fromX && x <= base.toX && y >= base.fromY && y <= base.toY,
-  );
-}

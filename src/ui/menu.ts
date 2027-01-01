@@ -57,7 +57,8 @@ export function menu(
     const arrow = event.key === 'ArrowDown' || event.key === 'ArrowUp';
     // Laid out in line, the group is not open and its items keep their usual keys.
     const opens = arrow && event.target === toggle;
-    if (!opens && !(isOpen() && (arrow || event.key === 'Home' || event.key === 'End'))) return;
+    if (!opens && !(isOpen() && (arrow || event.key === 'Home' || event.key === 'End')))
+      return;
     event.preventDefault();
     event.stopPropagation();
     // An item can only take focus once the group shows.

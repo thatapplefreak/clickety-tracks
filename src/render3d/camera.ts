@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import * as THREE from 'three';
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
-import { destinationPlan } from '../catalog/destinations';
-import { geometryOf } from '../catalog/geometry';
-import { localPoint } from '../geometry/pose';
+import { footprintCorners, geometryOf } from '../catalog/geometry';
 import { presetOf } from '../layout/objects';
 import type { Layout } from '../layout/types';
 import { layoutToThree } from './coords';
@@ -81,6 +79,11 @@ export function layoutPoints(layout: Layout): THREE.Vector3[] {
   const side = TRACK_WIDTH_MM / 2 + 6;
   for (const piece of layout.pieces) {
     const headroom = Math.max(pieceHeadroomMm(piece), TRAIN_HEADROOM_MM);
+    // Buildings with their own track reach farther to the side.
+    for (const { x, y } of footprintCorners(piece)) {
+      add(x, y, piece.z);
+      add(x, y, piece.z + headroom);
+    }
     for (const route of geometryOf(piece).routes) {
       for (const at of sampleElevatedRoute(piece, route.segments, 50, route)) {
         for (const reach of [-side, side]) {
@@ -88,16 +91,6 @@ export function layoutPoints(layout: Layout): THREE.Vector3[] {
           const y = at.y + Math.cos(at.heading) * reach;
           add(x, y, piece.z);
           add(x, y, Math.max(piece.z + headroom, at.z + TRAIN_HEADROOM_MM));
-        }
-      }
-    }
-    // Buildings with their own track reach farther to the side.
-    for (const base of destinationPlan(piece.typeId)?.bases ?? []) {
-      for (const x of [base.fromX, base.toX]) {
-        for (const y of [base.fromY, base.toY]) {
-          const at = localPoint(piece, { x, y });
-          add(at.x, at.y, piece.z);
-          add(at.x, at.y, piece.z + headroom);
         }
       }
     }

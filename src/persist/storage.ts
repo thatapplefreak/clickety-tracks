@@ -44,9 +44,12 @@ export async function readWorkspaceFile(file: File): Promise<WorkspaceDocument> 
   try {
     data = JSON.parse(text);
   } catch (error) {
-    throw new Error('This file is not a Clickety Tracks workspace: it is not valid JSON.', {
-      cause: error,
-    });
+    throw new Error(
+      'This file is not a Clickety Tracks workspace: it is not valid JSON.',
+      {
+        cause: error,
+      },
+    );
   }
   return parseWorkspace(data, text.length);
 }

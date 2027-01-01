@@ -1,7 +1,10 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { getPieceType, tryGetPieceType } from './catalog';
-import type { PieceType, Underpass } from './types';
+import { destinationPlan, type PlanRect } from './destinations';
+import type { PieceFootprint, PieceType, RouteDef, Underpass } from './types';
+import { localPoint, toLocalPoint } from '../geometry/pose';
+import type { Vec2 } from '../geometry/vec';
 import type { PieceGeometry, PlacedPiece } from '../layout/types';
 
 export const CATALOG_REVISION = '40mm-wooden-2027-01-e';
@@ -44,6 +47,78 @@ export function geometryOf(piece: PlacedPiece): PieceGeometry {
 export function underpassOf(piece: PlacedPiece): Underpass | null | undefined {
   const { underpass } = geometryOf(piece);
   return underpass === undefined ? tryGetPieceType(piece.typeId)?.underpass : underpass;
+}
+
+/** One rectangle of ground around a building with several tracks. Only such pieces have it. */
+export function footprintOf(piece: PlacedPiece): PieceFootprint | undefined {
+  return tryGetPieceType(piece.typeId)?.footprint;
+}
+
+/**
+ * Ground a piece's building covers beyond a plain track, in the piece's own frame: the
+ * wood beside the track of a `destinationPlan`, or the whole `footprint`.
+ */
+function groundRects(piece: PlacedPiece): PlanRect[] {
+  const rects = [...(destinationPlan(piece.typeId)?.bases ?? [])];
+  const footprint = footprintOf(piece);
+  if (footprint) {
+    const x = footprint.widthMm / 2;
+    const y = footprint.depthMm / 2;
+    rects.push({ fromX: -x, toX: x, fromY: -y, toY: y });
+  }
+  return rects;
+}
+
+/** Corners of each rectangle of ground a piece's building covers, in the world. */
+export function buildingGrounds(piece: PlacedPiece): Vec2[][] {
+  return groundRects(piece).map(({ fromX, toX, fromY, toY }) =>
+    [
+      { x: fromX, y: fromY },
+      { x: toX, y: fromY },
+      { x: toX, y: toY },
+      { x: fromX, y: toY },
+    ].map((corner) => localPoint(piece, corner)),
+  );
+}
+
+/** All corners of `buildingGrounds`. */
+export function footprintCorners(piece: PlacedPiece): Vec2[] {
+  return buildingGrounds(piece).flat();
+}
+
+/**
+ * Distance from a point to the ground that a piece's building covers: 0 when it is on it,
+ * and Infinity when the piece has none.
+ */
+export function distanceToFootprint(piece: PlacedPiece, x: number, y: number): number {
+  const at = toLocalPoint(piece, { x, y });
+  return Math.min(
+    ...groundRects(piece).map(({ fromX, toX, fromY, toY }) =>
+      Math.hypot(
+        Math.max(0, fromX - at.x, at.x - toX),
+        Math.max(0, fromY - at.y, at.y - toY),
+      ),
+    ),
+  );
+}
+
+/**
+ * True when a piece has several tracks that never meet, like the lanes under a crane.
+ * Trains on different ones are as far apart as on two pieces. The tracks of a switch,
+ * crossing, or turntable share wood.
+ */
+export function hasSeparateTracks({
+  category,
+  routes,
+}: Pick<PieceType, 'category' | 'routes'>): boolean {
+  return category === 'station' && routes.length > 1;
+}
+
+/** The route that has this connector at one of its ends. */
+export function routeAt(piece: PlacedPiece, connectorId: string): RouteDef | undefined {
+  return geometryOf(piece).routes.find(
+    ({ from, to }) => from === connectorId || to === connectorId,
+  );
 }
 
 /** True for a Y switch, whose states are left and right instead of main and diverge. */

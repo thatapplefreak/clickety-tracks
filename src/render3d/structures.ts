@@ -3,17 +3,20 @@
 import * as THREE from 'three';
 import {
   LIFTING_BRIDGE_OPENING_MM,
+  RISER_HEIGHT_MM,
   RISER_OPENING_MM,
+  SAWMILL_LOWER_Y_MM,
+  SAWMILL_UPPER_Y_MM,
   STONE_BRIDGE_OPENING_MM,
   TRACK_HEIGHT_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
 import { destinationPlan, type DestinationPlan } from '../catalog/destinations';
-import { geometryOf, underpassOf } from '../catalog/geometry';
+import { geometryOf, hasSeparateTracks, underpassOf } from '../catalog/geometry';
 import { routeLength } from '../geometry/paths';
 import type { PlacedPiece } from '../layout/types';
 import { localHeightAt } from '../geometry/elevatedRoute';
-import { DESTINATION_MODELS } from './buildings';
+import { DESTINATION_MODELS, doubleCraneParts, twoLevelSawmillParts } from './buildings';
 import { spanHeadroomMm } from './liftSpan';
 import { paintMaterial, WOOD } from './materials';
 import {
@@ -498,6 +501,20 @@ function turntableParts(length: number): Part[] {
   ];
 }
 
+/**
+ * Building over or between separate tracks. Its tracks are alike at both ends, so a
+ * flipped one is the same building turned half round.
+ */
+function laneBuildingParts(piece: PlacedPiece): Part[] | null {
+  const parts =
+    piece.typeId === 'dest_crane'
+      ? doubleCraneParts()
+      : piece.typeId === 'dest_sawmill'
+        ? twoLevelSawmillParts(RISER_HEIGHT_MM, -SAWMILL_LOWER_Y_MM, -SAWMILL_UPPER_Y_MM)
+        : null;
+  return parts && piece.flipped ? place(parts, { ry: Math.PI }) : parts;
+}
+
 function buildParts(piece: PlacedPiece): Part[] | null {
   const geometry = geometryOf(piece);
   const route = geometry.routes[0];
@@ -527,6 +544,7 @@ function buildParts(piece: PlacedPiece): Part[] | null {
       return deck > 20 ? riserParts(length, deck) : null;
     }
     case 'station': {
+      if (hasSeparateTracks(geometry)) return laneBuildingParts(piece);
       const plan = destinationPlan(geometry.typeId);
       const building = DESTINATION_MODELS[geometry.typeId];
       return plan && building

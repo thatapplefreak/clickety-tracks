@@ -8,6 +8,9 @@ import {
   BRIDGE_SHORT_MM,
   BUFFER_LENGTH_MM,
   BUFFER_LEGACY_LENGTH_MM,
+  CRANE_DEPTH_MM,
+  CRANE_LANE_OFFSET_MM,
+  CRANE_WIDTH_MM,
   CROSSING_45_ARM_MM,
   CROSSING_ARM_MM,
   CROSSING_H1_ARM_MM,
@@ -32,6 +35,11 @@ import {
   RISER_HEIGHT_MM,
   RISER_LENGTH_MM,
   RISER_OPENING_MM,
+  SAWMILL_DEPTH_MM,
+  SAWMILL_LOWER_Y_MM,
+  SAWMILL_UPPER_LENGTH_MM,
+  SAWMILL_UPPER_Y_MM,
+  SAWMILL_WIDTH_MM,
   STATION_TRACK_MM,
   STONE_BRIDGE_LENGTH_MM,
   STONE_BRIDGE_OPENING_MM,
@@ -814,6 +822,91 @@ function makeEngineShedTrack(): PieceType {
   };
 }
 
+/** One of several separate straight tracks through a building. */
+interface Lane {
+  route: string;
+  /** Connector ids at the left and right end. */
+  ends: [left: string, right: string];
+  lengthMm: number;
+  y: number;
+  z: number;
+  gender: ConnectorDef['gender'];
+}
+
+/** A building with its own tracks side by side. Trains cannot change between them. */
+function makeLanes(
+  lanes: Lane[],
+  rest: Pick<PieceType, 'id' | 'name' | 'shortName' | 'aka' | 'footprint'>,
+): PieceType {
+  return {
+    ...rest,
+    category: 'station',
+    connectors: lanes.flatMap(({ ends, lengthMm, y, z, gender }) => [
+      connectorEnd(ends[0], -lengthMm / 2, y, Math.PI, gender, z),
+      connectorEnd(ends[1], lengthMm / 2, y, 0, gender, z),
+    ]),
+    routes: lanes.map(({ route, ends, lengthMm, y }) => ({
+      id: route,
+      from: ends[0],
+      to: ends[1],
+      via: 'through',
+      segments: [{ kind: 'line', x1: -lengthMm / 2, y1: y, x2: lengthMm / 2, y2: y }],
+    })),
+    switchable: false,
+  };
+}
+
+function makeCargoCrane(): PieceType {
+  const lane = { lengthMm: STRAIGHT_SHORT_MM, z: 0, gender: 'female' } as const;
+  return makeLanes(
+    [
+      { ...lane, route: 'lane1', ends: ['a1', 'b1'], y: -CRANE_LANE_OFFSET_MM },
+      { ...lane, route: 'lane2', ends: ['a2', 'b2'], y: CRANE_LANE_OFFSET_MM },
+    ],
+    {
+      id: 'dest_crane',
+      name: 'Double-track cargo crane',
+      shortName: 'Cargo crane',
+      aka: `${STRAIGHT_SHORT_MM} mm double track`,
+      footprint: { widthMm: CRANE_WIDTH_MM, depthMm: CRANE_DEPTH_MM, color: 0x8fb0cc },
+    },
+  );
+}
+
+function makeSawmill(): PieceType {
+  return makeLanes(
+    [
+      {
+        route: 'lower',
+        ends: ['a_lower', 'b_lower'],
+        lengthMm: SAWMILL_WIDTH_MM,
+        y: SAWMILL_LOWER_Y_MM,
+        z: 0,
+        gender: 'male',
+      },
+      {
+        route: 'upper',
+        ends: ['a_upper', 'b_upper'],
+        lengthMm: SAWMILL_UPPER_LENGTH_MM,
+        y: SAWMILL_UPPER_Y_MM,
+        z: RISER_HEIGHT_MM,
+        gender: 'female',
+      },
+    ],
+    {
+      id: 'dest_sawmill',
+      name: 'Two-level sawmill',
+      shortName: 'Sawmill',
+      aka: `${SAWMILL_WIDTH_MM}×${SAWMILL_DEPTH_MM} mm, 2 levels`,
+      footprint: {
+        widthMm: SAWMILL_WIDTH_MM,
+        depthMm: SAWMILL_DEPTH_MM,
+        color: 0xa9bccb,
+      },
+    },
+  );
+}
+
 const LARGE_SWITCH = {
   length: SWITCH_STRAIGHT_MM,
   radius: CURVE_LARGE_CENTERLINE_RADIUS_MM,
@@ -1229,5 +1322,7 @@ export function buildPieceTypes(): PieceType[] {
     ),
     ...makeDestinations(),
     makeEngineShedTrack(),
+    makeCargoCrane(),
+    makeSawmill(),
   ];
 }

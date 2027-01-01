@@ -5,7 +5,7 @@ import {
   mergeGeometries,
   toCreasedNormals,
 } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { geometryOf, underpassOf } from '../catalog/geometry';
+import { geometryOf, hasSeparateTracks, underpassOf } from '../catalog/geometry';
 import {
   PEG_DIAMETER_MM,
   PEG_NECK_MM,
@@ -15,9 +15,10 @@ import {
   TRACK_HEIGHT_MM,
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
-import type { ConnectorDef, PieceCategory, RouteDef } from '../catalog/types';
+import type { ConnectorDef, PieceCategory } from '../catalog/types';
 import { routeLength } from '../geometry/paths';
 import { connectorLift } from '../geometry/pose';
+import { pieceHeightMm } from '../layout/elevation';
 import { deckBetween, liftSpan } from '../layout/lifting';
 import { makePlacedPiece } from '../layout/piece';
 import type { PlacedPiece } from '../layout/types';
@@ -215,14 +216,7 @@ function addEnd(
   );
 }
 
-/** Routes with their own wood. Plain pieces have one; junctions show each. */
-function drawnRoutes(piece: PlacedPiece): RouteDef[] {
-  const { category, routes } = geometryOf(piece);
-  const many =
-    category === 'switch' || category === 'crossing' || category === 'turntable';
-  return many ? routes : routes.slice(0, 1);
-}
-
+/** Every route has its own wood, at the height of its own ends. */
 function localSamples(piece: PlacedPiece): ElevatedSample[][] {
   const local = localPiece(piece);
   const span = liftSpan(local);
@@ -231,8 +225,8 @@ function localSamples(piece: PlacedPiece): ElevatedSample[][] {
     const half = pieceLengthMm(local) / 2;
     return [deckBetween(local, -half, span.fromMm), deckBetween(local, span.toMm, half)];
   }
-  return drawnRoutes(local)
-    .map((route) => sampleLocalRoute(local, route.segments, 7, route))
+  return geometryOf(local)
+    .routes.map((route) => sampleLocalRoute(local, route.segments, 7, route))
     .filter((samples) => samples.length >= 2);
 }
 
@@ -245,7 +239,11 @@ function buildLocalGeometry(piece: PlacedPiece): THREE.BufferGeometry {
     swept.dispose();
     return crisp;
   });
-  if (drawnRoutes(piece).length > 1) parts.push(...routes.map(grooveInlay));
+  const geometry = geometryOf(piece);
+  // Where tracks meet, the wood of one covers the grooves of the other.
+  if (geometry.routes.length > 1 && !hasSeparateTracks(geometry)) {
+    parts.push(...routes.map(grooveInlay));
+  }
   return joined(parts);
 }
 
@@ -270,12 +268,16 @@ export function createContact(piece: PlacedPiece): THREE.Mesh | null {
   if (Math.abs(piece.z) > 1 || piece.pitch !== 0) return null;
   // A hill or end ramp is solid down to the table, so it is shaded like flat track.
   const solid = geometryOf(piece).peakMm !== undefined || underpassOf(piece) === null;
-  if (!solid && deckHeightMm(piece) > 1) return null;
+  const lanes = hasSeparateTracks(geometryOf(piece));
+  if (!solid && (lanes ? pieceHeightMm(piece) : deckHeightMm(piece)) > 1) return null;
   const geometry = geometryCache.get(`contact:${cacheKey(piece)}`, () =>
     joined(
-      localSamples(piece).map((samples) =>
-        contactRibbon(samples.map((sample) => ({ ...sample, z: 0, pitch: 0 }))),
-      ),
+      // A raised track of a building leaves no shade of its own.
+      localSamples(piece)
+        .filter((samples) => !lanes || samples.every((sample) => sample.z <= 1))
+        .map((samples) =>
+          contactRibbon(samples.map((sample) => ({ ...sample, z: 0, pitch: 0 }))),
+        ),
     ),
   );
   return new THREE.Mesh(geometry, contactMaterial);
@@ -338,9 +340,9 @@ function pierPlaces(category: PieceCategory, lengthMm: number): number[] {
   return [0.5 - spread, 0.5 + spread];
 }
 
-/** Risers, hills, end ramps, and the lifting bridge stand on a foot of their own. */
+/** Risers, hills, end ramps, the lifting bridge, and buildings stand on their own foot. */
 function standsOnOwnFoot(piece: PlacedPiece): boolean {
-  return underpassOf(piece) !== undefined;
+  return underpassOf(piece) !== undefined || hasSeparateTracks(geometryOf(piece));
 }
 
 /**
@@ -354,17 +356,23 @@ export function createSupports(
   material: THREE.Material = paintMaterial,
 ): THREE.Group | null {
   const geometry = geometryOf(piece);
-  const route = geometry.routes[0];
-  if (!route) return null;
+  const first = geometry.routes[0];
+  if (!first) return null;
   const ownFoot = standsOnOwnFoot(piece);
   if ((ownFoot ? piece.z : deckHeightMm(piece)) < MIN_PIER_MM) return null;
-  const samples = sampleElevatedRoute(piece, route.segments, 8, route);
-  const length = samples[samples.length - 1]!.distanceMm;
+  // Separate tracks each need holding up. Those that meet share one set of piers.
+  const held = hasSeparateTracks(geometry) ? geometry.routes : [first];
+  const places = held.flatMap((route) => {
+    const samples = sampleElevatedRoute(piece, route.segments, 8, route);
+    const length = samples[samples.length - 1]!.distanceMm;
+    return pierPlaces(geometry.category, length).map(
+      (place) => samples[Math.round(place * (samples.length - 1))]!,
+    );
+  });
   const group = new THREE.Group();
   group.userData.pieceId = piece.id;
   group.userData.supports = true;
-  for (const place of pierPlaces(geometry.category, length)) {
-    const at = samples[Math.round(place * (samples.length - 1))]!;
+  for (const at of places) {
     const height = Math.round((ownFoot ? piece.z : at.z) * 10) / 10;
     if (height < MIN_PIER_MM || blockedByLowerTrack(at, height, others, piece.id)) {
       continue;

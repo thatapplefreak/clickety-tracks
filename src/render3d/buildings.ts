@@ -282,11 +282,9 @@ function trackGrainMillParts(): Part[] {
   ];
 }
 
-/** Black lattice beam in the ZY plane. */
-function jibParts(): Part[] {
+/** Black lattice beam in the ZY plane, from its foot up to its tip. */
+function jibParts(low: [z: number, y: number], high: [z: number, y: number]): Part[] {
   const parts: Part[] = [];
-  const low: [number, number] = [-4, 92];
-  const high: [number, number] = [56, 138];
   const bays = 6;
   for (const x of [-6, 6]) {
     const at = (share: number, over: boolean): [number, number, number] => {
@@ -311,29 +309,37 @@ function jibParts(): Part[] {
       );
     }
   }
-  return [...parts, dowel([-7, 140, 55], [7, 140, 55], 2.4, PAINT.black)];
+  const [z, y] = [high[0] - 1, high[1] + 2];
+  return [...parts, dowel([-7, y, z], [7, y, z], 2.4, PAINT.black)];
+}
+
+/** Dark braces painted on the front of a gantry, with their foot at y 0. */
+function trussPaint(width: number, height: number): Part[] {
+  const side = width / 2 - 4;
+  const middle = height / 2;
+  const parts = [-side, side].map((x) => rect(3.4, height - 4, PAINT.dark, x, middle));
+  for (const y of [3.5, middle, height - 3.5]) {
+    parts.push(rect(width - 5, 3.4, PAINT.dark, 0, y));
+  }
+  for (const y of [3.5, middle]) {
+    const top = y + middle - 3.5;
+    parts.push(
+      bar([-side, y], [side, top], 3, PAINT.dark, { z: 0.25 }),
+      bar([side, y], [-side, top], 3, PAINT.dark, { z: 0.25 }),
+    );
+  }
+  return parts;
 }
 
 /** Gantry over one track, with a grey winch cabin and a lattice beam. */
 function craneParts(): Part[] {
-  const truss = (): Part[] => {
-    const parts = [rect(3.4, 78, PAINT.dark, -25, 41), rect(3.4, 78, PAINT.dark, 25, 41)];
-    for (const y of [3.5, 41, 78.5]) parts.push(rect(53, 3.4, PAINT.dark, 0, y));
-    for (const y of [3.5, 41]) {
-      parts.push(
-        bar([-25, y], [25, y + 37.5], 3, PAINT.dark, { z: 0.25 }),
-        bar([25, y], [-25, y + 37.5], 3, PAINT.dark, { z: 0.25 }),
-      );
-    }
-    return parts;
-  };
   const cabin = (): Part[] => [
     rect(15, 17, PAINT.black, 0, 30),
     rect(12, 1, PAINT.silver, 0, 30, 0.25),
   ];
   return [
     block([58, 82, 10], PAINT.beech, { y: 41, z: 40 }),
-    ...place(truss(), { z: 45.25 }),
+    ...place(trussPaint(58, 82), { z: 45.25 }),
     block([50, 82, 12], PAINT.beech, { y: 41, z: -40 }),
     block([44, 24, 36], PAINT.beech, { y: 72, z: -26 }),
     dowel([-10, 64, -34], [-10, 64, 36], 3.4, PAINT.beechDark),
@@ -348,9 +354,52 @@ function craneParts(): Part[] {
     ...onBothSides(16, -12, () => place(cabin(), { y: 84 })),
     turned(15, 6, PAINT.beech, { rz: QUARTER, x: 19, y: 108, z: -36 }, 28),
     turned(2.6, 9, PAINT.beechDark, { rz: QUARTER, x: 26, y: 108, z: -45 }, 12),
-    ...jibParts(),
+    ...jibParts([-4, 92], [56, 138]),
     dowel([0, 92, 55], [0, 138, 55], 0.7, PAINT.white, 5),
     turned(7, 7, PAINT.signRed, { y: 90, z: 55 }, 18),
+  ];
+}
+
+/**
+ * Cargo crane over two tracks side by side. The gantry stands outside both, and nothing
+ * between its sides is lower than 76 mm, which is 64 mm above the wood.
+ */
+export function doubleCraneParts(): Part[] {
+  const roof = new THREE.Shape(
+    (
+      [
+        [-24, 0],
+        [24, 0],
+        [24, 4],
+        [0, 12],
+        [-24, 4],
+      ] as const
+    ).map(([x, y]) => new THREE.Vector2(x, y)),
+  );
+  return [
+    block([78, 88, 6], PAINT.beech, { y: 44, z: 49 }),
+    ...place(trussPaint(78, 88), { z: 52.25 }),
+    block([70, 88, 12], PAINT.beech, { y: 44, z: -52 }),
+    block([52, 14, 46], PAINT.beech, { y: 84, z: -24 }),
+    dowel([-16, 83, -48], [-16, 83, 48], 3.4, PAINT.beechDark),
+    dowel([16, 82, -48], [16, 82, 48], 3.4, PAINT.beechDark),
+    turned(6, 16, PAINT.white, { rx: QUARTER, x: -16, y: 83, z: 12 }, 14),
+    // Crank on the near panel.
+    turned(8, 3, PAINT.signRed, { rx: QUARTER, x: -16, y: 62, z: 53.5 }, 16),
+    block([6, 18, 2.4], PAINT.signRed, { x: -16, y: 54, z: 54 }, 0.6),
+    turned(2.8, 5, PAINT.signRed, { rx: QUARTER, x: -16, y: 48, z: 55.5 }, 12),
+    // Cabin, with the wooden winch wheel and its knob on the +X side.
+    block([40, 44, 50], PAINT.steel, { y: 113, z: -27 }),
+    board(roof, 56, PAINT.signRed, { y: 135, z: -27 }),
+    ...onBothSides(20, -11, () => [rect(12, 17, PAINT.black, 0, 120)]),
+    turned(16, 7, PAINT.beech, { rz: QUARTER, x: 23.5, y: 111, z: -35 }, 28),
+    turned(2.8, 9, PAINT.beechDark, { rz: QUARTER, x: 30.5, y: 103, z: -43 }, 12),
+    // Beam, with the magnet on its cable.
+    ...jibParts([-3, 100], [48, 168]),
+    dowel([0, 146, -8], [0, 172, 46], 0.7, PAINT.white, 5),
+    dowel([0, 104, 47], [0, 168, 47], 0.7, PAINT.white, 5),
+    turned(4, 5, PAINT.signRed, { y: 104, z: 47 }, 14),
+    turned(7, 7, PAINT.signRed, { y: 98, z: 47 }, 18),
   ];
 }
 
@@ -452,6 +501,135 @@ function sawmillParts(): Part[] {
       }),
     );
   }
+  return parts;
+}
+
+const MILL_ROOF = 0x6d747b;
+const MILL_RIDGE = 0x5f666d;
+
+/** Saw blade in the XY plane. */
+function sawBlade(radius: number): THREE.Shape {
+  const teeth = 18;
+  return new THREE.Shape(
+    Array.from({ length: teeth * 2 }, (_, i) => {
+      const turn = (i / (teeth * 2)) * Math.PI * 2;
+      const out = i % 2 === 0 ? radius : radius * 0.86;
+      return new THREE.Vector2(Math.cos(turn) * out, Math.sin(turn) * out);
+    }),
+  );
+}
+
+/**
+ * Sawmill between two tracks: one on the table in front, and one behind it that is
+ * `deck` high. Logs tipped off the high track roll down a chute to the saw. Everything
+ * keeps clear of both tracks, and of the ramps that lead up to the high one.
+ */
+export function twoLevelSawmillParts(
+  deck: number,
+  frontZ: number,
+  backZ: number,
+): Part[] {
+  const wood = PAINT.beech;
+  const green = PAINT.roofGreen;
+  // Stone wall and saw trough, just behind the front track.
+  const wall = frontZ - 22;
+  const parts: Part[] = [
+    block([286, 26, 50], wood, { y: 13, z: wall - 25 }),
+    ...place(
+      [
+        rect(280, 22, PAINT.stoneLine, 0, 12.5),
+        ...rubble({ from: [-139, 2], to: [139, 23] }, 9, 0.25),
+      ],
+      { z: wall + 0.25 },
+    ),
+    block([256, 20, 5], green, { y: 36, z: wall - 11 }),
+    block([256, 4, 36], green, { y: 28, z: wall - 28 }),
+    block([256, 20, 4], green, { y: 36, z: wall - 43 }),
+    block([5, 24, 36], green, { x: -126, y: 38, z: wall - 28 }),
+    block([272, 22, 5], wood, { y: 37, z: wall - 47.5 }),
+    block([10, 22, 43], wood, { x: 133, y: 37, z: wall - 30 }),
+    rect(190, 2, PAINT.dark, 20, 31, wall - 8.25),
+    block([24, 11, 9], green, { x: 96, y: 32, z: wall - 4.5 }),
+    block([46, 4, 20], PAINT.silver, { x: 98, y: 33, z: wall - 28 }, 0.6),
+    board(sawBlade(17), 1.8, PAINT.silver, { x: -94, y: 47, z: wall - 28 }, 0),
+    turned(5, 3.4, PAINT.steel, { rx: QUARTER, x: -94, y: 47, z: wall - 28 }, 16),
+    turned(6, 66, wood, { rz: QUARTER, x: 36, y: 36, z: wall - 28 }),
+  ];
+  // Brick hut, in front of the ramp up to the high track.
+  const hut = { x: -92, z: backZ + 47 };
+  parts.push(
+    block([70, 60, 38], PAINT.brickRed, { ...hut, y: 30 }),
+    ...[0, Math.PI].flatMap((ry) =>
+      place(bricks(68, 57, PAINT.brickRed), {
+        ry,
+        x: hut.x,
+        y: 1,
+        z: hut.z + (ry === 0 ? 1 : -1) * 19.25,
+      }),
+    ),
+    ...[-1, 1].flatMap((side) =>
+      place(bricks(36, 57, PAINT.brickRed), {
+        ry: side * QUARTER,
+        x: hut.x + side * 35.25,
+        y: 1,
+        z: hut.z,
+      }),
+    ),
+    block([66, 14, 20], MILL_RIDGE, { ...hut, y: 66 }),
+    ...place(gableRoof(84, 44, 22, MILL_ROOF, 58), hut),
+    block([56, 14, 15], MILL_RIDGE, { ...hut, y: 86 }),
+    ...place(gableRoof(60, 20, 5, MILL_ROOF, 92), hut),
+  );
+  // Posts under the high track, and the roof over it where cars are tipped.
+  const depot = 44;
+  parts.push(
+    block([184, 6, 64], wood, { y: 3, z: backZ - 18 }),
+    ...[-82, -20, 82].map((x) =>
+      block([11, deck, 38], wood, { x, y: deck / 2, z: backZ }),
+    ),
+  );
+  const top = deck + 72;
+  for (const z of [backZ - 28, backZ + 27]) {
+    parts.push(
+      ...[-42, 42].map((x) => block([9, top, 8], wood, { x: depot + x, y: top / 2, z })),
+      block([93, 6, 6], wood, { x: depot, y: top - 2, z }),
+    );
+  }
+  parts.push(
+    ...place(gableRoof(104, 70, 8, MILL_ROOF, top - 2), { x: depot, z: backZ }),
+    block([92, 8, 15], MILL_RIDGE, { x: depot, y: top + 12, z: backZ }),
+    block([96, 3, 19], MILL_ROOF, { x: depot, y: top + 17, z: backZ }),
+    block([73, 14, 3], green, { x: depot, y: deck + 6, z: backZ + 25 }),
+  );
+  // Chute down to the trough, with logs lying on it.
+  const slope = 0.52;
+  const chute = { z: backZ + 46, y: deck - 7 };
+  parts.push(
+    block([78, 5, 50], wood, { ...chute, x: depot, rx: slope }),
+    ...[-37, 37].flatMap((x) => [
+      block([5, 11, 50], PAINT.beechDark, {
+        x: depot + x,
+        y: chute.y + 4,
+        z: chute.z,
+        rx: slope,
+      }),
+      block([7, chute.y - 3, 8], wood, {
+        x: depot + x,
+        y: (chute.y - 3) / 2,
+        z: chute.z,
+      }),
+    ]),
+  );
+  [-15, -4, 7, 18].forEach((along, i) => {
+    parts.push(
+      turned(5, 62, i % 2 === 0 ? PAINT.wood : wood, {
+        rz: QUARTER,
+        x: depot + (i % 2) * 2 - 1,
+        y: chute.y + 7.5 / Math.cos(slope) - along * Math.tan(slope),
+        z: chute.z + along,
+      }),
+    );
+  });
   return parts;
 }
 
