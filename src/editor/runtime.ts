@@ -46,10 +46,10 @@ import { bindTrainControls } from './train-controls';
 import { TrainColors } from './train-colors';
 import { createEditor3D } from './editor3d';
 
+export { ROTATE_STEP } from './rotate';
+
 /** How long every train must wait before the editor says so. */
 const ALL_WAITING_S = 1;
-
-export const ROTATE_STEP = Math.PI / 4;
 
 export class EditorRuntime {
   readonly root: HTMLElement;
