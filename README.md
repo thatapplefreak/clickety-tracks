@@ -1,4 +1,4 @@
-# Track Table
+# Train Table
 
 Browser-based 2D builder and simulator for **40 mm wooden train track**. Snap peg-and-socket track on a top-down table, keep a local collection, and run a train around the layout.
 
@@ -30,19 +30,20 @@ Open the URL Vite prints (usually `http://localhost:5173`).
 
 ## Using the editor
 
-1. Click **Load oval**, **Load figure-8**, or **Load ramp**. Destructive loads ask for confirmation.
-2. Click a palette piece, then click the table. A peg snaps only to a socket. Male-male or female-female needs an adapter.
-3. Select a piece to drag, rotate 45°, reverse ends, flip, or delete. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour.
+1. An empty table shows sample layouts: oval, figure-8, ramp rise, or a blank table. Replacing a layout asks for confirmation.
+2. Search or filter the piece palette, then click a piece and click the table. Thumbnails show peg and socket ends. A peg snaps only to a socket. Male-male or female-female needs an adapter.
+3. Select a piece to drag, rotate 45°, reverse ends, flip, or delete. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour. Double-click a switch, or press `T`, to toggle it.
 4. If a loop almost meets, click **Close loop**.
-5. Pan by dragging empty space. Zoom with the wheel.
-6. **Play / Pause** and the speed slider control the trains. A new layout starts two trains; a trailing train stops if another engine is close ahead. Climbing a ramp slows the train.
-7. Click **3D view** for a view-only orbit of the same layout.
+5. Pan by dragging empty space. Zoom with the wheel or a pinch. Two-finger twist rotates the selected piece.
+6. The train dock has **Play / Pause**, speed, add/remove train, and **Re-rail**. A new layout starts two trains. Open ends derail; a buffer stop halts a train.
+7. Use the **2D / 3D** toggle. The 3D view mounts in `#view3d-slot`.
 8. Place a station, shed, or stop from **Table objects**. Placement outside the table is refused.
-9. The collection panel shows used versus owned counts.
-10. Work saves to IndexedDB, with a localStorage fallback. **Export JSON** / **Import JSON** move a workspace. Import errors appear in the status bar.
-11. **Reload MCP file** loads `data/workspace.json` while the dev server is running.
+9. The collection panel shows used versus owned counts and warns when the layout uses more than you own.
+10. Create, rename, duplicate, and delete layouts from the toolbar. Table width and depth are in the inspector.
+11. Work saves to IndexedDB. **Export** / **Import** move a workspace. **Undo** and **Redo** are on the toolbar.
+12. **Reload MCP** loads `data/workspace.json` while the dev server is running.
 
-Keyboard shortcuts are ignored while a quantity field is focused: `R` rotate, `F` flip, `Delete` remove, `Esc` cancel placement, Ctrl/Cmd+Z undo.
+Keyboard shortcuts are ignored while a field is focused. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `Delete` remove, `Esc` cancel placement, Space play/pause, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z redo.
 
 ## MCP server
 

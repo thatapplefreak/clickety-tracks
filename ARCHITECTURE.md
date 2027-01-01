@@ -1,6 +1,6 @@
 # Architecture
 
-Track Table is a local-first TypeScript app. The browser editor, the geometry library, and the MCP server share one catalog, one command layer, and one workspace JSON format.
+Train Table is a local-first TypeScript app. The browser editor, the geometry library, and the MCP server share one catalog, one command layer, and one workspace JSON format.
 
 ## Goals
 
@@ -20,7 +20,8 @@ src/
   commands/      Shared mutations used by the editor and MCP
   train/         Path follower, path history, grade and collision helpers
   persist/       Async store interface, localStorage, IndexedDB
-  editor/        DOM shell, 2D scene, view-only 3D scene, app wiring
+  editor/        2D scene, view-only 3D scene, app wiring
+  ui/            Toolbar, palette, inspector, dialogs, theme, layout chrome
   main.ts        Browser entry
 mcp/
   server.ts      createServer(store) tool factory
