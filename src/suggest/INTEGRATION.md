@@ -54,7 +54,17 @@ Hills now prefer a flipped descending ramp and no longer need adapters. Core sna
 - Those that rank below `maxResults` are returned in `setLayouts`, so a large collection does not hide them.
 - A suggestion built from one carries `official` with the set name, link, and any doubt.
 
-Sets with two switches facing each other usually need a switch with sockets on its two branches (sold as FFM by Thomas Wooden Railway). The catalog has no such piece, so those sets are left out.
+Sets with two switches facing each other usually need one switch with a peg on its single end and sockets on its two branches (labelled FFM or MFF by Thomas Wooden Railway). The catalog has these as `switch_left_sockets`, `switch_right_sockets`, `switch_left_short_sockets`, `switch_right_short_sockets` and `switch_y_sockets`. The real wood is two-sided, so the hand of a boxed switch follows the track plan.
+
+- Give a step a `name` when another run starts or ends at it, and write that end as `name.end` in `from` or `closes`. Loops that share track are then closed together by `settle.ts`, with the same normal limits.
+- `turnDeg` turns the layout to lie the way it is pictured. `under` draws a lower track to the middle of a named bridge, where the opening is.
+
+Still left out, with the reason:
+
+- Deluxe Mountain Quarry (LC98542): the sizes of its long mountain incline and three mountain risers are not published, and the loop does not close with the nearest pieces.
+- Quarry Mine Tunnel Set (LC99566) and Sodor Crane and Quarry Set (LC09971): two large curves stand on loose support blocks. Here a raised curve needs a riser track beside it, which the sets do not have. The destination layout `quarry-line` has the same idea: two switches and a crane siding.
+- Tidmouth Sheds Deluxe Set (LC99544, Y4474), Knapford Station Set (LC99651) and Talking Railway Series Knapford Station Set (LC98754): the pages show photos, not a track plan, and the joints cannot all be read. The destination layouts `tidmouth-sheds` and `knapford-station` are our own.
+- Really Useful Work Set (LC09891): the box photos do not show where its two switches join.
 
 `examples/official-*.svg` shows each layout. Run `npx vitest run tests/official-layouts.test.ts -u` after changing one.
 

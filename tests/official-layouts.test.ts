@@ -85,7 +85,11 @@ describe('official set layouts', () => {
     return entry.runs.flatMap((run, index) => {
       const start = next;
       next += run.steps.length;
-      return run.closes ? [{ id: entry.id, entry, run, index, start }] : [];
+      // A run from a named switch is a branch of another loop. It has its own test.
+      const branch = entry.runs.some((item) => item.steps.some((step) => step.name));
+      return run.closes && !(branch && index > 0)
+        ? [{ id: entry.id, entry, run, index, start }]
+        : [];
     });
   });
 
@@ -115,6 +119,54 @@ describe('official set layouts', () => {
     // Back over the first piece at least twice: a full lap, not just one pass.
     expect(passes.filter((id) => id === first.id).length).toBeGreaterThan(1);
   });
+
+  const branches = OFFICIAL_LAYOUTS.flatMap((entry) =>
+    entry.runs.flatMap((run, index) =>
+      index > 0 && run.closes && entry.runs[0]!.steps.some((step) => step.name)
+        ? [{ id: entry.id, entry, run, index }]
+        : [],
+    ),
+  );
+
+  it('has a second way round in each two-switch set', () => {
+    expect(branches.map(({ id }) => id)).toEqual([
+      'official-mail-delivery',
+      'official-edward-great',
+      'official-stories-of-sodor',
+      'official-60th-anniversary',
+      'official-jeremy-airfield',
+    ]);
+  });
+
+  it.each(branches)(
+    'runs a train by the other way round $id',
+    ({ entry, run, index }) => {
+      const layout = build(entry);
+      const before = entry.runs.slice(0, index).flatMap((item) => item.steps);
+      const start = 1 + before.length;
+      const track = layout.pieces.slice(start, start + run.steps.length);
+      // Every train leaves the switch by this branch.
+      const [name, exit] = run.from.includes('.') ? run.from.split('.') : ['', run.from];
+      const at = name ? 1 + before.findIndex((step) => step.name === name) : 0;
+      const fork = layout.pieces[at]!;
+      fork.switchState = exit as NonNullable<typeof fork.switchState>;
+      const table = new Table(layout, [
+        trainAt('t', track[2]!.id, 20, { cars: [ENGINE, CAR] }),
+      ]);
+      const seen = new Set<string>();
+      const passes: string[] = [];
+      table.run(60, () => {
+        const { pieceId } = table.train('t');
+        seen.add(pieceId);
+        if (passes.at(-1) !== pieceId) passes.push(pieceId);
+      });
+      expect(table.events).toEqual([]);
+      for (const piece of track) expect(seen).toContain(piece.id);
+      expect(passes.filter((id) => id === fork.id).length).toBeGreaterThan(1);
+      // No open end: the train never goes down the siding or misses the other switch.
+      expect(table.train('t').motion).toBe('running');
+    },
+  );
 
   it('offers every layout of a set that has several with the same pieces', () => {
     const wanted = OFFICIAL_LAYOUTS.filter((entry) =>
