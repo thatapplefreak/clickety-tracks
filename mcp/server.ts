@@ -789,7 +789,7 @@ export function createServer(
           .max(50)
           .optional(),
       }),
-      annotations: { idempotentHint: true },
+      annotations: { idempotentHint: false },
     },
     async ({ safeRunning, trains = [] }) => {
       try {
