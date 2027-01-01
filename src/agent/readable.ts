@@ -19,3 +19,59 @@ export function readable(error: unknown): Error {
     cause: error,
   });
 }
+
+// The dialog shows this text directly. Keep the field paths in tool responses.
+export function pasteError(error: unknown, workspace: boolean): Error {
+  if (!(error instanceof z.ZodError)) {
+    const message = readable(error).message;
+    if (message === 'activeLayoutId does not match a layout') {
+      return new Error('The selected layout is missing from this workspace.', {
+        cause: error,
+      });
+    }
+    return new Error(message.endsWith('.') ? message : message + '.', { cause: error });
+  }
+
+  const issue = error.issues[0];
+  const path = issue?.path ?? [];
+  // A single layout is wrapped in a temporary workspace for validation.
+  const fields = workspace ? path : path.slice(2);
+  const labels: Record<string, string> = {
+    typeId: 'track type',
+    activeLayoutId: 'selected layout',
+    id: 'identifier',
+    x: 'x position',
+    y: 'y position',
+    z: 'height',
+    widthMm: 'width',
+    depthMm: 'depth',
+    geometry: 'track shape',
+    flipped: 'flip setting',
+  };
+  const parts: string[] = [];
+  for (const field of fields) {
+    if (typeof field === 'number') {
+      const list = parts.pop() ?? 'items';
+      parts.push(`${list.replace(/s$/, '')} ${field + 1}`);
+    } else {
+      const key = String(field);
+      parts.push(labels[key] ?? key.replace(/[A-Z]/g, ' $&').toLowerCase());
+    }
+  }
+  if (issue?.code === 'invalid_type' && issue.expected === 'array') {
+    const items = parts.pop() ?? 'items';
+    parts.push(`list of ${items}`);
+  }
+  const name = parts.join('’s ') || 'layout';
+  const subject = name.charAt(0).toUpperCase() + name.slice(1);
+  let problem = 'is missing or invalid';
+  if (issue?.code === 'invalid_type') {
+    if (issue.expected === 'number') problem = 'must be a number';
+    if (issue.expected === 'string') problem = 'must be text';
+  } else if (issue?.code === 'too_big' && issue.origin === 'array') {
+    return new Error(`Use at most ${issue.maximum} ${parts.at(-1)}.`, { cause: error });
+  } else if (issue?.code === 'too_small' && issue.origin === 'number') {
+    problem = `must be ${issue.inclusive ? 'at least' : 'greater than'} ${issue.minimum}`;
+  }
+  return new Error(`${subject} ${problem}.`, { cause: error });
+}
