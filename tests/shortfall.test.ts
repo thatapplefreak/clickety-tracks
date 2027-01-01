@@ -42,4 +42,21 @@ describe('shortfall warning', () => {
     draw([row(4, 0)]);
     expect(status.querySelector('button')!.textContent).toBe('4 short');
   });
+
+  it('lets the keyboard reach the text only while it scrolls', () => {
+    const status = document.createElement('div');
+    const draw = shortfallWarning(status);
+    draw([row(1, 0)]);
+    const text = status.querySelector('span')!;
+    expect(text.hasAttribute('tabindex')).toBe(false);
+    const height = vi.spyOn(text, 'scrollHeight', 'get').mockReturnValue(200);
+    draw([row(2, 0)]);
+    expect(text.tabIndex).toBe(0);
+    expect(text.getAttribute('aria-label')).toBeTruthy();
+    expect(text.textContent).toContain('Using more than you own');
+    height.mockReturnValue(0);
+    draw([row(1, 0)]);
+    expect(text.hasAttribute('tabindex')).toBe(false);
+    expect(text.hasAttribute('aria-label')).toBe(false);
+  });
 });
