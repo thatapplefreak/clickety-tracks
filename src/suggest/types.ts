@@ -80,10 +80,28 @@ export interface UnlockSuggestion {
   preview: LayoutSuggestion;
 }
 
+export interface TableNote {
+  code: 'table-too-small';
+  message: string;
+  needed: TableSize;
+  layoutName: string;
+}
+
+export interface ClassicSetReport {
+  id: string;
+  name: string;
+  description: string;
+  brandLabels: string[];
+  missing: { typeId: string; quantity: number }[];
+  buildable: boolean;
+}
+
 export interface SuggestResult {
   seed: number;
   layouts: LayoutSuggestion[];
   unlocks: UnlockSuggestion[];
+  classicSets: ClassicSetReport[];
+  tableNotes: TableNote[];
 }
 
 export interface LayoutIssue {

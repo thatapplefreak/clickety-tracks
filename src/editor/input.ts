@@ -62,6 +62,8 @@ export function bindInput(app: EditorRuntime): void {
         app.trains[wreckHit] = restored;
         app.histories[wreckHit] = new PathHistory();
         app.histories[wreckHit]!.seed(app.layout(), restored);
+        app.lastWreckAlert = '';
+        app.drawUi();
       }
       return;
     }
