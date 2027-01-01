@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      # The e2e test hook must not ship. Source maps contain the original source, so skip them.
+      - run: '! grep -l __trainTable dist/assets/*.js'
+
+  e2e:
+    name: e2e (${{ matrix.text }} text)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - text: normal
+          # Checks that the layout has room for the widest system fonts.
+          - text: wide
+            wide: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The wide text is set in DejaVu Sans.
+      - if: matrix.wide
+        run: sudo apt-get install -y fonts-dejavu-core
+      - run: npm run test:e2e
+        env:
+          E2E_WIDE_TEXT: ${{ matrix.wide }}
+        # Shorter than the job's limit, which would cancel the upload below.
+        timeout-minutes: 5
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-traces-${{ matrix.text }}
+          path: test-results/
+          if-no-files-found: ignore

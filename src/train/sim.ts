@@ -1,0 +1,422 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
+import { nextAlternateState, trailingSwitchState } from '../layout/graph';
+import type { Layout, SwitchState, TrainState } from '../layout/types';
+import {
+  onStation,
+  stationStop,
+  walkAhead,
+  type Ahead,
+  type BranchChooser,
+} from './ahead';
+import { cannotCrash, coupleTrains, findContacts } from './couple';
+import { impactFromTrain, type SimEvent } from './events';
+import { advanceTrain, hasEngine, poseOnTrain, type PathHistory } from './follower';
+import { approachSpeed, BRAKE_MM_S2 } from './roster';
+import { pickBranch, routingOf, usableBranches } from './routing';
+import { clearAhead, occupancyOf, WAIT_GAP_MM, type Clearance } from './safe';
+import { gradeFactor } from './traffic';
+import {
+  atOpenEnd,
+  beginCrash,
+  beginDerail,
+  bodiesTouch,
+  detectCrash,
+  isBufferStop,
+  rerailAll,
+  stepWreck,
+} from './wreck';
+
+/** How long a train stands at a station. */
+export const STATION_DWELL_S = 3;
+/** Firm enough to stop inside a buffer piece. */
+const BUFFER_BRAKE_MM_S2 = 180;
+/** Keeps a braking train moving until it reaches its mark. */
+const CREEP_MM_S = 8;
+/** Share of the full braking rate that stopping distances are worked out from. */
+const PLANNED_BRAKING = 0.85;
+/** Track looked at beyond the braking distance, enough to see past a switch. */
+const LOOK_PAST_MM = 600;
+
+export interface SimOptions {
+  /** Source of random branches, 0 up to 1. */
+  random?: () => number;
+}
+
+export interface StepResult {
+  layout: Layout;
+  trains: TrainState[];
+  events: SimEvent[];
+}
+
+export function stepTrains(
+  layout: Layout,
+  trains: TrainState[],
+  histories: PathHistory[],
+  deltaMm: number,
+  dt: number,
+): TrainState[] {
+  return stepSimulation(layout, trains, histories, deltaMm, dt).trains;
+}
+
+/**
+ * Move every train on by one frame. `histories` lines up with `trains`; when two trains
+ * couple, the entry of the one that is gone is removed from the array in place.
+ */
+export function stepSimulation(
+  layout: Layout,
+  trains: TrainState[],
+  histories: PathHistory[],
+  deltaMm: number,
+  dt: number,
+  options: SimOptions = {},
+): StepResult {
+  const random = options.random ?? Math.random;
+  const events: SimEvent[] = [];
+  let nextLayout = layout;
+  let next = trains.map((train) => {
+    if (train.motion === 'derailing' || train.motion === 'crashing') {
+      const stepped = stepWreck(train, dt);
+      if (stepped.motion === 'toppled') {
+        events.push({ type: 'topple', trainId: train.id, poses: stepped.wreck ?? [] });
+      }
+      return stepped;
+    }
+    return train;
+  });
+
+  const contacts = findContacts(nextLayout, next, histories);
+  for (const contact of contacts.filter((item) => item.result === 'couple')) {
+    const ids = new Set(next.map((train) => train.id));
+    if (!ids.has(contact.moverId) || !ids.has(contact.standingId)) continue;
+    const coupled = coupleTrains(nextLayout, next, histories, contact);
+    nextLayout = coupled.layout;
+    next = coupled.trains;
+    events.push({
+      type: 'couple',
+      trainId: coupled.trainId,
+      joinedId: coupled.joinedId,
+    });
+  }
+
+  const crash = findCrash(nextLayout, next, histories, contacts);
+  if (crash) {
+    const leftPose = poseOnTrain(nextLayout, crash[0]);
+    const rightPose = poseOnTrain(nextLayout, crash[1]);
+    events.push({
+      type: 'crash',
+      trainIds: [crash[0].id, crash[1].id],
+      speedMmS: Math.max(crash[0].speedMmS ?? 0, crash[1].speedMmS ?? 0),
+      impact: impactFromTrain(crash[0], leftPose),
+      trains: [
+        {
+          id: crash[0].id,
+          speedMmS: crash[0].speedMmS ?? 0,
+          pose: impactFromTrain(crash[0], leftPose),
+        },
+        {
+          id: crash[1].id,
+          speedMmS: crash[1].speedMmS ?? 0,
+          pose: impactFromTrain(crash[1], rightPose),
+        },
+      ],
+    });
+    next = next.map((train, index) => {
+      if (train.id === crash[0].id) {
+        return beginCrash(nextLayout, train, crash[1], histories[index]);
+      }
+      if (train.id === crash[1].id) {
+        return beginCrash(nextLayout, train, crash[0], histories[index]);
+      }
+      return train;
+    });
+  }
+
+  const ready = next;
+  const moved: TrainState[] = [];
+  const moveTrain = (train: TrainState, index: number): TrainState => {
+    const motion = train.motion ?? 'running';
+    if (motion !== 'running') return train;
+    if (!nextLayout.pieces.some((piece) => piece.id === train.pieceId)) {
+      const wrecked = beginDerail(nextLayout, train, histories[index]);
+      events.push(derailEvent(train, poseOnTrain(nextLayout, train)));
+      return wrecked;
+    }
+    const current =
+      train.speedMmS ?? (hasEngine(train) ? deltaMm / Math.max(dt, 1e-3) : 0);
+    const others = nextLayout.safeRunning
+      ? ready.flatMap((other, at) =>
+          at === index
+            ? []
+            : [occupancyOf(nextLayout, moved[at] ?? other, histories[at])],
+        )
+      : null;
+    const drive = driveTrain(nextLayout, train, current, dt, others, random);
+    const step = Math.min(
+      drive.speed * dt * gradeFactor(nextLayout, train),
+      drive.limitMm,
+    );
+    const beforePiece = train.pieceId;
+    const thrown = throwSwitches(nextLayout, drive.train, drive.ahead, step);
+    nextLayout = thrown.layout;
+    const advanced = {
+      ...advanceTrain(nextLayout, thrown.train, step),
+      speedMmS: drive.speed,
+    };
+    nextLayout = applySwitchMotion(nextLayout, beforePiece, advanced);
+    if (!poseOnTrain(nextLayout, advanced)) {
+      events.push(derailEvent(advanced, poseOnTrain(nextLayout, train)));
+      return beginDerail(nextLayout, advanced, histories[index]);
+    }
+    if (atOpenEnd(nextLayout, advanced)) {
+      if (isBufferStop(nextLayout, advanced)) {
+        return { ...advanced, motion: 'stopped', speedMmS: 0 };
+      }
+      const pose = poseOnTrain(nextLayout, advanced);
+      if (pose) histories[index]?.push(pose, undefined, advanced);
+      events.push(derailEvent(advanced, pose));
+      return beginDerail(nextLayout, advanced, histories[index]);
+    }
+    const pose = poseOnTrain(nextLayout, advanced);
+    if (pose) histories[index]?.push(pose, undefined, advanced);
+    return { ...advanced, motion: 'running' };
+  };
+  ready.forEach((train, index) => moved.push(moveTrain(train, index)));
+
+  return { layout: nextLayout, trains: moved, events };
+}
+
+function findCrash(
+  layout: Layout,
+  trains: TrainState[],
+  histories: PathHistory[],
+  contacts: ReturnType<typeof findContacts>,
+): [TrainState, TrainState] | null {
+  const byId = new Map(trains.map((train) => [train.id, train]));
+  for (const contact of contacts) {
+    const mover = byId.get(contact.moverId);
+    const standing = byId.get(contact.standingId);
+    if (contact.result === 'crash' && mover && standing) return [mover, standing];
+  }
+  const approaching = new Set(
+    contacts.map((item) => [item.moverId, item.standingId].sort().join()),
+  );
+  const historyOf = (train: TrainState) => histories[trains.indexOf(train)];
+  const skip = (left: TrainState, right: TrainState): boolean => {
+    if (approaching.has([left.id, right.id].sort().join())) return true;
+    if (cannotCrash(layout, left, right)) return true;
+    // Trains waiting beside a switch are close to the ones passing, but not touching.
+    return Boolean(
+      layout.safeRunning &&
+      !bodiesTouch(layout, left, right, historyOf(left), historyOf(right)),
+    );
+  };
+  return detectCrash(layout, trains, skip, historyOf);
+}
+
+interface Drive {
+  train: TrainState;
+  speed: number;
+  /** The train must not go further than this in this frame. */
+  limitMm: number;
+  ahead: Ahead;
+}
+
+/** Choose a train's speed from the track ahead: stations, other trains, and buffers. */
+function driveTrain(
+  layout: Layout,
+  start: TrainState,
+  current: number,
+  dt: number,
+  others: ReturnType<typeof occupancyOf>[] | null,
+  random: () => number,
+): Drive {
+  const train = { ...start };
+  delete train.claims;
+  delete train.waiting;
+  if (!onStation(layout, train)) delete train.station;
+
+  const dwell = train.station?.dwellS ?? 0;
+  const idle = train.parked || !hasEngine(train);
+  if (dwell > 0 || idle) {
+    if (dwell > 0) train.station = { dwellS: Math.max(0, dwell - dt) };
+    const speed = approachSpeed(current, 0, dt);
+    return {
+      train,
+      speed,
+      limitMm: Infinity,
+      ahead: { steps: [], endMm: null },
+    };
+  }
+
+  const needMm = current ** 2 / (2 * BRAKE_MM_S2 * PLANNED_BRAKING) + WAIT_GAP_MM + 30;
+  const planned: Record<string, SwitchState> = {};
+  const choose: BranchChooser = (piece, entry) => {
+    const branch =
+      planned[piece.id] ??
+      (routingOf(layout, train.id) === 'set'
+        ? undefined
+        : train.plannedBranches?.[piece.id]) ??
+      pickBranch(layout, train, piece, entry, random);
+    if (branch) planned[piece.id] = branch;
+    return branch;
+  };
+  const look = () => walkAhead(layout, train, needMm + LOOK_PAST_MM, choose);
+  let ahead = look();
+  const stationMm = stationStop(ahead.steps, train.station !== undefined);
+
+  const check = (way: Ahead): Clearance =>
+    clearAhead(
+      layout,
+      train,
+      way.steps,
+      Math.min(needMm, stationMm ?? Infinity),
+      others!,
+    );
+  let clear: Clearance = { limitMm: Infinity, claims: [], blockedStep: null };
+  if (others) {
+    clear = check(ahead);
+    const detour = clear.blockedStep === null ? null : findDetour(clear.blockedStep);
+    if (detour) ({ ahead, clear } = detour);
+    train.claims = clear.claims;
+  }
+
+  /** Try the other branches of the last switch before the held track. */
+  function findDetour(blockedStep: number): { ahead: Ahead; clear: Clearance } | null {
+    const step = ahead.steps
+      .slice(1, blockedStep + 1)
+      .reverse()
+      .find((item) => item.branch);
+    if (!step) return null;
+    const first = planned[step.piece.id]!;
+    for (const branch of usableBranches(layout, step.piece, step.entryConnectorId)) {
+      if (branch === first) continue;
+      planned[step.piece.id] = branch;
+      const way = look();
+      const next = check(way);
+      if (next.blockedStep === null) return { ahead: way, clear: next };
+    }
+    planned[step.piece.id] = first;
+    return null;
+  }
+  train.plannedBranches = planned;
+
+  const stop = Math.min(stationMm ?? Infinity, clear.limitMm);
+  const atBuffer = ahead.endMm !== null && endsAtBuffer(layout, ahead);
+  const bufferMm = atBuffer ? ahead.endMm! : Infinity;
+  const target = Math.min(
+    train.targetSpeedMmS ?? current,
+    brakingSpeed(stop, BRAKE_MM_S2, dt),
+    brakingSpeed(bufferMm, BUFFER_BRAKE_MM_S2, dt),
+  );
+  const speed =
+    bufferMm < stop && target < current
+      ? Math.max(target, current - BUFFER_BRAKE_MM_S2 * dt)
+      : approachSpeed(current, target, dt);
+  if (stationMm !== null && stationMm <= 0.5 && clear.limitMm >= stationMm) {
+    train.station = { dwellS: STATION_DWELL_S };
+    return { train, speed: 0, limitMm: 0, ahead };
+  }
+  if (clear.limitMm <= 0.5) {
+    train.waiting = true;
+    return { train, speed: 0, limitMm: 0, ahead };
+  }
+  return { train, speed, limitMm: stop, ahead };
+}
+
+/**
+ * The fastest a train can go in this frame and still stop in this distance. It plans on
+ * a little less than full braking, so that the brakes can keep up.
+ */
+function brakingSpeed(distanceMm: number, brake: number, dt: number): number {
+  if (distanceMm === Infinity) return Infinity;
+  const gentle = brake * PLANNED_BRAKING;
+  const lag = gentle * dt;
+  const speed = Math.sqrt(lag ** 2 + 2 * gentle * Math.max(0, distanceMm)) - lag;
+  return Math.max(CREEP_MM_S, speed);
+}
+
+function endsAtBuffer(layout: Layout, ahead: Ahead): boolean {
+  const last = ahead.steps[ahead.steps.length - 1];
+  return Boolean(last && isBufferStop(layout, { pieceId: last.piece.id }));
+}
+
+/** Set the switches a train has chosen a branch for, as it reaches them. */
+function throwSwitches(
+  layout: Layout,
+  train: TrainState,
+  ahead: Ahead,
+  stepMm: number,
+): { layout: Layout; train: TrainState } {
+  let nextLayout = layout;
+  let next = train;
+  for (const { piece, branch, entryMm } of ahead.steps) {
+    if (!branch || entryMm >= stepMm) continue;
+    if (piece.switchState !== branch)
+      nextLayout = setSwitch(nextLayout, piece.id, branch);
+    const planned = { ...next.plannedBranches };
+    delete planned[piece.id];
+    next = {
+      ...next,
+      plannedBranches: planned,
+      lastBranches: { ...next.lastBranches, [piece.id]: branch },
+    };
+  }
+  return { layout: nextLayout, train: next };
+}
+
+export function resetTrains(layout: Layout, trains: TrainState[]): TrainState[] {
+  return rerailAll(layout, trains);
+}
+
+function derailEvent(train: TrainState, pose: ReturnType<typeof poseOnTrain>): SimEvent {
+  return {
+    type: 'derail',
+    trainId: train.id,
+    speedMmS: train.speedMmS ?? 0,
+    direction: train.direction,
+    impact: impactFromTrain(train, pose),
+  };
+}
+
+function applySwitchMotion(
+  layout: Layout,
+  previousPieceId: string,
+  train: TrainState,
+): Layout {
+  if (train.pieceId === previousPieceId) return layout;
+  const piece = layout.pieces.find((item) => item.id === train.pieceId);
+  if (!piece?.geometry.switchable) {
+    return maybeAlternate(layout, previousPieceId);
+  }
+  const enteredFrom =
+    train.direction > 0
+      ? piece.geometry.routes.find((route) => route.id === train.routeId)?.from
+      : piece.geometry.routes.find((route) => route.id === train.routeId)?.to;
+  const sprung = enteredFrom ? trailingSwitchState(piece, enteredFrom) : null;
+  let next = layout;
+  if (sprung && piece.switchState !== sprung) {
+    next = setSwitch(next, piece.id, sprung);
+  }
+  return maybeAlternate(next, previousPieceId);
+}
+
+function maybeAlternate(layout: Layout, pieceId: string): Layout {
+  const piece = layout.pieces.find((item) => item.id === pieceId);
+  if (!piece?.geometry.switchable || piece.switchMode !== 'alternate') return layout;
+  const nextState = nextAlternateState(piece);
+  return nextState ? setSwitch(layout, piece.id, nextState) : layout;
+}
+
+function setSwitch(
+  layout: Layout,
+  pieceId: string,
+  switchState: NonNullable<Layout['pieces'][0]['switchState']>,
+): Layout {
+  return {
+    ...layout,
+    pieces: layout.pieces.map((piece) =>
+      piece.id === pieceId ? { ...piece, switchState } : piece,
+    ),
+  };
+}

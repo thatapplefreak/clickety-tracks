@@ -1,0 +1,60 @@
+{
+  "name": "clickety-tracks",
+  "version": "0.1.0",
+  "description": "Build and run wooden train layouts in the browser",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:site": "npm run build -- --sourcemap false",
+    "build:subfolder": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && npm run build -- --sourcemap false --base /clickety-tracks/ --outDir dist/clickety-tracks",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
+    "measure:load": "tsx tests/perf/measure-load.ts",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "mcp": "tsx mcp/stdio.ts",
+    "mcp:http": "wrangler dev -c mcp/wrangler.jsonc"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thatapplefreak/clickety-tracks.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "LGPL-3.0-only",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "bugs": {
+    "url": "https://github.com/thatapplefreak/clickety-tracks/issues"
+  },
+  "homepage": "https://github.com/thatapplefreak/clickety-tracks#readme",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "three": "^0.188.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.3.0",
+    "globals": "^17.15.1",
+    "happy-dom": "^21.0.4",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.18",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

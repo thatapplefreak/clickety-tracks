@@ -1,0 +1,4 @@
+Contact: mailto:legal@clicketytracks.app
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://clicketytracks.app/.well-known/security.txt
