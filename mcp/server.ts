@@ -52,8 +52,8 @@ import {
   type WorldConnector,
 } from '../src/geometry/pose';
 import { makePlacedPiece } from '../src/layout/piece';
-import { DESTINATION_LAYOUTS } from '../src/presets/destinations';
-import { handleSuggestRequest } from '../src/suggest';
+import { READY_LAYOUTS } from '../src/presets/ready';
+import { handleSuggestRequest, type LayoutSuggestion } from '../src/suggest';
 import { uncoupleDef } from '../src/train/couple';
 import { setSafeRunning, setTrainOptions, speedName } from '../src/train/roster';
 import type { WorkspaceStore } from '../src/persist/store';
@@ -1176,7 +1176,7 @@ export function createServer(
     {
       title: 'Suggest layouts',
       description:
-        'Rank layouts for the current collection through handleSuggestRequest. Pass the returned seed to load_suggestion.',
+        'Rank layouts for the current collection through handleSuggestRequest. setLayouts holds layouts pictured for boxed sets that ranked below the rest. Pass the returned seed to load_suggestion, with its templateId as suggestionId for one of setLayouts.',
       inputSchema: z.object({
         seed: z.number().int().optional(),
         maxResults: z.number().int().min(1).max(12).optional(),
@@ -1203,14 +1203,8 @@ export function createServer(
         }
         return text({
           seed: response.result.seed,
-          layouts: response.result.layouts.map((suggestion) => ({
-            id: suggestion.id,
-            name: suggestion.name,
-            score: suggestion.score,
-            used: suggestion.used,
-            features: suggestion.features,
-            templateId: suggestion.templateId,
-          })),
+          layouts: response.result.layouts.map(suggestionSummary),
+          setLayouts: response.result.setLayouts.map(suggestionSummary),
           unlocks: response.result.unlocks,
         });
       } catch (err) {
@@ -1224,7 +1218,7 @@ export function createServer(
     {
       title: 'Load suggestion',
       description:
-        'Rebuild suggestions with the same seed and load one result by index. Suggestion ids from an earlier call may change if the time budget differs; prefer index.',
+        'Rebuild suggestions with the same seed and load one result by index. Suggestion ids from an earlier call may change if the time budget differs; prefer index, or a templateId as suggestionId.',
       inputSchema: z.object({
         seed: z.number().int(),
         index: z.number().int().min(0).max(11).optional(),
@@ -1252,7 +1246,9 @@ export function createServer(
           return error(response.error ?? 'Suggestion failed');
         }
         const chosen = suggestionId
-          ? response.result.layouts.find((item) => item.id === suggestionId)
+          ? [...response.result.layouts, ...response.result.setLayouts].find(
+              (item) => item.id === suggestionId || item.templateId === suggestionId,
+            )
           : response.result.layouts[index ?? 0];
         if (!chosen) return error('Suggestion not found for that seed');
         const next = await mutate(store, (current) =>
@@ -1275,18 +1271,13 @@ export function createServer(
     {
       title: 'List ready-made layouts',
       description:
-        'List layouts built around classic destinations, with any pieces to add. Load one with load_ready_layout.',
+        'List ready-made layouts in two groups. official-set: layouts pictured for a boxed set, with the track they use (requiredPieces), the catalog sets that hold it (setIds), and the source page (official). destination: layouts built around classic destinations, with any pieces to add. Load one with load_ready_layout.',
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, idempotentHint: true },
     },
     () =>
       text({
-        layouts: DESTINATION_LAYOUTS.map(({ id, name, description, piecesToAdd }) => ({
-          id,
-          name,
-          description,
-          piecesToAdd,
-        })),
+        layouts: READY_LAYOUTS.map(({ build: _build, ...item }) => item),
       }),
   );
 
@@ -1301,7 +1292,7 @@ export function createServer(
     },
     async ({ id }) => {
       try {
-        const ready = DESTINATION_LAYOUTS.find((item) => item.id === id);
+        const ready = READY_LAYOUTS.find((item) => item.id === id);
         if (!ready) return error(`Unknown ready-made layout ${id}`);
         const next = await mutate(store, (doc) => replaceLayout(doc, ready.build()));
         return text({ id, layout: activeLayout(next) });
@@ -1452,4 +1443,16 @@ function resolveImportItem(item: {
   return product
     ? { ok: true, typeId: match.typeId, product }
     : { ok: true, typeId: match.typeId };
+}
+
+function suggestionSummary(suggestion: LayoutSuggestion) {
+  return {
+    id: suggestion.id,
+    name: suggestion.name,
+    score: suggestion.score,
+    used: suggestion.used,
+    features: suggestion.features,
+    templateId: suggestion.templateId,
+    official: suggestion.official,
+  };
 }

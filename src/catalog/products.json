@@ -2865,6 +2865,111 @@
       ],
       "unconfirmed": true,
       "notes": "Contents read from a search extract of the listing, not the full page. The 3.5 inch straights are mapped to the 4 inch straight. The switch size is not given."
+    },
+    {
+      "id": "brio.33119",
+      "maker": "BRIO",
+      "name": "Animal Safari Set",
+      "itemNumber": "33119",
+      "wikiUrl": "https://trackadventure.co.uk/sets/brio-33119-animal-safari-set/",
+      "pieces": [
+        {
+          "typeId": "curve_large",
+          "quantity": 12
+        },
+        {
+          "typeId": "straight_long",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_medium",
+          "quantity": 1
+        },
+        {
+          "typeId": "bridge_stone",
+          "quantity": 1
+        }
+      ],
+      "notes": "Track only. The one-piece viaduct is mapped to the stone bridge."
+    },
+    {
+      "id": "thomas.lc98517",
+      "maker": "Thomas Wooden Railway",
+      "name": "5-in-1 Up and Around Set",
+      "itemNumber": "LC98517",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/5-in-1_Up_and_Around_Set",
+      "aliases": ["Up and Around Sodor 5-in-1 Set"],
+      "pieces": [
+        {
+          "typeId": "bridge_stone",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_4in",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_6in",
+          "quantity": 1
+        },
+        {
+          "typeId": "curve_small",
+          "quantity": 14
+        }
+      ],
+      "notes": "Track only. Also sold as the Up and Around Sodor 5-in-1 Set."
+    },
+    {
+      "id": "thomas.lc98528",
+      "maker": "Thomas Wooden Railway",
+      "name": "Percy's Fuel Delivery Figure 8 Set",
+      "itemNumber": "LC98528",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Percy's_Fuel_Delivery_Figure_8_Set",
+      "pieces": [
+        {
+          "typeId": "bridge_stone",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_4in",
+          "quantity": 2
+        },
+        {
+          "typeId": "straight_8in",
+          "quantity": 1
+        },
+        {
+          "typeId": "curve_small",
+          "quantity": 12
+        }
+      ],
+      "notes": "Track only."
+    },
+    {
+      "id": "thomas.bdg59",
+      "maker": "Fisher-Price",
+      "name": "Steaming Around Sodor",
+      "itemNumber": "BDG59",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Steaming_Around_Sodor_(2014)",
+      "pieces": [
+        {
+          "typeId": "straight_half",
+          "quantity": 1
+        },
+        {
+          "typeId": "straight_8in",
+          "quantity": 2
+        },
+        {
+          "typeId": "curve_large",
+          "quantity": 8
+        },
+        {
+          "typeId": "ramp_ascending",
+          "quantity": 2
+        }
+      ],
+      "notes": "Track only. The 3 inch straight is mapped to the 72 mm half straight."
     }
   ]
 }
