@@ -58,7 +58,9 @@
  * - End-ramp rise is not published; 12 mm (one track height) is assumed.
  * - Ascending track is level at both ends with a smooth S-curve between them. The
  *   stone bridge is a smooth bump. A hill is an arch between two short end ramps, all
- *   as steep as each other where they meet. Their sizes are estimated from photos.
+ *   as steep as each other where they meet. No published sizes were found for the hill
+ *   and its ramps (searched January 2027; the maker is unknown), so they are estimated
+ *   from photos. See the notes at HILL_LENGTH_MM.
  * - Real joints flex; snapping therefore allows a few millimetres of slop,
  *   then writes an exact mate so the graph stays consistent.
  */
@@ -150,13 +152,30 @@ export const STONE_BRIDGE_OPENING_MM = 37;
 export const LIFTING_BRIDGE_OPENING_MM = { fromMm: -20, toMm: 62 };
 /** Gap between the two blocks of a riser. Track and an engine fit through it. */
 export const RISER_OPENING_MM = 48;
+/*
+ * Hill sizes are estimates, not measurements. In a photo from above, scaled by the 40 mm
+ * track width, the hill is about 214 mm long and a ramp about 73 mm, pegs excluded. They
+ * are rounded to the nearest standard straights, 216 and 72 mm. Perspective makes this
+ * good to several millimetres at best. Measure real pieces before changing the values.
+ */
+/** Estimated from a photo: about 214 mm, taken as a long straight. */
 export const HILL_LENGTH_MM = STRAIGHT_LONG_MM;
-/** Height of the first hill piece, which stood on the table without end ramps. */
+/**
+ * Height of the first hill piece, which stood on the table without end ramps. An estimate,
+ * kept only for the retired `ramp_hill` type.
+ */
 export const HILL_RISE_MM = 36;
-/** A hill's short end ramp, and the height where it meets the hill. */
+/** A hill's short end ramp. Estimated from a photo: about 73 mm, taken as 72 mm. */
 export const HILL_RAMP_LENGTH_MM = STRAIGHT_HALF_MM;
+/**
+ * Height where a ramp meets the hill. A rough estimate: in a side photo the ramp's high end
+ * is about 2.5 times as tall as its low end, which is assumed to be one track height (12 mm).
+ */
 export const HILL_RAMP_RISE_MM = 18;
-/** Height of the hill's middle above its ends, so that it starts as steep as its ramp. */
+/**
+ * Height of the hill's middle above its ends. Calculated so that the hill starts as steep as
+ * its ramp; it is not measured from a photo.
+ */
 export const HILL_ARCH_RISE_MM =
   (HILL_RAMP_RISE_MM * HILL_LENGTH_MM) / (2 * HILL_RAMP_LENGTH_MM);
 export const ADAPTER_2IN_MM = STRAIGHT_2IN_MM;
