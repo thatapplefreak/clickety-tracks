@@ -42,6 +42,8 @@ export class TrackScene {
   private panX = 80;
   private panY = 40;
   private lastTrackKey = '';
+  /** Canvas size at the last fit. Null once the view has been panned or zoomed. */
+  private fittedSize: { width: number; height: number } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -83,6 +85,7 @@ export class TrackScene {
     const worldPerPixel = this.viewHeight / rect.height;
     this.panX -= dx * worldPerPixel;
     this.panY += dy * worldPerPixel;
+    if (dx !== 0 || dy !== 0) this.fittedSize = null;
     this.resize();
   }
 
@@ -93,6 +96,7 @@ export class TrackScene {
     const after = this.screenToWorld(clientX, clientY);
     this.panX += before.x - after.x;
     this.panY += before.y - after.y;
+    this.fittedSize = null;
     this.resize();
   }
 
@@ -102,7 +106,24 @@ export class TrackScene {
     this.panX = view.centerX;
     this.panY = view.centerY;
     this.viewHeight = view.viewHeight;
+    this.fittedSize = {
+      width: this.canvas.clientWidth,
+      height: this.canvas.clientHeight,
+    };
     this.resize();
+  }
+
+  /**
+   * Call when the canvas may have changed size. Fits the layout again, unless the
+   * view has been panned or zoomed since the last fit.
+   */
+  refitOnResize(layout: Layout): void {
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    const fitted = this.fittedSize;
+    // The canvas has no size while the 3D view is showing.
+    const resized = width > 0 && (fitted?.width !== width || fitted.height !== height);
+    if (fitted && resized) this.fitLayout(layout);
+    else this.resize();
   }
 
   focusJoint(layout: Layout): void {
@@ -117,6 +138,7 @@ export class TrackScene {
     this.panX = connector.position.x;
     this.panY = connector.position.y;
     this.viewHeight = 90;
+    this.fittedSize = null;
     this.resize();
   }
 

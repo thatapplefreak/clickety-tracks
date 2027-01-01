@@ -58,6 +58,8 @@ export class EditorRuntime {
   selectedId: string | null;
   placingTypeId: string | null = null;
   ghost: PlacedPiece | null = null;
+  /** Height of the joint the ghost was last aimed at, if the view knew it. */
+  ghostAimZ: number | undefined;
   snapOk = false;
   playing = true;
   speedMmS = 90;
@@ -73,6 +75,7 @@ export class EditorRuntime {
   savesEnabled: boolean;
   private readonly validate = createLayoutValidator();
   private lastFrame = performance.now();
+  private lastMotions = '';
 
   private constructor(
     root: HTMLElement,
@@ -238,12 +241,14 @@ export class EditorRuntime {
 
   setView(next3d: boolean): void {
     this.view3d = next3d;
+    // The height was aimed at in the other view.
+    this.ghostAimZ = undefined;
     this.drawUi();
     requestAnimationFrame(() => {
       if (this.view3d) {
         this.scene3d.resize();
         this.scene3d.fitLayout(this.layout());
-      } else this.scene.resize();
+      } else this.scene.refitOnResize(this.layout());
     });
   }
 
@@ -259,6 +264,7 @@ export class EditorRuntime {
   }
 
   placeGhost(world: GhostTarget): void {
+    this.ghostAimZ = world.z;
     if (!this.placingTypeId) {
       this.ghost = null;
       this.snapOk = false;
@@ -368,6 +374,12 @@ export class EditorRuntime {
       this.drawUi();
     }
     this.lastWreckAlert = alert ?? '';
+    // Only the labels change, so a speed slider being dragged is not replaced.
+    const motions = this.trains.map((item) => item.motion ?? 'running').join();
+    if (motions !== this.lastMotions) {
+      this.lastMotions = motions;
+      this.ui.updateMotion(this.trains);
+    }
     const drawn = this.trains.map((item, index) => {
       const entry: {
         train: TrainState;

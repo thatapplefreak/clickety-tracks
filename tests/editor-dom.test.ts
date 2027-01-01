@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceLayout } from '../src/commands/workspace';
+import { createEditor3D } from '../src/editor/editor3d';
 import { EditorRuntime } from '../src/editor/runtime';
 import { quantityOf, setQuantity } from '../src/layout/collection';
 import { emptyLayout } from '../src/layout/document';
@@ -12,6 +13,7 @@ import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
 vi.mock('../src/editor/scene', () => ({
   TrackScene: class {
     fitLayout(): void {}
+    refitOnResize(): void {}
     resize(): void {}
     render(): void {}
   },
@@ -132,19 +134,116 @@ describe('suggestions', () => {
   });
 });
 
+/** Load a single straight, which a train soon runs off. */
+async function loadDeadEnd(): Promise<void> {
+  await app.commit(
+    replaceLayout(app.workspace, {
+      ...emptyLayout('Dead end'),
+      pieces: [makePlacedPiece('straight_long', { x: 0, y: 0 })],
+    }),
+    true,
+  );
+}
+
+describe('button names', () => {
+  it('names each clear and delete button for what it removes', () => {
+    const names = [...app.root.querySelectorAll('button')]
+      .map((item) => item.getAttribute('aria-label') ?? item.textContent)
+      .filter((name) => /clear|blank|delete/i.test(name));
+    expect(names.sort()).toEqual(['Clear table', 'Delete layout', 'Delete piece']);
+  });
+});
+
+describe('train panel', () => {
+  it('labels the motion of each train', () => {
+    const labels = [...app.root.querySelectorAll('[data-testid="train-motion"]')];
+    expect(labels.length).toBeGreaterThan(1);
+    expect(labels.map((label) => label.textContent)).toEqual(
+      app.layout().trains.map(() => 'running'),
+    );
+  });
+
+  it('follows a wreck without redrawing the whole UI', async () => {
+    await loadDeadEnd();
+    runFrames(1);
+    const label = find('[data-testid="train-motion"]');
+    const slider = find('[data-train-speed]');
+    const badge = find('[data-wreck-badge]');
+    // Any wreck message already up, so that showing one cannot cause the update.
+    app.lastWreckAlert = 'A train derailed. Click it to put it back on the track.';
+    const render = vi.spyOn(app.ui, 'render');
+    const update = vi.spyOn(app.ui, 'updateMotion');
+    const seen = [label.textContent];
+    for (let i = 0; i < 120; i += 1) {
+      const before = app.lastWreckAlert;
+      runFrames(1);
+      app.lastWreckAlert = before;
+      expect(label.textContent).toBe(app.trains[0]!.motion ?? 'running');
+      if (label.textContent !== seen.at(-1)) seen.push(label.textContent);
+    }
+    expect(seen).toEqual(['running', 'derailing', 'toppled']);
+    expect(badge.classList.contains('hidden')).toBe(false);
+    expect(render).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(slider.isConnected).toBe(true);
+  });
+});
+
+describe('F while placing over stacked track', () => {
+  const pressF = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' }));
+
+  async function aimAt(typeId: string, x: number, z: number): Promise<void> {
+    await app.commit(
+      replaceLayout(app.workspace, {
+        ...emptyLayout('Stacked'),
+        pieces: [
+          makePlacedPiece('straight_long', { id: 'low', x: 0, y: 0 }),
+          makePlacedPiece('straight_long', { id: 'high', x: 0, y: 0, z: 64 }),
+        ],
+      }),
+      true,
+    );
+    app.placingTypeId = typeId;
+    createEditor3D(app).hoverPlace(x, 2, z);
+  }
+
+  it.each([64, 0])('keeps a straight at the %i mm joint it was aimed at', async (z) => {
+    await aimAt('straight_long', 218, z);
+    expect(app.ghost).toMatchObject({ flipped: false, z });
+    pressF();
+    expect(app.ghost).toMatchObject({ flipped: true, z });
+    expect(app.snapOk).toBe(true);
+  });
+
+  it('keeps a ramp at the upper joint when its own height changes', async () => {
+    await aimAt('ramp_ascending', 218, 64);
+    const before = app.ghost!;
+    expect(before.z).toBe(64);
+    pressF();
+    // Its high end is now at the joint, so the ramp itself is at table height.
+    expect(app.ghost).toMatchObject({ flipped: true, z: 0 });
+    pressF();
+    expect(app.ghost).toMatchObject({ flipped: false, z: 64 });
+  });
+
+  it('forgets the height aimed at in 3D after a switch to 2D', async () => {
+    app.setView(true);
+    await aimAt('straight_long', 218, 64);
+    expect(app.ghost).toMatchObject({ z: 64 });
+    app.setView(false);
+    pressF();
+    // The same joint a 2D pointer at this spot picks.
+    expect(app.ghost).toMatchObject({ flipped: true, z: 0 });
+  });
+});
+
 describe('status line', () => {
   const overuse = () => {
     setCollection(setQuantity(app.workspace.collection, 'straight_long', 0));
   };
 
   async function wreck(): Promise<void> {
-    await app.commit(
-      replaceLayout(app.workspace, {
-        ...emptyLayout('Dead end'),
-        pieces: [makePlacedPiece('straight_long', { x: 0, y: 0 })],
-      }),
-      true,
-    );
+    await loadDeadEnd();
     runFrames(80);
   }
 
