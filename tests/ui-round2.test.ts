@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defaultCollection, quantityOf } from '../src/layout/collection';
 import { buildOvalLayout } from '../src/layout/samples';
 import { makePlacedPiece } from '../src/layout/piece';
@@ -13,7 +13,7 @@ import {
   unmatchedPasteText,
 } from '../src/ui/collection-model';
 import { runSuggestions } from '../src/ui/suggest-view';
-import { validateEditorLayout } from '../src/ui/validation';
+import { createLayoutValidator, validateEditorLayout } from '../src/ui/validation';
 import { wreckAlert } from '../src/ui/wreck-alerts';
 import { createWorkspace } from '../src/layout/document';
 import { createTrainsOnLayout } from '../src/train/follower';
@@ -115,6 +115,20 @@ describe('validation overlay issues', () => {
     const issues = validateEditorLayout(layout, collection);
     expect(issues.some((issue) => issue.code === 'open')).toBe(true);
     expect(issues.some((issue) => issue.code === 'shortfall')).toBe(true);
+  });
+
+  it('validates again only when the layout or collection changes', () => {
+    const check = vi.fn(validateEditorLayout);
+    const validate = createLayoutValidator(check);
+    const layout = buildOvalLayout();
+    const collection = defaultCollection();
+    const first = validate(layout, collection);
+    expect(validate(layout, collection)).toBe(first);
+    expect(check).toHaveBeenCalledTimes(1);
+    validate({ ...layout, pieces: layout.pieces.slice(1) }, collection);
+    expect(check).toHaveBeenCalledTimes(2);
+    validate(layout, { ...collection });
+    expect(check).toHaveBeenCalledTimes(3);
   });
 
   it('flags a piece outside the table', () => {
