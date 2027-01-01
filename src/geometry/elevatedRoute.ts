@@ -1,7 +1,7 @@
 import { geometryOf } from '../catalog/geometry';
-import { routeLength, sampleRoute } from '../geometry/paths';
-import { connectorLift, transformSegments, worldZ } from '../geometry/pose';
-import { profileHeight, profilePitch, type SideProfile } from '../geometry/profile';
+import { routeLength, sampleRoute } from './paths';
+import { connectorLift, transformSegments, worldZ } from './pose';
+import { profileHeight, profilePitch, type SideProfile } from './profile';
 import { routeProfile } from '../layout/elevation';
 import type { PathSeg, RouteDef } from '../catalog/types';
 import type { PlacedPiece } from '../layout/types';

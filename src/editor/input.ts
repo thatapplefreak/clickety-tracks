@@ -1,6 +1,5 @@
-import { deletePiece, toggleSwitch, updatePiece } from '../commands/workspace';
+import { deletePiece, dropPiece, toggleSwitch, updatePiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
-import { rebuildConnections } from '../layout/connections';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { isPressable, isTypingTarget } from './dom';
@@ -9,7 +8,16 @@ import { isDrag, pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/ge
 import { snapRotation } from '../ui/train-speed';
 import { dragPiece } from './drag';
 import { ghostTarget } from './ghost';
-import { placeObjectAt } from './objects';
+import {
+  deleteSelectedObject,
+  dragObject,
+  duplicateSelectedObject,
+  placeObjectAt,
+  rotateSelectedObject,
+  selectedObject,
+  twistObject,
+} from './objects';
+import { pickAt } from './pick';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
 
 const PREVENT_DEFAULT = new Set<ShortcutId>(['play', 'undo', 'redo']);
@@ -46,7 +54,7 @@ function runShortcut(
             rotation: piece.rotation + ROTATE_STEP,
           }),
         );
-      }
+      } else rotateSelectedObject(app, ROTATE_STEP);
       break;
     case 'flip':
       if (app.ghost) {
@@ -57,9 +65,15 @@ function runShortcut(
       } else if (piece) void app.flipSelected();
       break;
     case 'delete':
-      if (!piece) break;
+      if (!piece) {
+        deleteSelectedObject(app);
+        break;
+      }
       app.pushUndo();
       void app.commit(deletePiece(app.workspace, piece.id));
+      break;
+    case 'duplicate':
+      duplicateSelectedObject(app);
       break;
     case 'cancel': {
       const placing = app.placingTypeId !== null || app.placingObjectId !== null;
@@ -90,6 +104,10 @@ export function bindInput(app: EditorRuntime): void {
   });
   /** Where the press that may become a drag began. */
   let pressedAt = { x: 0, y: 0 };
+  /** A press on empty table clears the selection on release, unless it starts a pinch. */
+  let deselectOnRelease = false;
+  /** What was being dragged when a pinch took over. Its undo entry is already there. */
+  let pinchedDragId: string | null = null;
 
   app.ui.canvas.addEventListener('pointerdown', (event) => {
     app.ui.canvas.setPointerCapture(event.pointerId);
@@ -98,6 +116,8 @@ export function bindInput(app: EditorRuntime): void {
       const [a, b] = [...app.pointers.values()];
       const sample = pinchSample(a!, b!);
       app.pinch = { distance: sample.distance, angle: sample.angle };
+      pinchedDragId = app.dragging?.moved ? app.dragging.id : null;
+      deselectOnRelease = false;
       app.dragging = null;
       app.panning = null;
       return;
@@ -125,8 +145,15 @@ export function bindInput(app: EditorRuntime): void {
       }
       return;
     }
-    const hit = app.scene.hitPiece(app.layout(), world.x, world.y);
-    if (hit) {
+    const picked = pickAt(app.layout(), world.x, world.y);
+    if (picked && 'object' in picked) {
+      const { id, x, y, z } = picked.object;
+      app.selectedId = id;
+      pressedAt = canvasPoint(event);
+      app.dragging = { id, dx: x - world.x, dy: y - world.y, z };
+      app.drawUi();
+    } else if (picked) {
+      const hit = picked.piece;
       app.selectedId = hit.id;
       if (hit.geometry.switchable && event.detail >= 2) {
         app.pushUndo();
@@ -137,9 +164,8 @@ export function bindInput(app: EditorRuntime): void {
       app.dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y, z: hit.z };
       app.drawUi();
     } else {
-      app.selectedId = null;
+      deselectOnRelease = true;
       app.panning = { x: event.clientX, y: event.clientY };
-      app.drawUi();
     }
   });
 
@@ -158,9 +184,13 @@ export function bindInput(app: EditorRuntime): void {
       const turn = pinchRotateDelta(app.pinch.angle, sample.angle);
       if (app.selectedId && Math.abs(turn) > 0.02) {
         const piece = app.selectedPiece();
-        if (piece) {
-          if (!app.pinchRotated) app.pushUndo();
+        const object = selectedObject(app);
+        if (piece || object) {
+          if (!app.pinchRotated && !pinchedDragId) app.pushUndo();
           app.pinchRotated = true;
+        }
+        if (object) twistObject(app, object, turn);
+        if (piece) {
           app.workspace = replaceActiveLayout(app.workspace, {
             ...app.layout(),
             pieces: app
@@ -193,15 +223,11 @@ export function bindInput(app: EditorRuntime): void {
       app.pushUndo();
       app.dragging.moved = true;
     }
+    const to = { x: world.x + app.dragging.dx, y: world.y + app.dragging.dy };
+    if (dragObject(app, app.dragging.id, to.x, to.y)) return;
     app.workspace = replaceActiveLayout(app.workspace, {
       ...app.layout(),
-      pieces: dragPiece(
-        app.layout(),
-        app.dragging.id,
-        world.x + app.dragging.dx,
-        world.y + app.dragging.dy,
-        app.dragging.z,
-      ),
+      pieces: dragPiece(app.layout(), app.dragging.id, to.x, to.y, app.dragging.z),
     });
   });
 
@@ -210,6 +236,11 @@ export function bindInput(app: EditorRuntime): void {
     if (app.pointers.size < 2) app.pinch = null;
     if (app.pinchRotated && app.selectedId) {
       const piece = app.selectedPiece();
+      const object = selectedObject(app);
+      if (object) {
+        twistObject(app, object, snapRotation(object.rotation) - object.rotation);
+        void app.commit(app.workspace);
+      }
       if (piece) {
         void app.commit(
           updatePiece(app.workspace, app.selectedId, {
@@ -217,16 +248,17 @@ export function bindInput(app: EditorRuntime): void {
           }),
         );
       }
-      app.pinchRotated = false;
+    } else {
+      const droppedId = app.dragging?.moved ? app.dragging.id : pinchedDragId;
+      if (droppedId) void app.commit(dropPiece(app.workspace, droppedId));
     }
-    if (app.dragging?.moved) {
-      void app.commit(
-        replaceActiveLayout(app.workspace, {
-          ...app.layout(),
-          connections: rebuildConnections(app.layout().pieces),
-        }),
-      );
+    if (deselectOnRelease && event.type === 'pointerup') {
+      app.selectedId = null;
+      app.drawUi();
     }
+    deselectOnRelease = false;
+    pinchedDragId = null;
+    app.pinchRotated = false;
     app.dragging = null;
     app.panning = null;
   };
@@ -259,13 +291,15 @@ export function bindInput(app: EditorRuntime): void {
     // Space presses a focused button or link.
     if (shortcut === 'play' && isPressable(event.target)) return;
     if (PREVENT_DEFAULT.has(shortcut)) event.preventDefault();
+    // Holding the key would fill the table and push older steps out of the undo history.
+    if (shortcut === 'duplicate' && event.repeat) return;
     runShortcut(app, shortcut, event.target);
   });
 
   // The stage also changes size when a panel opens or the toolbar wraps.
   const resize = (): void => {
     app.scene.refitOnResize(app.layout());
-    app.scene3d.resize();
+    app.scene3d?.resize();
   };
   if (typeof ResizeObserver === 'undefined') {
     window.addEventListener('resize', resize);

@@ -6,7 +6,7 @@ import {
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
 import { layoutToThree } from './coords';
-import type { ElevatedSample } from './elevation';
+import type { ElevatedSample } from '../geometry/elevatedRoute';
 import { GROOVE, PEG, SOCKET, WOOD } from './materials';
 import { trackProfile, type ProfilePoint } from './profile';
 import { GRAIN_LENGTH_MM, GRAIN_WIDTH_MM } from './woodTexture';

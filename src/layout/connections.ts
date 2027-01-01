@@ -11,7 +11,7 @@ import type { Connection, Layout, PlacedPiece } from './types';
 
 const CELL_MM = 40;
 /** Ends at least this far apart in height are on different levels. */
-const LEVEL_GAP_MM = 8;
+export const LEVEL_GAP_MM = 8;
 
 export function gendersMate(a: WorldConnector, b: WorldConnector): boolean {
   return a.gender !== b.gender;
@@ -94,11 +94,36 @@ function nearby(
   return found;
 }
 
-export function rebuildConnections(pieces: PlacedPiece[]): Connection[] {
+/**
+ * Join every pair of ends that meet. Joints in `keep` that still hold are kept first, so
+ * a piece laid over joined track, such as a tunnel, cannot take one end of a joint and
+ * leave the other open.
+ */
+export function rebuildConnections(
+  pieces: PlacedPiece[],
+  keep: Connection[] = [],
+): Connection[] {
   const connectors = allWorldConnectors(pieces);
   const index = indexConnectors(connectors);
   const used = new Set<string>();
   const connections: Connection[] = [];
+
+  if (keep.length > 0) {
+    const byKey = new Map(
+      connectors.map((item) => [connectorKey(item.pieceId, item.connectorId), item]),
+    );
+    for (const joint of keep) {
+      const aKey = connectorKey(joint.aPieceId, joint.aConnectorId);
+      const bKey = connectorKey(joint.bPieceId, joint.bConnectorId);
+      const a = byKey.get(aKey);
+      const b = byKey.get(bKey);
+      if (!a || !b || used.has(aKey) || used.has(bKey) || !connectorsMate(a, b)) continue;
+      const gap = connectorGap(a, b);
+      connections.push({ ...joint, flexMm: gap.distanceMm, flexRad: gap.headingRad });
+      used.add(aKey);
+      used.add(bKey);
+    }
+  }
 
   for (const a of connectors) {
     const aKey = connectorKey(a.pieceId, a.connectorId);
@@ -168,7 +193,10 @@ export function validateConnections(layout: Layout): string[] {
 }
 
 export function withRebuiltConnections(layout: Layout): Layout {
-  return { ...layout, connections: rebuildConnections(layout.pieces) };
+  return {
+    ...layout,
+    connections: rebuildConnections(layout.pieces, layout.connections),
+  };
 }
 
 export function findConnection(

@@ -5,7 +5,7 @@ import { geometryOf } from '../src/catalog/geometry';
 import { worldConnectors } from '../src/geometry/pose';
 import { makePlacedPiece } from '../src/layout/piece';
 import { layoutToThree } from '../src/render3d/coords';
-import type { ElevatedSample } from '../src/render3d/elevation';
+import type { ElevatedSample } from '../src/geometry/elevatedRoute';
 import { EDGE_BEVEL_MM, trackProfile } from '../src/render3d/profile';
 import { sweepTrack } from '../src/render3d/sweep';
 import {

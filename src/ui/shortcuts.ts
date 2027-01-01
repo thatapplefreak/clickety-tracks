@@ -3,6 +3,7 @@ export type ShortcutId =
   | 'flip'
   | 'switch'
   | 'delete'
+  | 'duplicate'
   | 'cancel'
   | 'play'
   | 'view2d'
@@ -54,7 +55,7 @@ export const SHORTCUTS: ShortcutRow[] = [
     id: 'rotate',
     group: 'Build',
     keys: [['R']],
-    action: 'Rotate the piece 45°',
+    action: 'Rotate the piece or object 45°',
     matches: plain('r'),
   },
   {
@@ -75,14 +76,21 @@ export const SHORTCUTS: ShortcutRow[] = [
     id: 'delete',
     group: 'Build',
     keys: [['Delete'], ['Backspace']],
-    action: 'Remove the selected piece',
+    action: 'Remove the selected piece or object',
     matches: plain('delete', 'backspace'),
+  },
+  {
+    id: 'duplicate',
+    group: 'Build',
+    keys: [['D']],
+    action: 'Duplicate the selected table object',
+    matches: plain('d'),
   },
   {
     id: 'cancel',
     group: 'Build',
     keys: [['Esc']],
-    action: 'Stop placing a piece',
+    action: 'Stop placing a piece or object',
     matches: plain('escape'),
   },
   {
@@ -135,10 +143,11 @@ export const SHORTCUTS: ShortcutRow[] = [
 /** Pointer controls on the 2D table, listed under the keys in the help panel. */
 export const POINTER_HELP: { input: string; action: string }[] = [
   { input: 'Drag a piece', action: 'Move it and snap it to a neighbour' },
+  { input: 'Drag a table object', action: 'Move it' },
   { input: 'Double-click a switch', action: 'Toggle it' },
   { input: 'Drag empty table', action: 'Pan (or Shift+drag anywhere)' },
   { input: 'Wheel or pinch', action: 'Zoom' },
-  { input: 'Two-finger twist', action: 'Rotate the selected piece' },
+  { input: 'Two-finger twist', action: 'Rotate the selected piece or object' },
   { input: 'Click a toppled train', action: 'Put it back on the track' },
 ];
 

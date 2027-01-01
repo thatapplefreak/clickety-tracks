@@ -1,7 +1,13 @@
 import { OBJECT_PRESETS } from '../layout/objects';
 import { trainStatus } from '../train/roster';
 import { safeRunningToggle, trainOptionControls, uncoupleButton } from './train-options';
-import type { Layout, PlacedPiece, TrainState, WorkspaceDocument } from '../layout/types';
+import type {
+  Layout,
+  PlacedPiece,
+  SceneObject,
+  TrainState,
+  WorkspaceDocument,
+} from '../layout/types';
 import { clear, el } from '../editor/dom';
 import { confirmDialog, promptDialog } from './dialogs';
 import { PALETTE_CATEGORIES, paletteRows, type PaletteQuery } from './palette-model';
@@ -28,9 +34,12 @@ export interface ShellState {
   workspace: WorkspaceDocument;
   layout: Layout;
   selected: PlacedPiece | null;
+  selectedObject: SceneObject | null;
   placingTypeId: string | null;
   placingObjectId: string | null;
   view3d: boolean;
+  /** The 3D view's code is on its way. */
+  loading3d: boolean;
   playing: boolean;
   speedMmS: number;
   trains: TrainState[];
@@ -115,7 +124,12 @@ export function mountShell(root: HTMLElement): EditorDom {
     class: 'view3d-slot hidden',
     'data-view3d-slot': '',
   });
-  view3dSlot.append(canvas3d);
+  const view3dLoading = el(
+    'p',
+    { class: 'view3d-loading hidden', 'data-view3d-loading': '', role: 'status' },
+    'Loading 3D view…',
+  );
+  view3dSlot.append(canvas3d, view3dLoading);
 
   const fileInput = el('input', {
     type: 'file',
@@ -196,7 +210,6 @@ export function mountShell(root: HTMLElement): EditorDom {
     'More',
     'more',
     [
-      button('close', 'Close loop'),
       button('open-sets', 'Load a set'),
       button('open-collection', 'Collection'),
       button('open-suggest', 'Suggest'),
@@ -321,6 +334,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     id: 'inspect-panel',
     'aria-label': 'Inspector and collection',
   });
+  const selectedHeading = el('h2', {}, 'Selected piece');
   const inspector = el('div', { class: 'inspector-actions', 'data-inspector': '' });
   const trainsBox = el('div', { 'data-trains': '' });
   const usage = el('div', { class: 'usage', 'data-usage': '' });
@@ -349,7 +363,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('apply-table', 'Apply size'),
   );
   right.append(
-    el('h2', {}, 'Selected piece'),
+    selectedHeading,
     inspector,
     el('h2', {}, 'Trains'),
     trainsBox,
@@ -556,7 +570,14 @@ export function mountShell(root: HTMLElement): EditorDom {
   function render(state: ShellState): void {
     renderLayouts(layoutSelect, state.workspace);
     renderPalette(palette, state);
+    selectedHeading.textContent = state.selectedObject
+      ? 'Selected object'
+      : 'Selected piece';
     renderInspector(inspector, state);
+    for (const choice of objects.querySelectorAll<HTMLButtonElement>('[data-object]')) {
+      const placing = choice.dataset.object === state.placingObjectId;
+      choice.setAttribute('aria-pressed', String(placing));
+    }
     renderTrains(trainsBox, state);
     renderUsage(usage, state);
     renderProducts(productList, state);
@@ -573,6 +594,8 @@ export function mountShell(root: HTMLElement): EditorDom {
     depthInput.value = String(state.layout.table.depthMm);
     canvas.classList.toggle('hidden', state.view3d);
     view3dSlot.classList.toggle('hidden', !state.view3d);
+    view3dSlot.setAttribute('aria-busy', String(state.loading3d));
+    view3dLoading.classList.toggle('hidden', !state.loading3d);
     const view2dBtn = top.querySelector<HTMLButtonElement>('[data-action="view2d"]');
     const view3dBtn = top.querySelector<HTMLButtonElement>('[data-action="view3d"]');
     view2dBtn?.setAttribute('aria-pressed', state.view3d ? 'false' : 'true');
@@ -727,8 +750,17 @@ function renderPalette(host: HTMLElement, state: ShellState): void {
 
 function renderInspector(host: HTMLElement, state: ShellState): void {
   clear(host);
+  if (state.selectedObject) {
+    host.append(
+      el('p', {}, state.selectedObject.name),
+      button('rotate', 'Rotate 45°'),
+      button('duplicate-object', 'Duplicate object'),
+      button('delete', 'Delete object', { class: 'danger' }),
+    );
+    return;
+  }
   if (!state.selected) {
-    host.append(el('p', { class: 'muted' }, 'Select a piece on the table.'));
+    host.append(el('p', { class: 'muted' }, 'Select a piece or an object on the table.'));
     return;
   }
   host.append(

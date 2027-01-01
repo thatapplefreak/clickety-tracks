@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { TRACK_HEIGHT_MM } from '../catalog/dimensions';
 import { consistPoses, type PathHistory } from '../train/follower';
 import type { Layout, PlacedPiece, TrainState } from '../layout/types';
 import { isDrag } from '../ui/gestures';
@@ -20,7 +21,7 @@ import {
   selectMaterial,
 } from './materials';
 import {
-  hitPiece,
+  hitItem,
   hitPlane,
   hitTable,
   hitWreckedVehicle,
@@ -32,6 +33,7 @@ import {
   type PieceHit,
   type PlacementPoint,
 } from './picking';
+import { objectAt } from '../layout/objects';
 import { createSceneObject, disposeSceneryModels } from './scenery';
 import { createStructure, disposeStructures } from './structures';
 import { createFloor, createTable, disposeTable, setFloorReach } from './table';
@@ -101,6 +103,9 @@ export class TrackView3D {
   readonly controls: OrbitControls;
   /** One mesh per piece part, for picking only. `batchRoot` draws the same meshes. */
   private readonly trackRoot = new THREE.Group();
+  /** The same for table objects. */
+  private readonly objectRoot = new THREE.Group();
+  private readonly pickRoot = new THREE.Group();
   private readonly batchRoot = new THREE.Group();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
@@ -160,11 +165,12 @@ export class TrackView3D {
     };
     this.scene.fog = new THREE.Fog(BACKGROUND, 3000, 9000);
     // Hidden meshes still answer to the raycaster.
-    this.trackRoot.visible = false;
-    this.trackRoot.matrixWorldAutoUpdate = false;
+    this.pickRoot.add(this.trackRoot, this.objectRoot);
+    this.pickRoot.visible = false;
+    this.pickRoot.matrixWorldAutoUpdate = false;
     this.scene.add(
       this.tableRoot,
-      this.trackRoot,
+      this.pickRoot,
       this.batchRoot,
       this.ghostRoot,
       this.trainRoot,
@@ -279,7 +285,7 @@ export class TrackView3D {
     if (this.table) disposeTable(this.table.mesh, this.table.floor);
     clearBatches(this.batchRoot);
     syncVehicleMeshes(this.trainRoot, []);
-    for (const root of [this.tableRoot, this.trackRoot, this.ghostRoot]) root.clear();
+    for (const root of [this.tableRoot, this.pickRoot, this.ghostRoot]) root.clear();
     this.ghostMaterials.snapped.dispose();
     this.ghostMaterials.loose.dispose();
     // Shared by all views. Three.js uploads them again if another view still draws.
@@ -340,7 +346,11 @@ export class TrackView3D {
     this.syncTable(layout);
     this.trackRoot.clear();
     const decor = new THREE.Group();
-    for (const object of layout.objects) decor.add(createSceneObject(object));
+    this.objectRoot.clear();
+    for (const object of layout.objects) {
+      const material = object.id === selectedId ? selectMaterial : paintMaterial;
+      this.objectRoot.add(createSceneObject(object, material));
+    }
     for (const piece of layout.pieces) {
       const material = piece.id === selectedId ? selectMaterial : paintMaterial;
       this.trackRoot.add(pieceGroup(piece, layout.pieces, material));
@@ -353,7 +363,7 @@ export class TrackView3D {
       decor.add(shade);
     }
     clearBatches(this.batchRoot);
-    this.batchRoot.add(...batchMeshes(decor), ...batchMeshes(this.trackRoot));
+    this.batchRoot.add(...batchMeshes(decor), ...batchMeshes(this.pickRoot));
     this.redrawShadows();
   }
 
@@ -444,7 +454,7 @@ export class TrackView3D {
           this.controls.enabled = false;
           return;
         }
-        const wreck = hitWreckedVehicle(this.camera, ndc, this.trainRoot, this.trackRoot);
+        const wreck = hitWreckedVehicle(this.camera, ndc, this.trainRoot, this.pickRoot);
         if (wreck && editor.rerailAt(wreck.x, wreck.y)) {
           event.preventDefault();
           return;
@@ -458,7 +468,7 @@ export class TrackView3D {
           this.controls.enabled = false;
           return;
         }
-        const grab = this.grabPiece(ndc, table);
+        const grab = this.grab(ndc, table);
         if (grab) {
           editor.select(grab.id);
           editor.beginDrag(grab.id, grab.x, grab.y);
@@ -518,16 +528,26 @@ export class TrackView3D {
   }
 
   /**
-   * Piece under the pointer and the point it was grabbed at. The drag stays in the
+   * Piece or object under the pointer and the point it was grabbed at. The drag stays in the
    * horizontal plane through that point, so ramps, risers, and bridges, whose decks
    * sit above their own `z`, follow the pointer too.
    */
-  private grabPiece(ndc: THREE.Vector2, table: LayoutHit | null): PieceHit | null {
-    const hit = hitPiece(this.camera, ndc, this.trackRoot);
-    if (hit) return hit;
+  private grab(ndc: THREE.Vector2, table: LayoutHit | null): PieceHit | null {
+    const hit = hitItem(this.camera, ndc, this.pickRoot);
+    if (hit) {
+      // Track on the table that shows through an object, such as under a shed's arch,
+      // belongs to the object, as in 2D.
+      const over =
+        this.layout && hit.z <= TRACK_HEIGHT_MM + 1
+          ? objectAt(this.layout, hit.x, hit.y)
+          : null;
+      return over ? { ...hit, id: over.id } : hit;
+    }
+    if (!table || !this.layout) return null;
     const near =
-      table && this.layout ? nearestPiece(this.layout, table.x, table.y) : null;
-    return near && table ? { id: near.id, x: table.x, y: table.y, z: 0 } : null;
+      objectAt(this.layout, table.x, table.y) ??
+      nearestPiece(this.layout, table.x, table.y);
+    return near ? { id: near.id, x: table.x, y: table.y, z: 0 } : null;
   }
 }
 

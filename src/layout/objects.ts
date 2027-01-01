@@ -1,3 +1,7 @@
+import { TRACK_WIDTH_MM } from '../catalog/dimensions';
+import { geometryOf } from '../catalog/geometry';
+import { sampleCenterline } from '../geometry/paths';
+import { transformSegments } from '../geometry/pose';
 import { newId } from './ids';
 import type { Layout, SceneObject } from './types';
 
@@ -224,8 +228,197 @@ export function placeObject(
   };
 }
 
+/** Object to place: preset id, then the middle of it in millimetres. */
+export type SceneryRow = [preset: ObjectModel, x: number, y: number];
+
+export function addScenery(layout: Layout, rows: SceneryRow[]): Layout {
+  const { revision } = layout;
+  const placed = rows.reduce(
+    (current, [preset, x, y]) => placeObject(current, preset, x, y),
+    layout,
+  );
+  return { ...placed, revision };
+}
+
 export function insideTable(layout: Layout, x: number, y: number): boolean {
   return (
     Math.abs(x) <= layout.table.widthMm / 2 && Math.abs(y) <= layout.table.depthMm / 2
+  );
+}
+
+/** Gap left between an object and its copy, millimetres. */
+const COPY_GAP_MM = 10;
+
+function withObjects(layout: Layout, objects: SceneObject[]): Layout {
+  return { ...layout, revision: layout.revision + 1, objects };
+}
+
+function objectById(layout: Layout, objectId: string): SceneObject {
+  const object = layout.objects.find((item) => item.id === objectId);
+  if (!object) throw new Error('Object not found');
+  return object;
+}
+
+function replaceObject(layout: Layout, next: SceneObject): Layout {
+  return withObjects(
+    layout,
+    layout.objects.map((item) => (item.id === next.id ? next : item)),
+  );
+}
+
+/** Move an object. Its middle has to stay on the table. */
+export function moveObject(
+  layout: Layout,
+  objectId: string,
+  x: number,
+  y: number,
+): Layout {
+  const object = objectById(layout, objectId);
+  if (!insideTable(layout, x, y)) throw new Error('Object is outside the table');
+  return replaceObject(layout, { ...object, x, y });
+}
+
+/** Set the angle of an object in radians, counter-clockwise from its first position. */
+export function setObjectRotation(
+  layout: Layout,
+  objectId: string,
+  rotation: number,
+): Layout {
+  const turn = Math.PI * 2;
+  return replaceObject(layout, {
+    ...objectById(layout, objectId),
+    rotation: ((rotation % turn) + turn) % turn,
+  });
+}
+
+export function removeObject(layout: Layout, objectId: string): Layout {
+  objectById(layout, objectId);
+  return withObjects(
+    layout,
+    layout.objects.filter((item) => item.id !== objectId),
+  );
+}
+
+/**
+ * Copy an object to the first free spot beside it. With no free spot, the copy only has
+ * to be on the table. The copy is the last object of the returned layout.
+ */
+export function duplicateObject(layout: Layout, objectId: string): Layout {
+  const source = objectById(layout, objectId);
+  const { widthMm, depthMm } = presetOf(source);
+  const along = widthMm + COPY_GAP_MM;
+  const across = depthMm + COPY_GAP_MM;
+  const cos = Math.cos(source.rotation);
+  const sin = Math.sin(source.rotation);
+  const spots = [
+    [along, 0],
+    [-along, 0],
+    [0, -across],
+    [0, across],
+  ].map(([dx, dy]) => ({
+    ...source,
+    x: source.x + dx! * cos - dy! * sin,
+    y: source.y + dx! * sin + dy! * cos,
+  }));
+  const copy =
+    spots.find(
+      (spot) =>
+        footprint(spot).every((corner) => insideTable(layout, corner.x, corner.y)) &&
+        !coversTrack(layout, spot) &&
+        !layout.objects.some((other) => objectsOverlap(spot, other)),
+    ) ??
+    spots.find((spot) => insideTable(layout, spot.x, spot.y)) ??
+    source;
+  return withObjects(layout, [...layout.objects, { ...copy, id: newId('obj') }]);
+}
+
+/** Nearest point of the table, so a dragged object cannot leave it. */
+export function clampToTable(
+  layout: Layout,
+  x: number,
+  y: number,
+): { x: number; y: number } {
+  const halfWidth = layout.table.widthMm / 2;
+  const halfDepth = layout.table.depthMm / 2;
+  return {
+    x: Math.min(halfWidth, Math.max(-halfWidth, x)),
+    y: Math.min(halfDepth, Math.max(-halfDepth, y)),
+  };
+}
+
+/** Corners of the ground an object covers. */
+export function footprint(object: SceneObject): { x: number; y: number }[] {
+  const { widthMm, depthMm } = presetOf(object);
+  const cos = Math.cos(object.rotation);
+  const sin = Math.sin(object.rotation);
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([sx, sy]) => {
+    const dx = (sx! * widthMm) / 2;
+    const dy = (sy! * depthMm) / 2;
+    return { x: object.x + dx * cos - dy * sin, y: object.y + dx * sin + dy * cos };
+  });
+}
+
+/** Distance from a point to the ground an object covers. 0 when it is on it. */
+function distanceToObject(object: SceneObject, x: number, y: number): number {
+  const { widthMm, depthMm } = presetOf(object);
+  const cos = Math.cos(object.rotation);
+  const sin = Math.sin(object.rotation);
+  const dx = x - object.x;
+  const dy = y - object.y;
+  return Math.hypot(
+    Math.max(0, Math.abs(dx * cos + dy * sin) - widthMm / 2),
+    Math.max(0, Math.abs(dy * cos - dx * sin) - depthMm / 2),
+  );
+}
+
+/** Whether two objects stand on some of the same ground. */
+export function objectsOverlap(a: SceneObject, b: SceneObject): boolean {
+  const corners = [footprint(a), footprint(b)];
+  // Two rectangles are apart when they are apart along a side of either one.
+  return [a.rotation, b.rotation]
+    .flatMap((angle) => [angle, angle + Math.PI / 2])
+    .every((angle) => {
+      const [first, second] = corners.map((points) => {
+        const along = points.map(
+          (point) => point.x * Math.cos(angle) + point.y * Math.sin(angle),
+        );
+        return { min: Math.min(...along), max: Math.max(...along) };
+      });
+      return first!.min < second!.max && second!.min < first!.max;
+    });
+}
+
+/** Whether an object stands within `marginMm` of any track, at any height. */
+export function coversTrack(layout: Layout, object: SceneObject, marginMm = 0): boolean {
+  const reach = TRACK_WIDTH_MM / 2 + marginMm;
+  return layout.pieces.some((piece) =>
+    geometryOf(piece).routes.some((route) =>
+      sampleCenterline(transformSegments(piece, route.segments), 8).some(
+        (point) => distanceToObject(object, point.x, point.y) < reach,
+      ),
+    ),
+  );
+}
+
+/** Objects from back to front as seen from above: a small one is on top of a large one. */
+export function objectsBackToFront(layout: Layout): SceneObject[] {
+  const area = (object: SceneObject): number => {
+    const { widthMm, depthMm } = presetOf(object);
+    return widthMm * depthMm;
+  };
+  return [...layout.objects].sort((a, b) => area(b) - area(a));
+}
+
+/** The front object over a point of the table, as seen from above. */
+export function objectAt(layout: Layout, x: number, y: number): SceneObject | null {
+  return (
+    objectsBackToFront(layout)
+      .reverse()
+      .find((object) => distanceToObject(object, x, y) === 0) ?? null
   );
 }

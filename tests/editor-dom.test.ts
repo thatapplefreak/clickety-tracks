@@ -22,8 +22,13 @@ vi.mock('../src/editor/scene', () => ({
     render(): void {}
   },
 }));
+const view3d = vi.hoisted(() => ({ built: 0, broken: false }));
 vi.mock('../src/editor/scene3d', () => ({
   TrackScene3D: class {
+    constructor() {
+      if (view3d.broken) throw new Error('No 3D here');
+      view3d.built += 1;
+    }
     fitLayout(): void {}
     resize(): void {}
     render(): void {}
@@ -75,6 +80,7 @@ function setCollection(collection: Collection): void {
 
 beforeEach(async () => {
   localStorage.clear();
+  Object.assign(view3d, { built: 0, broken: false });
   savePrefs({ ...DEFAULT_PREFS, dismissedOnboarding: true });
   frames = [];
   clock = performance.now();
@@ -91,10 +97,74 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The 3D view, once its code has loaded. */
+function loaded3d(): Promise<NonNullable<EditorRuntime['scene3d']>> {
+  return vi.waitFor(() => {
+    if (!app.scene3d) throw new Error('The 3D view has not loaded');
+    return app.scene3d;
+  });
+}
+
+describe('loading the 3D view', () => {
+  const pressed = (action: string) =>
+    find(`[data-action="${action}"]`).getAttribute('aria-pressed');
+  const loadingHidden = () => find('[data-view3d-loading]').classList.contains('hidden');
+
+  it('waits until 3D is first opened, and shows that it is loading', async () => {
+    runFrames(3);
+    await app.commit(app.workspace, true);
+    expect(app.scene3d).toBeNull();
+    expect(loadingHidden()).toBe(true);
+
+    click('view3d');
+    expect(pressed('view3d')).toBe('true');
+    expect(loadingHidden()).toBe(false);
+    expect(app.ui.view3dSlot.getAttribute('aria-busy')).toBe('true');
+    // The trains keep running meanwhile.
+    runFrames(3);
+
+    const render = vi.spyOn(await loaded3d(), 'render');
+    await vi.waitFor(() => expect(loadingHidden()).toBe(true));
+    expect(app.ui.view3dSlot.getAttribute('aria-busy')).toBe('false');
+    runFrames(1);
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds one view when 3D is pressed again, and stays in 2D if asked', async () => {
+    click('view3d');
+    click('view2d');
+    click('view3d');
+    click('view2d');
+    await loaded3d();
+    await vi.waitFor(() => expect(loadingHidden()).toBe(true));
+    expect(pressed('view2d')).toBe('true');
+    click('view3d');
+    expect(loadingHidden()).toBe(true);
+    expect(view3d.built).toBe(1);
+  });
+
+  it('goes back to 2D with a message if it cannot load, then can try again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    view3d.broken = true;
+    click('view3d');
+    await vi.waitFor(() => expect(pressed('view2d')).toBe('true'));
+    expect(app.ui.status.textContent).toMatch(/Could not open the 3D view/);
+    await vi.waitFor(() => expect(loadingHidden()).toBe(true));
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+
+    view3d.broken = false;
+    click('view3d');
+    await loaded3d();
+    expect(pressed('view3d')).toBe('true');
+  });
+});
+
 describe('table size', () => {
   it('fits both views again', async () => {
+    app.setView(true);
     const flat = vi.spyOn(app.scene, 'fitLayout');
-    const deep = vi.spyOn(app.scene3d, 'fitLayout');
+    const deep = vi.spyOn(await loaded3d(), 'fitLayout');
     await app.commit(setTableSize(app.workspace, 3000, 2000), true);
     for (const fit of [flat, deep]) {
       expect(fit).toHaveBeenCalledTimes(1);
@@ -163,6 +233,14 @@ async function loadDeadEnd(): Promise<void> {
 }
 
 describe('button names', () => {
+  it('has no Close loop command, as loops close by themselves', () => {
+    const labels = [...document.querySelectorAll('button')].map((item) =>
+      item.textContent?.trim(),
+    );
+    expect(labels).toContain('Shortcuts');
+    expect(labels).not.toContain('Close loop');
+  });
+
   it('names each clear and delete button for what it removes', () => {
     app.selectedId = app.layout().pieces[0]!.id;
     app.drawUi();

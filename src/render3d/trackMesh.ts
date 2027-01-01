@@ -25,7 +25,7 @@ import {
   sampleElevatedRoute,
   sampleLocalRoute,
   type ElevatedSample,
-} from './elevation';
+} from '../geometry/elevatedRoute';
 import { contactMaterial, paintMaterial, PIER } from './materials';
 import { block, carve, ModelCache, turned, type Part } from './model';
 import {

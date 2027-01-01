@@ -383,7 +383,8 @@ input[type='checkbox'] {
   padding: 4px 12px;
 }
 
-.seg button[aria-pressed='true'] {
+.seg button[aria-pressed='true'],
+.object-row button[aria-pressed='true'] {
   background: #f7f1e6;
   color: #2b241c;
 }
@@ -731,6 +732,16 @@ input[type='checkbox'] {
 .view3d-slot {
   position: absolute;
   inset: 0;
+}
+
+.view3d-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: var(--stage);
+  color: var(--ink);
 }
 
 .issue-overlay {
