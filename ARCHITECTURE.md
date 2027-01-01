@@ -91,7 +91,7 @@ Each frame, `driveTrain` in `src/train/sim.ts` walks the track ahead and picks a
 
 Stations, sheds, stops, trees, and hills can be placed on the table. Placement is refused outside the table bounds, and the table rectangle is drawn in the 2D view.
 
-Pieces and objects share `EditorRuntime.selectedId`. In 2D, `pickAt` in `src/editor/pick.ts` compares the same heights, so an object is picked over track on the table and raised track over an object, as they are drawn. In 3D the nearest mesh under the pointer wins. `src/editor/objects.ts` has the edits, each one undo step.
+Pieces and objects share `EditorRuntime.selectedId`. In 2D, `pickAt` in `src/editor/pick.ts` compares the same heights, so an object is picked over track on the table and raised track over an object, as they are drawn. In 3D the nearest mesh under the pointer wins. `src/editor/objects.ts` has the edits, each one undo step. When the selected item goes, nothing is selected, so a held Delete takes one item.
 
 Trains ignore objects. Tunnels are track pieces, not objects: one laid over joined track leaves the joints as they were, so trains still run through (`rebuildConnections` keeps joints that hold). `validateLayout` does not report the tunnel's own ends or its overlap there (`tunnelsOverTrack`).
 

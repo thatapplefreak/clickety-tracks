@@ -246,6 +246,26 @@ describe('a table object in the editor', () => {
     expect(tree.getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('leaves nothing selected after a piece goes, so Delete takes one piece', async () => {
+    const pieces = ['one', 'two', 'three'].map((id, index) =>
+      makePlacedPiece('straight_long', { id, x: 0, y: 200 + index * 100 }),
+    );
+    await app.commit(replaceLayout(app.workspace, { ...app.layout(), pieces }));
+    click(0, 300);
+    expect(app.selectedId).toBe('two');
+    press('Delete');
+    for (let i = 0; i < 5; i += 1) press('Delete', { repeat: true });
+    press('Backspace');
+    expect(app.layout().pieces.map((piece) => piece.id)).toEqual(['one', 'three']);
+    expect(app.selectedId).toBeNull();
+
+    click(0, 200);
+    button('delete')!.click();
+    expect(app.selectedId).toBeNull();
+    expect(button('delete')).toBeNull();
+    expect(app.layout().pieces.map((piece) => piece.id)).toEqual(['three']);
+  });
+
   it('leaves joints alone when it is dropped on them', async () => {
     await app.commit(placePiece(app.workspace, 'straight_long', 216, 0));
     const { pieces, connections } = app.layout();
