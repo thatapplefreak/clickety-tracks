@@ -242,8 +242,9 @@ export function bindInput(app: EditorRuntime): void {
     }
   });
 
-  window.addEventListener('resize', () => {
+  // The stage also changes size when a panel opens or the toolbar wraps.
+  new ResizeObserver(() => {
     app.scene.resize();
     app.scene3d.resize();
-  });
+  }).observe(app.ui.canvas.parentElement!);
 }
