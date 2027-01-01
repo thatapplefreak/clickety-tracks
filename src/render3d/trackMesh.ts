@@ -292,7 +292,20 @@ export function disposeSupports(root: THREE.Object3D): void {
   }
 }
 
-export function disposeTrackCache(): void {
+/** Free the geometry and materials that all track meshes share. */
+export function disposeTrackResources(): void {
   for (const geometry of geometryCache.values()) geometry.dispose();
   geometryCache.clear();
+  for (const resource of [
+    pegGeometry,
+    neckGeometry,
+    socketGeometry,
+    bumperGeometry,
+    pegMaterial,
+    socketMaterial,
+    bumperMaterial,
+    supportMaterial,
+  ]) {
+    resource.dispose();
+  }
 }

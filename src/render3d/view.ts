@@ -22,6 +22,7 @@ import {
   createSupports,
   createTrackMesh,
   disposeSupports,
+  disposeTrackResources,
   trackBodyMaterial,
 } from './trackMesh';
 import {
@@ -30,7 +31,12 @@ import {
   type ImpactMemory,
   type ViewSimEvent,
 } from './events';
-import { applyConsistPose, applyToppledPose, syncVehicleMeshes } from './trainMesh';
+import {
+  applyConsistPose,
+  applyToppledPose,
+  disposeVehicleGeometry,
+  syncVehicleMeshes,
+} from './trainMesh';
 import { vehiclePitches } from './vehiclePitch';
 
 export interface DrawnTrain {
@@ -53,6 +59,8 @@ export interface TrackView3DEditor {
   /** `z` is the height of the joint aimed at. Without it, the lowest one wins. */
   hoverPlace(x: number, y: number, z?: number): void;
   placeAt(x: number, y: number, z?: number): void;
+  /** Put down the chosen table object. False when none is being placed. */
+  placeObjectAt(x: number, y: number): boolean;
   rerailAt(x: number, y: number): boolean;
 }
 
@@ -85,6 +93,11 @@ export class TrackView3D {
   private fitted = false;
   private fittedLayoutId = '';
   private impacts = new Map<string, ImpactMemory>();
+  private readonly ghostMaterials = {
+    snapped: ghostMaterial(true),
+    loose: ghostMaterial(false),
+  };
+  private readonly listeners = new AbortController();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -171,8 +184,28 @@ export class TrackView3D {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** Free every GPU resource and listener. The view cannot be used afterwards. */
   dispose(): void {
+    this.listeners.abort();
     this.controls.dispose();
+    disposeMeshes(this.tableRoot);
+    disposeSupports(this.trackRoot);
+    syncVehicleMeshes(this.trainRoot, []);
+    for (const root of [this.tableRoot, this.trackRoot, this.ghostRoot]) clearGroup(root);
+    for (const material of [
+      this.bodyMaterial,
+      this.selectedMaterial,
+      this.ghostMaterials.snapped,
+      this.ghostMaterials.loose,
+    ]) {
+      material.dispose();
+    }
+    // Shared by all views. Three.js uploads them again if another view still draws.
+    disposeTrackResources();
+    disposeVehicleGeometry();
+    for (const light of this.scene.children) {
+      if (light instanceof THREE.Light) light.dispose();
+    }
     this.renderer.dispose();
   }
 
@@ -225,7 +258,10 @@ export class TrackView3D {
     this.lastGhostKey = key;
     clearGroup(this.ghostRoot);
     if (!ghost) return;
-    const mesh = createTrackMesh(ghost, ghostMaterial(snapOk));
+    const mesh = createTrackMesh(
+      ghost,
+      snapOk ? this.ghostMaterials.snapped : this.ghostMaterials.loose,
+    );
     applyPieceTransform(mesh, ghost);
     this.ghostRoot.add(mesh);
   }
@@ -280,54 +316,70 @@ export class TrackView3D {
   private bindEditor(): void {
     if (!this.editor) return;
     const editor = this.editor;
-    this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-    this.canvas.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0 || event.shiftKey) return;
-      const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
-      const table = hitTable(this.camera, ndc);
-      const wreck = hitWreckedVehicle(this.camera, ndc, this.trainRoot, this.trackRoot);
-      if (wreck && editor.rerailAt(wreck.x, wreck.y)) {
-        event.preventDefault();
-        return;
-      }
-      if (editor.placingTypeId()) {
-        const place = this.placement(ndc, editor);
-        if (place) {
-          editor.hoverPlace(place.x, place.y, place.z);
-          editor.placeAt(place.x, place.y, place.z);
+    const { signal } = this.listeners;
+    this.canvas.addEventListener('contextmenu', (event) => event.preventDefault(), {
+      signal,
+    });
+    this.canvas.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.button !== 0 || event.shiftKey) return;
+        const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
+        const table = hitTable(this.camera, ndc);
+        if (table && editor.placeObjectAt(table.x, table.y)) {
+          event.preventDefault();
+          this.controls.enabled = false;
+          return;
         }
-        this.controls.enabled = false;
-        return;
-      }
-      const grab = this.grabPiece(ndc, table);
-      if (grab) {
-        editor.select(grab.id);
-        editor.beginDrag(grab.id, grab.x, grab.y);
-        this.dragging = { id: grab.id, heightMm: grab.z };
-        this.controls.enabled = false;
-        this.canvas.setPointerCapture(event.pointerId);
-      } else {
-        editor.select(null);
-      }
-    });
-    this.canvas.addEventListener('pointermove', (event) => {
-      const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
-      if (editor.placingTypeId()) {
-        const place = this.placement(ndc, editor);
-        if (place) editor.hoverPlace(place.x, place.y, place.z);
-        return;
-      }
-      if (!this.dragging) return;
-      const point = hitPlane(this.camera, ndc, this.dragging.heightMm);
-      if (point) editor.dragTo(this.dragging.id, point.x, point.y);
-    });
+        const wreck = hitWreckedVehicle(this.camera, ndc, this.trainRoot, this.trackRoot);
+        if (wreck && editor.rerailAt(wreck.x, wreck.y)) {
+          event.preventDefault();
+          return;
+        }
+        if (editor.placingTypeId()) {
+          const place = this.placement(ndc, editor);
+          if (place) {
+            editor.hoverPlace(place.x, place.y, place.z);
+            editor.placeAt(place.x, place.y, place.z);
+          }
+          this.controls.enabled = false;
+          return;
+        }
+        const grab = this.grabPiece(ndc, table);
+        if (grab) {
+          editor.select(grab.id);
+          editor.beginDrag(grab.id, grab.x, grab.y);
+          this.dragging = { id: grab.id, heightMm: grab.z };
+          this.controls.enabled = false;
+          this.canvas.setPointerCapture(event.pointerId);
+        } else {
+          editor.select(null);
+        }
+      },
+      { signal },
+    );
+    this.canvas.addEventListener(
+      'pointermove',
+      (event) => {
+        const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
+        if (editor.placingTypeId()) {
+          const place = this.placement(ndc, editor);
+          if (place) editor.hoverPlace(place.x, place.y, place.z);
+          return;
+        }
+        if (!this.dragging) return;
+        const point = hitPlane(this.camera, ndc, this.dragging.heightMm);
+        if (point) editor.dragTo(this.dragging.id, point.x, point.y);
+      },
+      { signal },
+    );
     const end = (): void => {
       if (this.dragging) editor.endDrag();
       this.dragging = null;
       this.controls.enabled = true;
     };
-    this.canvas.addEventListener('pointerup', end);
-    this.canvas.addEventListener('pointercancel', end);
+    this.canvas.addEventListener('pointerup', end, { signal });
+    this.canvas.addEventListener('pointercancel', end, { signal });
   }
 
   private placement(

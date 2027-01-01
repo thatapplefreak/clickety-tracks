@@ -4,6 +4,7 @@ import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { carryPiece, dragPiece } from './drag';
 import { ghostSnapsAt, type GhostTarget } from './ghost';
+import { placeObjectAt } from './objects';
 import type { EditorRuntime } from './runtime';
 import type { TrackView3DEditor } from './scene3d';
 
@@ -67,6 +68,7 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       app.placeGhost(ghostTarget(x, y, z));
       void app.commitGhost();
     },
+    placeObjectAt: (x, y) => placeObjectAt(app, x, y),
     rerailAt: (x, y) => {
       const wreckHit = app.trains.findIndex((item) => hitWreck(item, x, y));
       if (wreckHit < 0) return false;

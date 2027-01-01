@@ -109,7 +109,8 @@ export interface VehicleMeshSpec {
 
 /**
  * Make `root` hold one mesh per spec, in the same order. Matching meshes are kept;
- * a mismatch is replaced in place, so later vehicles keep their own meshes.
+ * a mismatch is replaced in place, so later vehicles keep their own meshes. The
+ * materials of dropped vehicles are freed.
  */
 export function syncVehicleMeshes(
   root: THREE.Group,
@@ -127,11 +128,27 @@ export function syncVehicleMeshes(
   });
   const kept = new Set<THREE.Object3D>(next);
   for (const child of previous) {
-    if (!kept.has(child)) child.parent = null;
+    if (kept.has(child)) continue;
+    child.parent = null;
+    disposeVehicleMaterials(child);
   }
   for (const child of next) child.parent = root;
   root.children = next;
   return next;
+}
+
+/** Each vehicle has its own materials. Its geometry is shared, so it stays. */
+function disposeVehicleMaterials(vehicle: THREE.Object3D): void {
+  vehicle.traverse((node) => {
+    if (node instanceof THREE.Mesh) (node.material as THREE.Material).dispose();
+  });
+}
+
+/** Free the geometry that all vehicles share. */
+export function disposeVehicleGeometry(): void {
+  for (const geometry of [engineBody, engineCab, engineFront, chimney, carBody, wheel]) {
+    geometry.dispose();
+  }
 }
 
 export function consistLength(kind: ConsistPose['kind']): number {
