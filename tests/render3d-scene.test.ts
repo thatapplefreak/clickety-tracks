@@ -8,7 +8,9 @@ import type { Layout } from '../src/layout/types';
 import { createTrainOnLayout } from '../src/train/follower';
 import { clampTarget, fitCamera, layoutPoints } from '../src/render3d/camera';
 import { paintMaterial, selectMaterial } from '../src/render3d/materials';
-import { TrackView3D } from '../src/render3d/view';
+import { layoutToThree } from '../src/render3d/coords';
+import { TRACK_HEIGHT_MM } from '../src/catalog/dimensions';
+import { TrackView3D, type TrackView3DEditor } from '../src/render3d/view';
 
 // Node has no WebGL. Everything else in the view is the real thing.
 vi.mock('three', async (original) => ({
@@ -313,6 +315,90 @@ describe('3D view', () => {
     view.render(single, [], { ghost: { ...straight, id: 'ghost', y: 90 } });
     expect(count(selectMaterial)).toBe(0);
     expect(count(paintMaterial)).toBe(plain);
+  });
+
+  it('selects and drags an object by its model, in front of the track it covers', () => {
+    const calls: unknown[][] = [];
+    const log =
+      (name: string) =>
+      (...args: unknown[]): void => {
+        calls.push([name, ...args]);
+      };
+    const editor = {
+      selectedId: () => null,
+      placingTypeId: () => null,
+      ghost: () => null,
+      snapOk: () => false,
+      select: log('select'),
+      beginDrag: log('beginDrag'),
+      dragTo: log('dragTo'),
+      endDrag: log('endDrag'),
+      snapsAt: () => false,
+      hoverPlace: log('hoverPlace'),
+      placeAt: log('placeAt'),
+      placeObjectAt: () => false,
+      rerailAt: () => false,
+    } satisfies TrackView3DEditor;
+    const target = Object.assign(new FakeCanvas(), {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 800 }),
+    });
+    const edited = new TrackView3D(target as unknown as HTMLCanvasElement, editor);
+    const scene = placeObject(
+      {
+        ...emptyLayout('One'),
+        pieces: [makePlacedPiece('straight_long', { id: 'one', x: 0, y: 0 })],
+      },
+      'station',
+      0,
+      0,
+    );
+    const { id } = scene.objects[0]!;
+    edited.render(scene, []);
+    edited.camera.updateMatrixWorld(true);
+    const fire = (type: string, x: number, y: number, z: number): void => {
+      const at = layoutToThree(x, y, z);
+      const ndc = new THREE.Vector3(at.x, at.y, at.z).project(edited.camera);
+      target.dispatchEvent(
+        Object.assign(new Event(type), {
+          pointerId: 1,
+          pointerType: 'mouse',
+          button: 0,
+          clientX: ((ndc.x + 1) / 2) * 1200,
+          clientY: ((1 - ndc.y) / 2) * 800,
+        }),
+      );
+    };
+    fire('pointerdown', 0, 0, 20);
+    expect(calls.map((call) => call.slice(0, 2))).toEqual([
+      ['select', id],
+      ['beginDrag', id],
+    ]);
+    fire('pointermove', 90, -40, 20);
+    fire('pointerup', 90, -40, 20);
+    expect(calls.slice(2).map((call) => call.slice(0, 2))).toEqual([
+      ['dragTo', id],
+      ['endDrag'],
+    ]);
+    calls.length = 0;
+    fire('pointerdown', 95, 0, TRACK_HEIGHT_MM);
+    fire('pointerup', 95, 0, TRACK_HEIGHT_MM);
+    expect(calls[0]).toEqual(['select', 'one']);
+    edited.dispose();
+  });
+
+  it('colours a selected object', () => {
+    const scene = placeObject(emptyLayout('One'), 'tree', 0, 0);
+    const chosen = () => {
+      let meshes = 0;
+      view.scene.traverseVisible((node) => {
+        if (node instanceof THREE.Mesh && node.material === selectMaterial) meshes += 1;
+      });
+      return meshes;
+    };
+    view.render(scene, []);
+    expect(chosen()).toBe(0);
+    view.render(scene, [], { selectedId: scene.objects[0]!.id });
+    expect(chosen()).toBe(1);
   });
 
   it('draws 150 pieces in few calls and reuses models between edits', () => {

@@ -36,6 +36,7 @@ import { ghostPose, type GhostTarget } from './ghost';
 import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
+import { selectedObject } from './objects';
 import { bindTrainControls } from './train-controls';
 import { createEditor3D } from './editor3d';
 
@@ -266,10 +267,12 @@ export class EditorRuntime {
   }
 
   async commit(next: WorkspaceDocument, refit = false): Promise<void> {
+    const hadObject = selectedObject(this) !== null;
     this.workspace = next;
-    this.selectedId = this.layout().pieces.some((piece) => piece.id === this.selectedId)
-      ? this.selectedId
-      : (this.layout().pieces[0]?.id ?? null);
+    if (!this.selectedPiece() && !selectedObject(this)) {
+      // After an object is deleted, a second Delete must not take a piece of track.
+      this.selectedId = hadObject ? null : (this.layout().pieces[0]?.id ?? null);
+    }
     if (refit || this.trains.length === 0) {
       this.refreshTrain();
     } else {
@@ -380,6 +383,7 @@ export class EditorRuntime {
       workspace: this.workspace,
       layout: this.layout(),
       selected: this.selectedPiece(),
+      selectedObject: selectedObject(this),
       placingTypeId: this.placingTypeId,
       placingObjectId: this.placingObjectId,
       view3d: this.view3d,

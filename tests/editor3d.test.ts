@@ -155,6 +155,26 @@ describe('3D editor hooks', () => {
     expect(app).toMatchObject({ undos: 1, commits: 1 });
   });
 
+  it('drags an object as one undo step and holds it on the table', () => {
+    const { app, editor } = fakeApp([]);
+    app.placingObjectId = 'tree';
+    editor.placeObjectAt(10, 20);
+    const { id } = app.layout().objects[0]!;
+    expect(app.selectedId).toBe(id);
+    editor.beginDrag(id, 12, 20);
+    editor.endDrag();
+    expect(app).toMatchObject({ undos: 1, commits: 1, dragging: null });
+
+    editor.beginDrag(id, 12, 20);
+    editor.dragTo(id, 50, 60);
+    editor.dragTo(id, 112, -80);
+    expect(app.layout().objects[0]).toMatchObject({ x: 110, y: -80, z: 0 });
+    editor.dragTo(id, 9000, -80);
+    editor.endDrag();
+    expect(app.layout().objects[0]).toMatchObject({ x: 600, y: -80 });
+    expect(app).toMatchObject({ undos: 2, commits: 2, dragging: null });
+  });
+
   it('joins a new piece to the height it was aimed at', () => {
     const { app, piece, editor } = fakeApp([
       makePlacedPiece('straight_long', { id: 'low', x: 0, y: 0 }),
