@@ -54,6 +54,7 @@ function fakeEditor() {
     hoverPlace: vi.fn<TrackView3DEditor['hoverPlace']>(),
     placeAt: vi.fn<TrackView3DEditor['placeAt']>(),
     placeObjectAt: vi.fn<TrackView3DEditor['placeObjectAt']>(() => false),
+    stopPlacing: vi.fn<TrackView3DEditor['stopPlacing']>(() => false),
     rerailAt: vi.fn<TrackView3DEditor['rerailAt']>(() => false),
   };
 }
@@ -158,6 +159,24 @@ describe('3D pointer events', () => {
     point('pointerdown', 20, 5, 76, { shiftKey: true });
     expect(editor.select).not.toHaveBeenCalled();
     expect(editor.placeObjectAt).not.toHaveBeenCalled();
+  });
+
+  it('stops placing on a right-click, without placing or moving the camera', () => {
+    const { editor, view, point } = setup(layoutOf(high));
+    editor.placingTypeId.mockReturnValue('straight_long');
+    editor.stopPlacing.mockReturnValueOnce(true);
+    point('pointerdown', 216, 0, 76, { button: 2 });
+    expect(editor.stopPlacing).toHaveBeenCalledTimes(1);
+    expect(editor.placeAt).not.toHaveBeenCalled();
+    expect(editor.placeObjectAt).not.toHaveBeenCalled();
+    expect(view.controls.enabled).toBe(false);
+    expect(point('contextmenu', 216, 0, 76).defaultPrevented).toBe(true);
+    point('pointerup', 216, 0, 76, { button: 2 });
+    expect(view.controls.enabled).toBe(true);
+
+    // With nothing being placed, the camera keeps the press.
+    point('pointerdown', 216, 0, 76, { button: 2 });
+    expect(view.controls.enabled).toBe(true);
   });
 
   it('places a piece at the height of the joint it snaps to', () => {

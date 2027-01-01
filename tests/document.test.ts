@@ -15,7 +15,7 @@ import {
   serializeWorkspace,
 } from '../src/layout/document';
 import { buildOvalLayout } from '../src/layout/samples';
-import { MemoryStore } from '../src/persist/store';
+import { MemoryStore, parseStored } from '../src/persist/store';
 
 describe('workspace document', () => {
   it('round-trips collection and layout JSON', () => {
@@ -113,6 +113,38 @@ describe('workspace document', () => {
     }
     expect(() => addQuantity(collection, 'crossing', NaN)).toThrow(
       'The change in quantity must be a number.',
+    );
+  });
+
+  it('words a schema failure plainly for import and for a stored save', () => {
+    const raw = JSON.parse(serializeWorkspace(createWorkspace(buildOvalLayout()))) as {
+      layouts: { pieces: { x: unknown }[] }[];
+    };
+    raw.layouts[0]!.pieces[0]!.x = 'ten';
+    const expected =
+      'This file is not a valid Clickety Tracks workspace: layouts[0].pieces[0].x should be a number.';
+    expect(() => parseWorkspace(raw)).toThrow(expected);
+    const stored = parseStored(JSON.stringify(raw));
+    expect(stored.status).toBe('corrupt');
+    expect(stored.error).toBe(expected);
+    expect(stored.error).not.toMatch(/"code"|"path"|\n/);
+  });
+
+  it('says when a required part is missing', () => {
+    const raw = JSON.parse(serializeWorkspace(createWorkspace())) as Record<
+      string,
+      unknown
+    >;
+    delete raw.activeLayoutId;
+    expect(() => parseWorkspace(raw)).toThrow(
+      /^This file is not a valid Clickety Tracks workspace: activeLayoutId is missing\.$/,
+    );
+  });
+
+  it('explains problems in an older file in plain words', () => {
+    const v1 = { format: 'train-table-builder', version: 1 };
+    expect(() => parseWorkspace(v1)).toThrow(
+      /^This older saved file is missing its layout\.$/,
     );
   });
 

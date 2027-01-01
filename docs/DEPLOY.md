@@ -29,7 +29,7 @@ The repository is public under the LGPL-3.0, and the licenses page and the terms
 - When the wording of the privacy notice or the terms changes, change the effective date too.
 - The `email_off` comments stop Cloudflare from replacing the email address with a script, which the pages' security policy would block.
 
-The build lists every bundled package on `/legal/licenses/` and in `THIRD_PARTY_LICENSES.txt`. It fails if a package has no license, or one that `build/licenses.ts` does not allow. LGPL and MPL packages are allowed with a warning. License comments in the packages are kept in the minified files. The last scan is in [LICENSE_SCAN.md](LICENSE_SCAN.md).
+The site build lists every bundled package on `/legal/licenses/` and generates `dist/THIRD_PARTY_LICENSES.txt` with the full license texts. The licenses page links to this file at `/THIRD_PARTY_LICENSES.txt`. The build fails if a package has no license, or one that `build/licenses.ts` does not allow. LGPL and MPL packages are allowed with a warning. License comments in the packages are kept in the minified files. The last scan is in [LICENSE_SCAN.md](LICENSE_SCAN.md).
 
 ## Guide for AI agents
 

@@ -88,7 +88,6 @@ export const PEG_NECK_MM = 7;
 export const PEG_LENGTH_MM = 12;
 export const SOCKET_DIAMETER_MM = 16;
 export const SOCKET_NECK_MM = 7.5;
-export const SOCKET_DEPTH_MM = 8;
 
 export const INCH_MM = 25.4;
 

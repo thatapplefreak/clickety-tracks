@@ -42,3 +42,13 @@ export function pinchRotateDelta(previous: number, next: number): number {
   while (delta < -Math.PI) delta += Math.PI * 2;
   return delta;
 }
+
+/**
+ * Whether two fingers have turned far enough, in radians, to rotate the selection. The
+ * first turn must also move the fingers as far as a drag, so that a tap or a zoom with
+ * a little wobble does not start a twist.
+ */
+export function isTwist(turn: number, distance: number, started: boolean): boolean {
+  const size = Math.abs(turn);
+  return size > 0.02 && (started || size * distance >= DRAG_THRESHOLD_PX);
+}
