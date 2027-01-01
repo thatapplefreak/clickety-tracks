@@ -12,6 +12,7 @@ import {
   rebuildConnections,
   validateConnections,
 } from '../layout/connections';
+import { isSupported } from '../layout/elevation';
 import { unusedConnectors } from '../layout/graph';
 import type { Layout, PlacedPiece } from '../layout/types';
 import { exceedsInventory, usedCounts } from './inventory';
@@ -90,6 +91,14 @@ export function validateSuggestedLayout(layout: Layout, owned: Inventory): Layou
     });
   }
 
+  for (const piece of layout.pieces) {
+    if (isSupported(layout, piece)) continue;
+    issues.push({
+      code: 'unsupported',
+      message: `${piece.typeId} is elevated with no riser support`,
+    });
+  }
+
   issues.push(...tableIssues(layout));
   issues.push(...overlapIssues(layout));
   return issues;
@@ -97,6 +106,24 @@ export function validateSuggestedLayout(layout: Layout, owned: Inventory): Layou
 
 export function layoutIsValid(layout: Layout, owned: Inventory): boolean {
   return validateSuggestedLayout(layout, owned).length === 0;
+}
+
+export function layoutExtent(layout: Layout): {
+  widthMm: number;
+  depthMm: number;
+} {
+  let maxX = 0;
+  let maxY = 0;
+  for (const piece of layout.pieces) {
+    for (const sample of pieceSamples(piece)) {
+      maxX = Math.max(maxX, Math.abs(sample.x));
+      maxY = Math.max(maxY, Math.abs(sample.y));
+    }
+  }
+  return {
+    widthMm: Math.ceil((maxX + TABLE_MARGIN_MM) * 2),
+    depthMm: Math.ceil((maxY + TABLE_MARGIN_MM) * 2),
+  };
 }
 
 function tableIssues(layout: Layout): LayoutIssue[] {

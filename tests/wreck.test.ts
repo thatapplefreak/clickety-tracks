@@ -18,6 +18,7 @@ import {
   beginDerail,
   crossingBodiesOverlap,
   detectCrash,
+  rerailAll,
   rerailTrain,
 } from '../src/train/wreck';
 import type { Layout } from '../src/layout/types';
@@ -279,5 +280,36 @@ describe('derail and crash', () => {
     const restored = rerailTrain(layout, wrecked)!;
     expect(restored.motion).toBe('running');
     expect(layout.pieces.some((piece) => piece.id === restored.pieceId)).toBe(true);
+  });
+});
+
+describe('re-rail all', () => {
+  it('spreads trains out and keeps each train’s own settings', () => {
+    const layout = buildOvalLayout();
+    const trains = createTrainsOnLayout(layout).map((train, index) => ({
+      ...beginDerail(layout, train),
+      direction: index === 0 ? (-1 as const) : (1 as const),
+      speedMmS: 40 + index,
+      targetSpeedMmS: 60 + index,
+    }));
+    expect(trains.length).toBeGreaterThan(1);
+    const restored = rerailAll(layout, trains);
+    expect(new Set(restored.map((train) => train.pieceId)).size).toBe(trains.length);
+    restored.forEach((train, index) => {
+      const before = trains[index]!;
+      expect(train.motion).toBe('running');
+      expect(train.wreck).toBeUndefined();
+      expect(train.id).toBe(before.id);
+      expect(train.cars).toBe(before.cars);
+      expect(train.direction).toBe(before.direction);
+      expect(train.speedMmS).toBe(before.speedMmS);
+      expect(train.targetSpeedMmS).toBe(before.targetSpeedMmS);
+    });
+  });
+
+  it('leaves trains alone when there is no track', () => {
+    const layout = buildOvalLayout();
+    const trains = createTrainsOnLayout(layout);
+    expect(rerailAll({ ...layout, pieces: [], connections: [] }, trains)).toEqual(trains);
   });
 });
