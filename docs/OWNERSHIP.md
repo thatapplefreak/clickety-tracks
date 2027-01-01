@@ -2,7 +2,7 @@
 
 `cursor/wooden-train-table-prototype-46c6` is the integration branch behind PR #1. Byron reviews that PR. Nothing merges to `main` from this swarm.
 
-Each agent works on its own feature branch off the integration branch, opens a PR into the integration branch, and merges that PR only after CI is green and the branch rebases cleanly.
+Each agent works on its own feature branch off the integration branch and opens a PR into the integration branch. After that PR has been green in CI, a later clean rebase with no conflicts may merge immediately when local typecheck, lint, and tests pass. Wait for a fresh CI run only when the rebase had conflicts. Integration CI still runs after the merge.
 
 ## Agents and paths
 

@@ -427,8 +427,8 @@ function drawEnd(
   const hx = Math.cos(connector.heading);
   const hy = Math.sin(connector.heading);
   if (connector.gender === 'male') {
-    const neckLen = joined ? PEG_LENGTH_MM * 0.7 : 16;
-    const neck = outlinedRect(neckLen, PEG_NECK_MM + 2, PEG);
+    const neckLen = joined ? PEG_LENGTH_MM * 0.7 : 20;
+    const neck = outlinedRect(neckLen, PEG_NECK_MM + 3.5, PEG);
     neck.position.set(
       connector.position.x + hx * (neckLen * 0.5),
       connector.position.y + hy * (neckLen * 0.5),
@@ -436,7 +436,7 @@ function drawEnd(
     );
     neck.rotation.z = connector.heading;
     const peg = outlinedCircle(PEG_DIAMETER_MM / 2 + 1.4, PEG);
-    const pegOut = joined ? neckLen : 16;
+    const pegOut = joined ? neckLen : 20;
     peg.position.set(
       connector.position.x + hx * pegOut,
       connector.position.y + hy * pegOut,
@@ -480,8 +480,8 @@ function drawJoinedJoint(
   const hy = Math.sin(male.heading);
   const jointX = (male.position.x + female.position.x) / 2;
   const jointY = (male.position.y + female.position.y) / 2;
-  const neck = outlinedRect(16, PEG_NECK_MM + 2, PEG);
-  neck.position.set(jointX - hx * 8, jointY - hy * 8, 0.66);
+  const neck = outlinedRect(22, PEG_NECK_MM + 3.5, PEG);
+  neck.position.set(jointX - hx * 14, jointY - hy * 14, 0.88);
   neck.rotation.z = male.heading;
   const socket = new THREE.Mesh(
     new THREE.RingGeometry(SOCKET_DIAMETER_MM / 2 + 1.2, SOCKET_DIAMETER_MM / 2 + 5.2, 24),
@@ -495,7 +495,7 @@ function drawJoinedJoint(
   hole.position.set(jointX, jointY, 0.78);
   const peg = outlinedCircle(PEG_DIAMETER_MM / 2 + 0.6, PEG);
   peg.position.set(jointX, jointY, 0.92);
-  group.add(neck, hole, socket, peg);
+  group.add(hole, socket, neck, peg);
   return group;
 }
 
