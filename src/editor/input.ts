@@ -105,6 +105,10 @@ export function bindInput(app: EditorRuntime): void {
   });
   /** Where the press that may become a drag began. */
   let pressedAt = { x: 0, y: 0 };
+  /** A press on empty table clears the selection on release, unless it starts a pinch. */
+  let deselectOnRelease = false;
+  /** The pinch took over a drag that had moved, so its undo entry is already there. */
+  let pinchTookDrag = false;
 
   app.ui.canvas.addEventListener('pointerdown', (event) => {
     app.ui.canvas.setPointerCapture(event.pointerId);
@@ -113,6 +117,8 @@ export function bindInput(app: EditorRuntime): void {
       const [a, b] = [...app.pointers.values()];
       const sample = pinchSample(a!, b!);
       app.pinch = { distance: sample.distance, angle: sample.angle };
+      pinchTookDrag = app.dragging?.moved ?? false;
+      deselectOnRelease = false;
       app.dragging = null;
       app.panning = null;
       return;
@@ -159,9 +165,8 @@ export function bindInput(app: EditorRuntime): void {
       app.dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y, z: hit.z };
       app.drawUi();
     } else {
-      app.selectedId = null;
+      deselectOnRelease = true;
       app.panning = { x: event.clientX, y: event.clientY };
-      app.drawUi();
     }
   });
 
@@ -182,7 +187,7 @@ export function bindInput(app: EditorRuntime): void {
         const piece = app.selectedPiece();
         const object = selectedObject(app);
         if (piece || object) {
-          if (!app.pinchRotated) app.pushUndo();
+          if (!app.pinchRotated && !pinchTookDrag) app.pushUndo();
           app.pinchRotated = true;
         }
         if (object) twistObject(app, object, turn);
@@ -244,9 +249,7 @@ export function bindInput(app: EditorRuntime): void {
           }),
         );
       }
-      app.pinchRotated = false;
-    }
-    if (app.dragging?.moved) {
+    } else if (app.dragging?.moved || pinchTookDrag) {
       void app.commit(
         replaceActiveLayout(app.workspace, {
           ...app.layout(),
@@ -254,6 +257,13 @@ export function bindInput(app: EditorRuntime): void {
         }),
       );
     }
+    if (deselectOnRelease && event.type === 'pointerup') {
+      app.selectedId = null;
+      app.drawUi();
+    }
+    deselectOnRelease = false;
+    pinchTookDrag = false;
+    app.pinchRotated = false;
     app.dragging = null;
     app.panning = null;
   };
@@ -286,6 +296,8 @@ export function bindInput(app: EditorRuntime): void {
     // Space presses a focused button or link.
     if (shortcut === 'play' && isPressable(event.target)) return;
     if (PREVENT_DEFAULT.has(shortcut)) event.preventDefault();
+    // Holding the key would fill the table and push older steps out of the undo history.
+    if (shortcut === 'duplicate' && event.repeat) return;
     runShortcut(app, shortcut, event.target);
   });
 

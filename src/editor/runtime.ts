@@ -267,11 +267,12 @@ export class EditorRuntime {
   }
 
   async commit(next: WorkspaceDocument, refit = false): Promise<void> {
-    const hadObject = selectedObject(this) !== null;
+    const hadPiece = this.selectedPiece() !== null;
     this.workspace = next;
     if (!this.selectedPiece() && !selectedObject(this)) {
-      // After an object is deleted, a second Delete must not take a piece of track.
-      this.selectedId = hadObject ? null : (this.layout().pieces[0]?.id ?? null);
+      // Only a piece that went hands the selection on. With nothing selected, or after
+      // an object went, Delete must not find a piece of track to take.
+      this.selectedId = hadPiece ? (this.layout().pieces[0]?.id ?? null) : null;
     }
     if (refit || this.trains.length === 0) {
       this.refreshTrain();
@@ -326,19 +327,18 @@ export class EditorRuntime {
   async commitGhost(): Promise<void> {
     if (!this.ghost || !this.placingTypeId) return;
     this.pushUndo();
-    await this.commit(
-      placePiece(
-        this.workspace,
-        this.placingTypeId,
-        this.ghost.x,
-        this.ghost.y,
-        this.ghost.rotation,
-        this.ghost.flipped,
-        this.ghost.z,
-      ),
+    const next = placePiece(
+      this.workspace,
+      this.placingTypeId,
+      this.ghost.x,
+      this.ghost.y,
+      this.ghost.rotation,
+      this.ghost.flipped,
+      this.ghost.z,
     );
-    this.selectedId =
-      this.layout().pieces[this.layout().pieces.length - 1]?.id ?? this.selectedId;
+    // Selected before the commit, which draws the inspector.
+    this.selectedId = currentLayout(next).pieces.at(-1)?.id ?? this.selectedId;
+    await this.commit(next);
   }
 
   async reloadMcpFile(): Promise<void> {

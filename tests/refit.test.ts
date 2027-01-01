@@ -1,6 +1,8 @@
+import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TrackScene } from '../src/editor/scene';
 import { emptyLayout } from '../src/layout/document';
+import { placeObject } from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
 
 vi.mock('three', async (original) => ({
@@ -9,7 +11,13 @@ vi.mock('three', async (original) => ({
     setPixelRatio(): void {}
     setClearColor(): void {}
     setSize(): void {}
+    render(): void {}
   },
+}));
+
+// There is no canvas to draw text on here.
+vi.mock('../src/editor/label', () => ({
+  drawLabel: () => ({ widthMm: 40, heightMm: 12 }),
 }));
 
 const layout = {
@@ -91,5 +99,43 @@ describe('2D fit when the canvas changes size', () => {
     const before = viewWidth();
     scene.refitOnResize({ ...layout, pieces: layout.pieces.slice(0, 1) });
     expect(viewWidth()).toBeCloseTo(before);
+  });
+});
+
+describe('the outline of a selected object in 2D', () => {
+  const SELECT = 0x2f6fed;
+
+  it.each([0, 20])('is over the hill and under its tree, with %i more trees', (more) => {
+    vi.stubGlobal('window', { devicePixelRatio: 1 });
+    vi.stubGlobal('document', {
+      documentElement: { dataset: {} },
+      createElement: () => ({}),
+    });
+    const canvas = { clientWidth: 1200, clientHeight: 600 };
+    const scene = new TrackScene(canvas as unknown as HTMLCanvasElement);
+    let hilly = placeObject(emptyLayout('Hill'), 'hill', 0, 0);
+    for (let i = 0; i <= more; i += 1) hilly = placeObject(hilly, 'tree', 0, 0);
+    const tree = hilly.objects[1]!;
+    scene.render(hilly, tree.id, null, false, []);
+
+    const meshes: THREE.Mesh[] = [];
+    scene.scene.traverse((item) => {
+      if (item instanceof THREE.Mesh) meshes.push(item);
+    });
+    const outline = meshes.find(
+      ({ material }) =>
+        material instanceof THREE.MeshBasicMaterial && material.color.getHex() === SELECT,
+    )!;
+    const body = meshes.find(
+      (item) => item !== outline && item.parent === outline.parent,
+    )!;
+    const behind = meshes
+      .filter((item) => item.position.z >= 0.6 && item.position.z < body.position.z)
+      .filter((item) => item !== outline);
+    expect(behind.length).toBeGreaterThan(0);
+    expect(outline.position.z).toBeLessThan(body.position.z);
+    for (const item of behind) {
+      expect(outline.position.z).toBeGreaterThan(item.position.z);
+    }
   });
 });
