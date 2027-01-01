@@ -12,7 +12,7 @@ import {
   setCatalogQuantity,
   unmatchedPasteText,
 } from '../src/ui/collection-model';
-import { runSuggestions } from '../src/ui/suggest-view';
+import { runSuggestions, suggestionFit } from '../src/ui/suggest-view';
 import { createLayoutValidator, validateEditorLayout } from '../src/ui/validation';
 import { wreckAlert } from '../src/ui/wreck-alerts';
 import { createWorkspace } from '../src/layout/document';
@@ -158,6 +158,26 @@ describe('suggestions and wreck alerts', () => {
     );
     expect(result.layouts.length).toBeGreaterThan(0);
     expect(result.layouts[0]?.breakdown.total).toBeGreaterThan(0);
+  });
+
+  it('keeps the starter oval on its 1200x800 table', () => {
+    const layout = buildOvalLayout();
+    expect(layout.table).toEqual({ widthMm: 1200, depthMm: 800 });
+    expect(validateEditorLayout(layout, defaultCollection())).toEqual([]);
+    expect(suggestionFit(layout, layout.table).fits).toBe(true);
+  });
+
+  it('keeps the current table when a suggestion fits and says so when not', () => {
+    const layout = {
+      ...buildOvalLayout(),
+      table: { widthMm: 2000, depthMm: 1000 },
+    };
+    const roomy = suggestionFit(layout, { widthMm: 1200, depthMm: 800 });
+    expect(roomy.table).toEqual({ widthMm: 1200, depthMm: 800 });
+    const tight = suggestionFit(layout, { widthMm: 500, depthMm: 1200 });
+    expect(tight.fits).toBe(false);
+    expect(tight.table).toEqual({ widthMm: 2000, depthMm: 1200 });
+    expect(tight.note).toMatch(/Does not fit your 500×1200 mm table/);
   });
 
   it('spaces re-railed trains onto different pieces', () => {

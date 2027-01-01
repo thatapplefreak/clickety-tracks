@@ -1,5 +1,11 @@
 import { replaceLayout } from '../commands/workspace';
-import type { GoalWeights, LayoutSuggestion, UnlockSuggestion } from '../suggest';
+import type { TableSize } from '../layout/types';
+import type {
+  GoalWeights,
+  LayoutSuggestion,
+  TableNote,
+  UnlockSuggestion,
+} from '../suggest';
 import {
   addGenericPieces,
   applyPasteMatches,
@@ -11,6 +17,7 @@ import {
   defaultGoals,
   previewSvg,
   runSuggestions,
+  suggestionFit,
 } from '../ui/suggest-view';
 import type { EditorRuntime } from './runtime';
 
@@ -19,6 +26,7 @@ export class EditorPanels {
   private goals: GoalWeights = defaultGoals();
   private layouts: LayoutSuggestion[] = [];
   private unlocks: UnlockSuggestion[] = [];
+  private tableNotes: TableNote[] = [];
 
   constructor(private readonly app: EditorRuntime) {}
 
@@ -103,6 +111,7 @@ export class EditorPanels {
         return true;
       });
       this.unlocks = result.unlocks;
+      this.tableNotes = result.tableNotes;
       this.renderResults();
       suggestResults.scrollIntoView({ block: 'nearest' });
     }, 0);
@@ -111,9 +120,11 @@ export class EditorPanels {
   async loadSuggestion(id: string | undefined): Promise<void> {
     const suggestion = this.layouts.find((item) => item.id === id);
     if (!suggestion) return;
+    const fit = suggestionFit(suggestion.layout, this.app.layout().table);
+    const question = `Replace the current layout with ${suggestion.name}?`;
     const ok = await this.app.ui.confirm(
       'Load suggestion',
-      `Replace the current layout with ${suggestion.name}?`,
+      fit.fits ? question : `${question} ${fit.note}`,
       'Load',
     );
     if (ok) await this.load(suggestion);
@@ -130,9 +141,12 @@ export class EditorPanels {
       collection: addGenericPieces(app.workspace.collection, unlock.add),
     };
     await app.persist();
+    const fit = suggestionFit(unlock.preview.layout, app.layout().table);
+    const question =
+      'Those pieces are now in your collection. Load the layout they unlock?';
     const ok = await app.ui.confirm(
       'Load unlock layout',
-      'Those pieces are now in your collection. Load the layout they unlock?',
+      fit.fits ? question : `${question} ${fit.note}`,
       'Load',
     );
     if (ok) await this.load(unlock.preview);
@@ -145,6 +159,7 @@ export class EditorPanels {
     await app.commit(
       replaceLayout(app.workspace, {
         ...suggestion.layout,
+        table: suggestionFit(suggestion.layout, app.layout().table).table,
         id: app.layout().id,
         name: suggestion.name,
       }),
@@ -155,6 +170,7 @@ export class EditorPanels {
 
   private renderResults(): void {
     const { suggestResults } = this.app.ui;
+    const { table } = this.app.layout();
     suggestResults.replaceChildren();
     if (this.layouts.length === 0) {
       const empty = document.createElement('p');
@@ -162,7 +178,13 @@ export class EditorPanels {
       suggestResults.append(empty);
     }
     for (const suggestion of this.layouts) {
-      suggestResults.append(suggestionCard(suggestion, 'load-suggestion'));
+      suggestResults.append(suggestionCard(suggestion, table, 'load-suggestion'));
+    }
+    for (const note of this.tableNotes) {
+      const line = document.createElement('p');
+      line.className = 'muted';
+      line.textContent = `${note.message}.`;
+      suggestResults.append(line);
     }
     const heading = document.createElement('h3');
     heading.textContent = 'Pieces to add';
@@ -174,7 +196,7 @@ export class EditorPanels {
       suggestResults.append(none);
     }
     this.unlocks.forEach((unlock, index) => {
-      const card = suggestionCard(unlock.preview, 'add-unlock');
+      const card = suggestionCard(unlock.preview, table, 'add-unlock');
       card.dataset.unlock = String(index);
       const reason = document.createElement('p');
       reason.textContent = `${unlock.reason} Add ${unlock.add
@@ -186,7 +208,11 @@ export class EditorPanels {
   }
 }
 
-function suggestionCard(suggestion: LayoutSuggestion, action: string): HTMLElement {
+function suggestionCard(
+  suggestion: LayoutSuggestion,
+  table: TableSize,
+  action: string,
+): HTMLElement {
   const card = document.createElement('article');
   card.className = 'suggest-card';
   card.dataset.suggestion = suggestion.id;
@@ -198,10 +224,14 @@ function suggestionCard(suggestion: LayoutSuggestion, action: string): HTMLEleme
   const scores = document.createElement('p');
   scores.className = 'muted';
   scores.textContent = breakdownLines(suggestion.breakdown).join(' · ');
+  const fit = suggestionFit(suggestion.layout, table);
+  const size = document.createElement('p');
+  size.className = fit.fits ? 'muted' : 'suggest-misfit';
+  size.textContent = fit.note;
   const load = document.createElement('button');
   load.type = 'button';
   load.dataset.action = action;
   load.textContent = action === 'add-unlock' ? 'Add pieces and load' : 'Load into editor';
-  card.append(title, preview, scores, load);
+  card.append(title, preview, size, scores, load);
   return card;
 }
