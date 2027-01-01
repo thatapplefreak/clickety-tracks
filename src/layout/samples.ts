@@ -2,6 +2,7 @@ import { geometryOf } from '../catalog/geometry';
 import { worldConnector } from '../geometry/pose';
 import { rebuildConnections } from './connections';
 import { emptyLayout } from './document';
+import { addScenery, type SceneryRow } from './objects';
 import { makePlacedPiece } from './piece';
 import { poseToMate } from './snap';
 import type { Layout, PlacedPiece } from './types';
@@ -88,13 +89,14 @@ function flexClose(
   });
 }
 
-function finish(name: string, pieces: PlacedPiece[]): Layout {
-  return {
+function finish(name: string, pieces: PlacedPiece[], scenery: SceneryRow[]): Layout {
+  const layout = {
     ...emptyLayout(name),
     name,
     pieces,
     connections: rebuildConnections(pieces),
   };
+  return addScenery(layout, scenery);
 }
 
 /** Shift pieces so their joints are centred on the table. */
@@ -129,7 +131,15 @@ export function buildOvalLayout(): Layout {
     exitId = 'b';
   }
 
-  return finish('Oval', centred(pieces));
+  return finish('Oval', centred(pieces), [
+    ['station', -90, 130],
+    ['hill', 120, -60],
+    ['tree', 60, 110],
+    ['tree', 250, 70],
+    ['pine', 295, -30],
+    ['pine', -240, 50],
+    ['tree', -280, -30],
+  ]);
 }
 
 function buildLobe(
@@ -168,7 +178,18 @@ export function buildFigureEightLayout(flex = true): Layout {
   pieces.push(crossing);
   buildLobe(pieces, crossing, 'e', 'n', false, flex);
   buildLobe(pieces, crossing, 'w', 's', true, flex);
-  return finish('Figure-8', pieces);
+  return finish('Figure-8', pieces, [
+    ['station', 200, 110],
+    ['tree', 130, 250],
+    ['pine', 205, 300],
+    ['tree', 280, 220],
+    ['hill', -200, -230],
+    ['pine', -260, -120],
+    ['tree', -130, -110],
+    ['pine', -250, 200],
+    ['tree', -180, 260],
+    ['tree', 230, -220],
+  ]);
 }
 
 export function buildRampDemoLayout(): Layout {
@@ -177,7 +198,13 @@ export function buildRampDemoLayout(): Layout {
   pieces.push(ramp);
   attach(pieces, 'straight_medium', ramp, 'b', 'a');
   attach(pieces, 'straight_short', ramp, 'a', 'b');
-  return finish('Ramp rise', pieces);
+  return finish('Ramp rise', pieces, [
+    ['station', -110, 70],
+    ['tree', 20, 90],
+    ['pine', 75, 75],
+    ['pine', 190, -80],
+    ['tree', 130, -95],
+  ]);
 }
 
 export function buildBridgeLayout(): Layout {
@@ -192,7 +219,14 @@ export function buildBridgeLayout(): Layout {
       y: bridge.y + 44,
     }),
   );
-  return finish('Ramp to bridge', pieces);
+  return finish('Ramp to bridge', pieces, [
+    ['station', 0, 80],
+    ['tree', 100, 100],
+    ['hill', 400, -110],
+    ['pine', 110, -80],
+    ['tree', 50, -100],
+    ['pine', 480, 90],
+  ]);
 }
 
 export function buildOverUnderLayout(): Layout {
@@ -207,7 +241,14 @@ export function buildOverUnderLayout(): Layout {
   pieces.push(ramp);
   const bridge = attach(pieces, 'bridge_arch', ramp, 'b', 'a');
   attach(pieces, 'ramp_ascending', bridge, 'b', 'a', true);
-  return finish('Over and under', pieces);
+  return finish('Over and under', pieces, [
+    ['station', -110, 75],
+    ['hill', 140, -140],
+    ['tree', 90, 90],
+    ['pine', 75, 160],
+    ['pine', -80, -90],
+    ['tree', -90, -170],
+  ]);
 }
 
 export function buildTunnelLayout(): Layout {
@@ -230,7 +271,14 @@ export function buildTunnelLayout(): Layout {
       y: bridge.y + 40,
     }),
   );
-  return finish('Tunnel under bridge', pieces);
+  return finish('Tunnel under bridge', pieces, [
+    ['station', 20, 100],
+    ['hill', 290, -120],
+    ['tree', 40, 185],
+    ['pine', 90, -80],
+    ['tree', 40, -120],
+    ['pine', 230, 130],
+  ]);
 }
 
 export function buildStarterLayout(): Layout {

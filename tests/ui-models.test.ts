@@ -18,7 +18,10 @@ describe('first run', () => {
     const doc = createFirstRunWorkspace();
     const layout = doc.layouts[0]!;
     expect(layout.pieces.length).toBeGreaterThan(15);
-    expect(layout.objects.map((item) => item.name)).toEqual(['Station', 'Stop']);
+    expect(layout.objects.slice(0, 2).map((item) => item.name)).toEqual([
+      'Station',
+      'Stop',
+    ]);
     expect(validateEditorLayout(layout, doc.collection)).toEqual([]);
   });
 

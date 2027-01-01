@@ -5,7 +5,7 @@ import {
   usedCounts,
 } from '../layout/collection';
 import { createWorkspace, emptyLayout } from '../layout/document';
-import { placeObject } from '../layout/objects';
+import { addScenery } from '../layout/objects';
 import { buildFigureEightLayout } from '../layout/samples';
 import type { Layout, WorkspaceDocument } from '../layout/types';
 import { CLASSIC_SETS, buildClassicSet } from '../suggest/classic';
@@ -32,8 +32,21 @@ export function buildWelcomeLayout(): Layout {
     pieces: motif.layout.pieces,
     connections: motif.layout.connections,
   };
-  // Inside the loops, clear of the track.
-  return placeObject(placeObject(layout, 'station', 110, 170), 'stop', -80, -170);
+  // Inside and beside the loops, clear of the track.
+  return addScenery(layout, [
+    ['station', 110, 170],
+    ['stop', -80, -170],
+    ['tree', 190, 290],
+    ['pine', 250, 250],
+    ['tree', 290, 170],
+    ['hill', -290, -230],
+    ['pine', -170, -290],
+    ['tree', -170, -90],
+    ['tree', -400, 240],
+    ['pine', -340, 290],
+    ['pine', 400, -260],
+    ['tree', 340, -310],
+  ]);
 }
 
 /** What a visitor with nothing saved sees. Owns every piece the sample uses. */
