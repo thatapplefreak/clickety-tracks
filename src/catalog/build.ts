@@ -457,6 +457,26 @@ function makeYSwitch(): PieceType {
   };
 }
 
+/**
+ * The same switch with every end swapped: a peg on the single end and a socket on each
+ * branch. Two switches that face each other need one of each. Thomas Wooden Railway
+ * track plans label the two kinds MMF and FFM, or MFF.
+ */
+function withSocketBranches(
+  base: PieceType,
+  names: Pick<PieceType, 'id' | 'name' | 'shortName'>,
+): PieceType {
+  return {
+    ...base,
+    ...names,
+    aka: 'FFM: peg on the single end',
+    connectors: base.connectors.map((end) => ({
+      ...end,
+      gender: end.gender === 'male' ? 'female' : 'male',
+    })),
+  };
+}
+
 function makeCrossing(
   id: string,
   name: string,
@@ -794,6 +814,51 @@ function makeEngineShedTrack(): PieceType {
   };
 }
 
+const LARGE_SWITCH = {
+  length: SWITCH_STRAIGHT_MM,
+  radius: CURVE_LARGE_CENTERLINE_RADIUS_MM,
+};
+const SHORT_SWITCH = {
+  length: SWITCH_SHORT_STRAIGHT_MM,
+  radius: CURVE_SMALL_CENTERLINE_RADIUS_MM,
+};
+
+/** The switches whose branches end in sockets. */
+function makeSocketSwitches(): PieceType[] {
+  const curved = (
+    side: 'left' | 'right',
+    size: typeof LARGE_SWITCH,
+    names: Pick<PieceType, 'id' | 'name' | 'shortName'>,
+  ) => withSocketBranches(makeCurvedSwitch(side, { ...size, ...names }), names);
+  return [
+    curved('left', LARGE_SWITCH, {
+      id: 'switch_left_sockets',
+      name: 'Left switch, socket branches',
+      shortName: 'Socket sw L',
+    }),
+    curved('right', LARGE_SWITCH, {
+      id: 'switch_right_sockets',
+      name: 'Right switch, socket branches',
+      shortName: 'Socket sw R',
+    }),
+    curved('left', SHORT_SWITCH, {
+      id: 'switch_left_short_sockets',
+      name: 'Short left switch, socket branches',
+      shortName: 'Short skt L',
+    }),
+    curved('right', SHORT_SWITCH, {
+      id: 'switch_right_short_sockets',
+      name: 'Short right switch, socket branches',
+      shortName: 'Short skt R',
+    }),
+    withSocketBranches(makeYSwitch(), {
+      id: 'switch_y_sockets',
+      name: 'Y switch, socket branches',
+      shortName: 'Socket Y',
+    }),
+  ];
+}
+
 export function buildPieceTypes(): PieceType[] {
   return [
     makeStraight(
@@ -936,31 +1001,28 @@ export function buildPieceTypes(): PieceType[] {
       id: 'switch_left',
       name: 'Left switch',
       shortName: 'Switch L',
-      length: SWITCH_STRAIGHT_MM,
-      radius: CURVE_LARGE_CENTERLINE_RADIUS_MM,
+      ...LARGE_SWITCH,
     }),
     makeCurvedSwitch('right', {
       id: 'switch_right',
       name: 'Right switch',
       shortName: 'Switch R',
-      length: SWITCH_STRAIGHT_MM,
-      radius: CURVE_LARGE_CENTERLINE_RADIUS_MM,
+      ...LARGE_SWITCH,
     }),
     makeCurvedSwitch('left', {
       id: 'switch_left_short',
       name: 'Short left switch',
       shortName: 'Short sw L',
-      length: SWITCH_SHORT_STRAIGHT_MM,
-      radius: CURVE_SMALL_CENTERLINE_RADIUS_MM,
+      ...SHORT_SWITCH,
     }),
     makeCurvedSwitch('right', {
       id: 'switch_right_short',
       name: 'Short right switch',
       shortName: 'Short sw R',
-      length: SWITCH_SHORT_STRAIGHT_MM,
-      radius: CURVE_SMALL_CENTERLINE_RADIUS_MM,
+      ...SHORT_SWITCH,
     }),
     makeYSwitch(),
+    ...makeSocketSwitches(),
     makeTSwitch('left'),
     makeTSwitch('right'),
     makeCrossing('crossing', '4-way crossing (108 mm)', 'Crossing', CROSSING_ARM_MM),
