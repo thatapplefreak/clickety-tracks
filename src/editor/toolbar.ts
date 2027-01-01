@@ -90,6 +90,10 @@ export function bindToolbar(app: EditorRuntime): void {
       } else if (action === 'open-ready-layouts') {
         const { openReadyLayouts } = await import('./ready-layouts');
         openReadyLayouts(app);
+      } else if (action === 'open-agent') {
+        app.root.querySelector<HTMLDialogElement>('[data-settings]')?.close();
+        const { openAgentDialog } = await import('../agent/dialog');
+        openAgentDialog(app);
       } else if (action === 'add-layout') {
         app.pushUndo();
         await app.commit(addLayout(app.workspace), true);

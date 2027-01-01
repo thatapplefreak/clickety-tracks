@@ -1055,6 +1055,18 @@ input[type='checkbox'] {
   margin-bottom: 8px;
 }
 
+.modal .muted + textarea {
+  margin-top: 8px;
+}
+
+.form-error {
+  color: var(--danger);
+}
+
+.form-error:empty {
+  display: none;
+}
+
 .modal input[type='search'] {
   margin-top: 10px;
 }
