@@ -28,7 +28,7 @@ import {
   trackBodyMaterial,
 } from '../src/render3d/trackMesh';
 import { syncVehicleMeshes, type VehicleMeshSpec } from '../src/render3d/trainMesh';
-import { vehiclePitches } from '../src/render3d/vehiclePitch';
+import { vehicleStances } from '../src/render3d/vehicleStance';
 import { createTrainOnLayout, PathHistory } from '../src/train/follower';
 
 function cameraAt(x: number, y: number, z: number): THREE.PerspectiveCamera {
@@ -315,8 +315,32 @@ describe('ramps and two-level samples', () => {
     train.distanceMm = 90;
     const history = new PathHistory();
     history.seed(layout, train);
-    const [engine, , lastCar] = vehiclePitches(layout, train, history);
-    expect(engine).toBeCloseTo(0);
-    expect(lastCar).toBeCloseTo(Math.atan2(64, 216), 1);
+    const [engine, , lastCar] = vehicleStances(layout, train, history);
+    expect(engine!.pitch).toBeCloseTo(0);
+    // The last car is near the steepest part of the curve.
+    expect(lastCar!.pitch).toBeGreaterThan(Math.atan2(64, 216));
+    expect(lastCar!.pitch).toBeLessThanOrEqual(Math.atan2(64 * 1.5, 216));
+    expect(engine!.z).toBeCloseTo(64);
+  });
+
+  it('changes pitch smoothly all the way over a hill', () => {
+    const hill = makePlacedPiece('bridge_stone', { id: 'hill', x: 0, y: 0 });
+    const layout = { ...emptyLayout('Hill'), pieces: [hill] };
+    const train = { ...createTrainOnLayout(layout)!, direction: 1 as const };
+    const pitches: number[] = [];
+    for (let distanceMm = 90; distanceMm <= 350; distanceMm += 2) {
+      const at = {
+        ...train,
+        distanceMm,
+        cars: [{ kind: 'engine' as const, lengthMm: 78 }],
+      };
+      const history = new PathHistory();
+      history.seed(layout, at);
+      pitches.push(vehicleStances(layout, at, history)[0]!.pitch);
+    }
+    expect(Math.max(...pitches)).toBeGreaterThan(0.3);
+    expect(Math.min(...pitches)).toBeLessThan(-0.3);
+    const steps = pitches.slice(1).map((pitch, i) => Math.abs(pitch - pitches[i]!));
+    expect(Math.max(...steps)).toBeLessThan(0.03);
   });
 });

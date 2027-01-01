@@ -46,12 +46,12 @@ Workspace version 2 migrates version 1 documents on import. IDs are full UUIDs.
 - Piece types cover the common metric family plus inch and maker-specific lengths that differ by more than joint play: 2", 4", 5 3/4", 6", 8", 8.5", and IKEA 50 / 100 / 146 / 205 / 240 mm.
 - Curves include left and right 45° pieces, an IKEA 185 mm inner large curve, and a 22.5° half curve.
 - Switches include full-size and short curved switches plus the Y switch. Crossings include 108 mm, 116 mm, and 144 mm 45° criss-cross.
-- Bridges are deck spans of 144, 216, 324, and 360 mm. Risers hold a short straight at 64 mm. The 4-way turntable uses the published 162 mm deck.
+- Bridges are deck spans of 144, 216, 324, and 360 mm. The arched stone bridge (360 mm) starts and ends at table height. A hill (216 mm) is an arch with a socket at both ends, 18 mm up, and needs a short end ramp (72 mm) at each: `ramp_hill_end` has pegs at both ends, and `ramp_hill_end_female` takes the peg of flat track. Their sizes are estimated from photos. Risers and the lifting bridge hold their deck at 64 mm. The 4-way turntable uses the published 162 mm deck.
 - Station track is a 144 mm straight. Engine-shed track is a 144 mm dead end that stops a train like a buffer.
 
 Dimensions and citations live in `src/catalog/dimensions.ts`. Product rows live in `src/catalog/products.json` and are checked by `validateProductFile`. Each product stores maker, item name, and item number as plain text, optional measured sizes, and an https wiki URL. Logos, brand fonts, and images are not stored.
 
-Existing type IDs are unchanged so saved layouts keep their geometry snapshots.
+Existing type IDs are unchanged so saved layouts keep their geometry snapshots. A type marked `retired`, like the first hill (`ramp_hill`), still loads but is not in the palette or the catalog lists.
 
 ## Joints
 
@@ -63,13 +63,13 @@ In the 2D scene, z is height above the table in millimetres, so the depth test d
 
 ## Ramps and elevation
 
-Ramp connectors store z and pitch. A descending ramp is the same piece flipped: connector `z` becomes `rise - z`. The 2D view shades the ramp from low to high and labels both ends from the world heights. A climbing train runs at about 55% speed; a descending train runs a little faster. Bridges, risers, and tunnels use the same joint height check. Grade-separated crossings do not count as overlaps or crashes. `validateLayout` reports open ends, gender mismatches, unsupported elevated pieces, overlaps, off-table pieces, and collection shortfalls; the issue shape is in `docs/VALIDATION.md`.
+A ramp is a smooth S-curve, level at both ends, and the arched stone bridge is a smooth bump with its `peakMm` in the middle. A hill and its end ramps (`steepJoint`) are parabolas that meet at the same slope, so together they are one bump. `geometry/profile.ts` has the curve, and trains, the 3D wood, and the 2D shading all use it. Ramp connectors store z. A descending ramp is the same piece flipped: connector `z` becomes `rise - z`. The 2D view shades the ramp from low to high and labels both ends from the world heights. A climbing train runs at about 55% speed; a descending train runs a little faster. Bridges, risers, and tunnels use the same joint height check. Grade-separated crossings do not count as crashes, or as overlaps unless the lower track runs through the solid foot of the upper piece. `validateLayout` reports open ends, gender mismatches, unsupported elevated pieces, overlaps, off-table pieces, and collection shortfalls; the issue shape is in `docs/VALIDATION.md`.
 
 ## 3D view
 
 **3D view** switches to a Three.js scene of the same millimetre poses: table, grooved 40 mm track with pegs and sockets, ramps, risers, and bridges with real elevation, buildings, and the running trains. Its code is a separate chunk that `EditorRuntime` imports the first time 3D is opened, so `scene3d` is null until then (see `PERFORMANCE.md`). Orbit, pan, and zoom use OrbitControls, held above the table. The default view fits the layout to the canvas shape and fits it again on resize until the user moves it, and whenever the table size changes (`camera.ts`). Shadows are drawn again only when track, scenery, the ghost, or a train changes.
 
-Toy models are code, not files. `model.ts` merges painted wooden parts into one geometry with vertex colours; `scenery.ts` has the table objects, `structures.ts` what belongs to a track piece (tunnels, bridge sides, riser blocks, platforms, sheds), and `trainMesh.ts` the vehicles. Everything solid shares one material with a generated grain texture, and models are cached by shape. `batch.ts` draws equal meshes as instances, while the hidden per-piece meshes only answer to picking. Table objects are listed in `src/layout/objects.ts`; each entry needs a model of the same id in `scenery.ts`.
+Toy models are code, not files. `model.ts` merges painted wooden parts into one geometry with vertex colours; `scenery.ts` has the table objects, `buildings.ts` those shaped after real accessories, `parts.ts` the painted details they share, `structures.ts` what belongs to a track piece (tunnels, bridge sides, riser blocks, platforms, sheds), and `trainMesh.ts` the vehicles. Everything solid shares one material with a generated grain texture, and models are cached by shape. `batch.ts` draws equal meshes as instances, while the hidden per-piece meshes only answer to picking. Table objects are listed in `src/layout/objects.ts`; each entry needs a model of the same id in `scenery.ts` or `buildings.ts`. Models carry no lettering, logos, or faces.
 
 Pieces can be selected, moved, snap-placed, rotated, and deleted in 3D through the shared command layer. Topple animation follows `TrainState.motion` and `WreckPose`, and uses derail/crash impact speed when the host passes simulation events. A toppled vehicle comes to rest on the table beside table-level track, or on top of the piece when the track is elevated (`src/render3d/topplePose.ts`).
 

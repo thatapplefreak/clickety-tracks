@@ -6,6 +6,7 @@ import { tunnelsOverTrack } from './cover';
 import { isSupported, gradeSeparated, pieceHeightMm } from './elevation';
 import { unusedConnectors } from './graph';
 import { insideTable } from './objects';
+import { runsThroughWood } from './underpass';
 import type { Collection, Layout, PlacedPiece } from './types';
 
 export type LayoutIssueCode =
@@ -26,6 +27,9 @@ export interface LayoutIssue {
   connectorId?: string;
   typeId?: string;
 }
+
+/** Pieces on one level with middles closer than this lie on top of each other. */
+const STACKED_MM = 28;
 
 export function validateLayout(layout: Layout, collection?: Collection): LayoutIssue[] {
   const issues: LayoutIssue[] = [];
@@ -92,11 +96,12 @@ export function validateLayout(layout: Layout, collection?: Collection): LayoutI
     for (let j = i + 1; j < layout.pieces.length; j += 1) {
       const a = layout.pieces[i]!;
       const b = layout.pieces[j]!;
-      if (gradeSeparated(a, b)) continue;
-      if (joined(a, b)) continue;
       // A tunnel goes over track, but two tunnels in one place still overlap.
       if (covers.has(a.id) !== covers.has(b.id)) continue;
-      if (Math.hypot(a.x - b.x, a.y - b.y) < 28) {
+      const stacked =
+        !gradeSeparated(a, b) && Math.hypot(a.x - b.x, a.y - b.y) < STACKED_MM;
+      if (!stacked && !runsThroughWood(a, b)) continue;
+      if (!joined(a, b)) {
         issues.push({
           code: 'overlap',
           message: `${geometryOf(a).name} overlaps ${geometryOf(b).name}`,

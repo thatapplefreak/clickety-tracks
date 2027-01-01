@@ -17,13 +17,23 @@ import {
   CURVE_LARGE_CENTERLINE_RADIUS_MM,
   CURVE_SMALL_CENTERLINE_RADIUS_MM,
   ENGINE_SHED_TRACK_MM,
+  HILL_ARCH_RISE_MM,
+  HILL_LENGTH_MM,
+  HILL_RAMP_LENGTH_MM,
+  HILL_RAMP_RISE_MM,
+  HILL_RISE_MM,
+  LIFTING_BRIDGE_OPENING_MM,
   RAMP_END_LENGTH_MM,
   RAMP_END_RISE_MM,
   RAMP_LENGTH_MM,
   RAMP_RISE_MM,
   RISER_HEIGHT_MM,
   RISER_LENGTH_MM,
+  RISER_OPENING_MM,
   STATION_TRACK_MM,
+  STONE_BRIDGE_LENGTH_MM,
+  STONE_BRIDGE_OPENING_MM,
+  STONE_BRIDGE_RISE_MM,
   STRAIGHT_2IN_MM,
   STRAIGHT_4IN_MM,
   STRAIGHT_5_75IN_MM,
@@ -46,7 +56,7 @@ import {
   T_SWITCH_LENGTH_MM,
   TURNTABLE_SIZE_MM,
 } from './dimensions';
-import type { ConnectorDef, PathSeg, PieceType, RouteDef } from './types';
+import type { ConnectorDef, PathSeg, PieceType, RouteDef, Underpass } from './types';
 
 function connectorEnd(
   id: string,
@@ -55,9 +65,9 @@ function connectorEnd(
   heading: number,
   gender: ConnectorDef['gender'],
   z = 0,
-  pitch = 0,
 ): ConnectorDef {
-  return { id, x, y, z, heading, pitch, gender };
+  // The slope of a hill where it joins its end ramp comes from its side profile.
+  return { id, x, y, z, heading, pitch: 0, gender };
 }
 
 function straightConnectors(
@@ -66,13 +76,17 @@ function straightConnectors(
   genderB: ConnectorDef['gender'] = 'male',
   zA = 0,
   zB = 0,
-  pitch = 0,
 ): ConnectorDef[] {
   const half = lengthMm / 2;
   return [
-    connectorEnd('a', -half, 0, Math.PI, genderA, zA, pitch),
-    connectorEnd('b', half, 0, 0, genderB, zB, pitch),
+    connectorEnd('a', -half, 0, Math.PI, genderA, zA),
+    connectorEnd('b', half, 0, 0, genderB, zB),
   ];
+}
+
+/** Opening of this width in the middle of a piece. */
+function middleOpening(widthMm: number): Underpass {
+  return { fromMm: -widthMm / 2, toMm: widthMm / 2 };
 }
 
 function straightRoute(lengthMm: number): RouteDef {
@@ -574,14 +588,13 @@ function makeRamp(
   aka: string,
 ): PieceType {
   const half = lengthMm / 2;
-  const pitch = Math.atan2(riseMm, lengthMm);
   return {
     id,
     name,
     shortName,
     aka,
     category: 'ramp',
-    connectors: straightConnectors(lengthMm, 'female', 'male', 0, riseMm, pitch),
+    connectors: straightConnectors(lengthMm, 'female', 'male', 0, riseMm),
     routes: [
       {
         id: 'through',
@@ -593,6 +606,107 @@ function makeRamp(
     ],
     switchable: false,
     riseMm,
+  };
+}
+
+/** A bump with both ends at the same height and its top in the middle. */
+function makeHill(
+  id: string,
+  name: string,
+  shortName: string,
+  lengthMm: number,
+  peakMm: number,
+  category: 'ramp' | 'bridge',
+  underpass: Underpass | null,
+): PieceType {
+  return {
+    id,
+    name,
+    shortName,
+    aka: `${lengthMm} mm, ${peakMm} mm high`,
+    category,
+    connectors: straightConnectors(lengthMm),
+    routes: [straightRoute(lengthMm)],
+    switchable: false,
+    peakMm,
+    underpass,
+  };
+}
+
+/**
+ * Arched hill with a socket at both ends. The ends are off the table, at the height of
+ * the high end of its short end ramps.
+ */
+function makeHillArch(): PieceType {
+  const top = HILL_RAMP_RISE_MM + HILL_ARCH_RISE_MM;
+  return {
+    id: 'ramp_hill_arch',
+    name: 'Hill',
+    shortName: 'Hill',
+    aka: `${HILL_LENGTH_MM} mm, ${top} mm high, needs end ramps`,
+    category: 'ramp',
+    connectors: straightConnectors(
+      HILL_LENGTH_MM,
+      'female',
+      'female',
+      HILL_RAMP_RISE_MM,
+      HILL_RAMP_RISE_MM,
+    ),
+    routes: [straightRoute(HILL_LENGTH_MM)],
+    switchable: false,
+    peakMm: HILL_ARCH_RISE_MM,
+    steepJoint: true,
+    // The real arch has an opening, but it is too low for a train.
+    underpass: null,
+  };
+}
+
+/** Short ramp up to a hill. Its high end `b` is a peg, for the hill's socket. */
+function makeHillRamp(
+  id: string,
+  name: string,
+  shortName: string,
+  lowEnd: ConnectorDef['gender'],
+): PieceType {
+  return {
+    ...makeRamp(
+      id,
+      name,
+      shortName,
+      HILL_RAMP_LENGTH_MM,
+      HILL_RAMP_RISE_MM,
+      `${HILL_RAMP_LENGTH_MM} mm, rises ${HILL_RAMP_RISE_MM} mm to a hill`,
+    ),
+    connectors: straightConnectors(
+      HILL_RAMP_LENGTH_MM,
+      lowEnd,
+      'male',
+      0,
+      HILL_RAMP_RISE_MM,
+    ),
+    steepJoint: true,
+    underpass: null,
+  };
+}
+
+/** Bridge with a deck that stands on its own brick piers, a level above the table. */
+function makeLiftingBridge(): PieceType {
+  return {
+    id: 'bridge_lifting',
+    name: 'Lifting bridge',
+    shortName: 'Lift bridge',
+    aka: `${BRIDGE_MEDIUM_MM} mm, ${RISER_HEIGHT_MM} mm high`,
+    category: 'bridge',
+    connectors: straightConnectors(
+      BRIDGE_MEDIUM_MM,
+      'female',
+      'male',
+      RISER_HEIGHT_MM,
+      RISER_HEIGHT_MM,
+    ),
+    routes: [straightRoute(BRIDGE_MEDIUM_MM)],
+    switchable: false,
+    underpass: LIFTING_BRIDGE_OPENING_MM,
   };
 }
 
@@ -612,6 +726,7 @@ function makeRiser(): PieceType {
     ),
     routes: [straightRoute(RISER_LENGTH_MM)],
     switchable: false,
+    underpass: middleOpening(RISER_OPENING_MM),
   };
 }
 
@@ -887,6 +1002,24 @@ export function buildPieceTypes(): PieceType[] {
       BRIDGE_EXTRA_LONG_MM,
       'bridge',
     ),
+    makeHill(
+      'bridge_stone',
+      'Arched stone bridge',
+      'Stone bridge',
+      STONE_BRIDGE_LENGTH_MM,
+      STONE_BRIDGE_RISE_MM,
+      'bridge',
+      middleOpening(STONE_BRIDGE_OPENING_MM * 2),
+    ),
+    makeLiftingBridge(),
+    makeStraight(
+      'bridge_grey',
+      'Grey plastic bridge track',
+      'Grey bridge',
+      '8 in / 203.2 mm',
+      STRAIGHT_8IN_MM,
+      'bridge',
+    ),
     makeAdapter('adapter_male_male', 'Male-male adapter', 'M-M adapter', 'male'),
     makeAdapter(
       'adapter_female_female',
@@ -926,14 +1059,38 @@ export function buildPieceTypes(): PieceType[] {
       RAMP_RISE_MM,
       `rises ${RAMP_RISE_MM} mm`,
     ),
-    makeRamp(
-      'ramp_end',
-      'Track-to-surface ramp',
-      'End ramp',
-      RAMP_END_LENGTH_MM,
-      RAMP_END_RISE_MM,
-      '54 mm, assumed 12 mm rise',
+    {
+      ...makeRamp(
+        'ramp_end',
+        'Track-to-surface ramp',
+        'End ramp',
+        RAMP_END_LENGTH_MM,
+        RAMP_END_RISE_MM,
+        '54 mm, assumed 12 mm rise',
+      ),
+      underpass: null,
+    },
+    makeHillArch(),
+    makeHillRamp('ramp_hill_end', 'Hill end ramp', 'Hill ramp', 'male'),
+    makeHillRamp(
+      'ramp_hill_end_female',
+      'Hill end ramp, female low end',
+      'Hill ramp F',
+      'female',
     ),
+    // The first hill had the ends of a straight. Saved layouts may still hold one.
+    {
+      ...makeHill(
+        'ramp_hill',
+        'Hill without ramps',
+        'Old hill',
+        HILL_LENGTH_MM,
+        HILL_RISE_MM,
+        'ramp',
+        null,
+      ),
+      retired: true,
+    },
     makeRiser(),
     makeStraight(
       'tunnel_portal',

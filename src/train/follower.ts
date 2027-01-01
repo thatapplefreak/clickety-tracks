@@ -1,7 +1,9 @@
 import { geometryOf } from '../catalog/geometry';
 import { routeLength, sampleRoute } from '../geometry/paths';
 import { chooseRoute, findRoute, nextHop, orientedRouteSegments } from '../layout/graph';
-import { worldConnectors } from '../geometry/pose';
+import { worldZ } from '../geometry/pose';
+import { profileHeight } from '../geometry/profile';
+import { routeProfile } from '../layout/elevation';
 import { newId } from '../layout/ids';
 import type { Layout, TrackSpot, TrainCar, TrainState } from '../layout/types';
 
@@ -188,13 +190,10 @@ export function poseOnTrain(layout: Layout, train: TrainState): ConsistPose | nu
     Math.min(length, Math.max(0, train.distanceMm)),
   );
   const t = length === 0 ? 0 : train.distanceMm / length;
-  const ends = worldConnectors(piece, geometryOf(piece));
-  const from = ends.find((connector) => connector.connectorId === route.from);
-  const to = ends.find((connector) => connector.connectorId === route.to);
-  const z =
-    from && to
-      ? from.z + (to.z - from.z) * t
-      : piece.z + (geometryOf(piece).riseMm ?? 0) * t;
+  const along =
+    (sample.position.x - piece.x) * Math.cos(piece.rotation) +
+    (sample.position.y - piece.y) * Math.sin(piece.rotation);
+  const z = worldZ(piece, profileHeight(routeProfile(piece, route), t), along);
   return {
     kind: 'engine',
     x: sample.position.x,

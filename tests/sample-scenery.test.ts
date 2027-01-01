@@ -54,7 +54,7 @@ describe('sample scenery', () => {
     ['tunnel under bridge', buildTunnelLayout()],
   ])('keeps the models clear of bridges and tunnels in %s', (_name, layout) => {
     const structures = layout.pieces.flatMap((piece) => {
-      const mesh = createStructure(piece, layout.pieces);
+      const mesh = createStructure(piece);
       if (!mesh) return [];
       const group = new THREE.Group().add(mesh);
       applyPieceTransform(group, piece);

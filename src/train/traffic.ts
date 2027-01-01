@@ -3,8 +3,9 @@ import type { Layout, TrainState } from '../layout/types';
 
 const STOP_DISTANCE_MM = 96;
 /**
- * Trains this far apart in height are on separate levels. A ramp climbs about 28 mm
- * over the stop distance, so trains following each other on a ramp stay below it.
+ * Trains this far apart in height are on separate levels. Trains following each other
+ * are only compared within 78 mm, where the steepest track climbs about 39 mm. Two
+ * levels are 64 mm apart.
  */
 export const LEVEL_CLEARANCE_MM = 40;
 

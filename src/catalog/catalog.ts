@@ -53,8 +53,9 @@ export function tryGetPieceType(typeId: string): PieceType | undefined {
   return byId.get(typeId);
 }
 
+/** Piece types to choose from. Retired ones are only in `CATALOG` and `getPieceType`. */
 export function listPieceTypes(): PieceType[] {
-  return CATALOG.pieceTypes;
+  return CATALOG.pieceTypes.filter((piece) => !piece.retired);
 }
 
 export function listCatalogProducts(): CatalogProduct[] {

@@ -1,4 +1,4 @@
-import { listPieceTypes } from '../catalog/catalog';
+import { CATALOG, listPieceTypes } from '../catalog/catalog';
 import type { PieceCategory, PieceType } from '../catalog/types';
 import { quantityOf, usedCounts } from '../layout/collection';
 import type { Collection, Layout } from '../layout/types';
@@ -36,9 +36,18 @@ export function paletteRows(
   collection: Collection,
   query: PaletteQuery,
 ): PaletteRow[] {
+  return rowsOf(listPieceTypes(), layout, collection, query);
+}
+
+function rowsOf(
+  types: PieceType[],
+  layout: Layout,
+  collection: Collection,
+  query: PaletteQuery,
+): PaletteRow[] {
   const used = usedCounts(layout);
   const needle = query.search.trim().toLowerCase();
-  return listPieceTypes()
+  return types
     .filter((piece) => query.category === 'all' || piece.category === query.category)
     .filter((piece) => {
       if (!needle) return true;
@@ -55,7 +64,8 @@ export function paletteRows(
 }
 
 export function overuseWarnings(layout: Layout, collection: Collection): PaletteRow[] {
-  return paletteRows(layout, collection, {
+  // A saved layout can still use a retired type.
+  return rowsOf(CATALOG.pieceTypes, layout, collection, {
     search: '',
     category: 'all',
     ownedOnly: false,

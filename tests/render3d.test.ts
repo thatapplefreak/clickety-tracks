@@ -13,8 +13,7 @@ import {
   deckHeightMm,
   elevationAt,
   localHeightAt,
-  localRiseAt,
-  rampPitch,
+  pitchAt,
   sampleElevatedRoute,
 } from '../src/geometry/elevatedRoute';
 import {
@@ -72,8 +71,8 @@ describe('pose to mesh transforms', () => {
 describe('elevation and ramp pitch', () => {
   it('raises an unflipped ramp from 0 to the catalog rise', () => {
     const ramp = makePlacedPiece('ramp_ascending', { x: 0, y: 0, z: 0 });
-    expect(localRiseAt(ramp, 0)).toBe(0);
-    expect(localRiseAt(ramp, 1)).toBe(RAMP_RISE_MM);
+    expect(localHeightAt(ramp, 0)).toBe(0);
+    expect(localHeightAt(ramp, 1)).toBe(RAMP_RISE_MM);
     expect(elevationAt(ramp, 0)).toBe(0);
     expect(elevationAt(ramp, 1)).toBe(RAMP_RISE_MM);
     expect(elevationAt(ramp, 0.5)).toBeCloseTo(RAMP_RISE_MM / 2);
@@ -86,8 +85,8 @@ describe('elevation and ramp pitch', () => {
       z: 10,
       flipped: true,
     });
-    expect(localRiseAt(ramp, 0)).toBe(RAMP_RISE_MM);
-    expect(localRiseAt(ramp, 1)).toBe(0);
+    expect(localHeightAt(ramp, 0)).toBe(RAMP_RISE_MM);
+    expect(localHeightAt(ramp, 1)).toBe(0);
     expect(elevationAt(ramp, 0)).toBe(10 + RAMP_RISE_MM);
     expect(elevationAt(ramp, 1)).toBe(10);
   });
@@ -103,14 +102,18 @@ describe('elevation and ramp pitch', () => {
     expect(samples[0]?.z).toBeCloseTo(0);
     expect(samples[samples.length - 1]?.z).toBeCloseTo(RAMP_RISE_MM);
     expect(samples[0]?.x).toBeCloseTo(100 - RAMP_LENGTH_MM / 2);
-    expect(rampPitch(ramp)).toBeCloseTo(Math.atan2(RAMP_RISE_MM, RAMP_LENGTH_MM));
+    // Level at both ends, and steepest in the middle.
+    expect(samples[0]!.pitch).toBe(0);
+    expect(samples.at(-1)!.pitch).toBeCloseTo(0);
+    const steepest = Math.max(...samples.map((sample) => sample.pitch));
+    expect(steepest).toBeCloseTo(Math.atan2(RAMP_RISE_MM * 1.5, RAMP_LENGTH_MM), 1);
   });
 
   it('adds piece.z to a flat straight sitting on a riser', () => {
     const piece = makePlacedPiece('straight_medium', { x: 0, y: 0, z: 64 });
     expect(elevationAt(piece, 0)).toBe(64);
     expect(elevationAt(piece, 1)).toBe(64);
-    expect(rampPitch(piece)).toBe(0);
+    expect(pitchAt(piece, 0.5)).toBe(0);
   });
 
   it('holds a catalog riser deck at the connector height', () => {
