@@ -121,6 +121,10 @@ export class EditorRuntime {
     } else if (loaded.status === 'corrupt') {
       workspace = createEmptyWorkspace();
       warning = `Saved workspace could not be read and was left unchanged: ${loaded.error}`;
+    } else if (loaded.status === 'unreadable') {
+      workspace = loaded.document ?? createEmptyWorkspace();
+      const shown = loaded.document ? 'This is an older copy. ' : '';
+      warning = `Browser storage could not be read. ${shown}Changes are not being saved. Reload to try again: ${loaded.error}`;
     } else {
       workspace = createFirstRunWorkspace();
     }
@@ -129,7 +133,7 @@ export class EditorRuntime {
       store,
       workspace,
       warning,
-      loaded.status !== 'corrupt',
+      loaded.status === 'ok' || loaded.status === 'empty',
     );
     // Show the sample as it is, with no piece highlighted.
     if (loaded.status === 'empty') runtime.selectedId = null;
