@@ -132,6 +132,16 @@ describe('suggestions', () => {
   });
 });
 
+describe('train panel', () => {
+  it('labels the motion of each train', () => {
+    const labels = [...app.root.querySelectorAll('[data-testid="train-motion"]')];
+    expect(labels.length).toBeGreaterThan(1);
+    expect(labels.map((label) => label.textContent)).toEqual(
+      app.layout().trains.map(() => 'running'),
+    );
+  });
+});
+
 describe('status line', () => {
   const overuse = () => {
     setCollection(setQuantity(app.workspace.collection, 'straight_long', 0));

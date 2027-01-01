@@ -73,7 +73,7 @@ test('derails the train when the piece under it is removed', async ({ table }) =
   await table.clickTable(under.x, under.y);
   await table.inspector.getByRole('button', { name: 'Delete', exact: true }).click();
 
-  await expect(table.inspector.getByText('derailing', { exact: true })).toBeVisible();
+  await expect(table.motionLabels.first()).toHaveText('derailing');
   const layout = activeLayout((await table.exportWorkspace()).workspace);
   expect(layout.pieces.map((piece) => piece.id)).not.toContain(before.pieceId);
 
