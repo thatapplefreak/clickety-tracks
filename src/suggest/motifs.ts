@@ -10,7 +10,8 @@ import {
 } from './builder';
 import { countOf } from './inventory';
 import type { Inventory } from './types';
-import { layoutIsValid } from './validate';
+import { layoutExtent, layoutIsValid } from './validate';
+import { buildPassingLoop } from './passing';
 
 export interface BuiltMotif {
   name: string;
@@ -64,6 +65,7 @@ export function generateMotifs(
     push(buildSiding(inventory, table, ids, 'curve_large'));
     push(buildSiding(inventory, table, ids, 'curve_small'));
     push(buildYard(inventory, table, ids));
+    push(buildPassingLoop(inventory, table, ids));
   }
 
   if (Date.now() <= deadline) {
@@ -161,6 +163,9 @@ export function buildFigureEight(
   );
   if (preferred) return preferred;
 
+  const scaled = fitFigureEight(inventory, table, ids, crossingType, templateId);
+  if (scaled) return scaled;
+
   for (const curves of [8, 4, 6]) {
     for (const straight of [
       straightType,
@@ -211,6 +216,46 @@ function tryFigureEight(
   }
 
   return finishMotif(builder, inventory, table, 'Figure eight', templateId);
+}
+
+function fitFigureEight(
+  inventory: Inventory,
+  table: TableSize,
+  ids: BuilderIds,
+  crossingType: string,
+  templateId?: string,
+): BuiltMotif | null {
+  const variants: { curve: string; straight: string; curves: number }[] = [
+    { curve: 'curve_small', straight: 'straight_mini', curves: 6 },
+    { curve: 'curve_small', straight: 'straight_short', curves: 4 },
+    { curve: 'curve_small', straight: 'straight_short', curves: 8 },
+    { curve: 'curve_large', straight: 'straight_mini', curves: 6 },
+  ];
+  for (const variant of variants) {
+    const found = tryFigureEight(
+      inventory,
+      table,
+      ids,
+      crossingType,
+      variant.curve,
+      variant.straight,
+      variant.curves,
+      templateId,
+    );
+    if (found) return found;
+  }
+  return null;
+}
+
+export function figureEightRequirement(
+  inventory: Inventory,
+  ids: BuilderIds,
+): { widthMm: number; depthMm: number } | null {
+  const roomy = { widthMm: 2400, depthMm: 2400 };
+  const built =
+    buildFigureEight(inventory, roomy, ids, 'curve_large', 'straight_medium') ??
+    buildFigureEight(inventory, roomy, ids, 'curve_small', 'straight_short');
+  return built ? layoutExtent(built.layout) : null;
 }
 
 export function buildSiding(
@@ -333,6 +378,11 @@ export function buildHill(
 ): BuiltMotif | null {
   if (countOf(inventory, 'ramp_ascending') < 2) return null;
   if (countOf(inventory, 'curve_large') < 8) return null;
+  if (countOf(inventory, 'straight_long') < extraStraights + 2) return null;
+
+  const flipped = buildFlippedHill(inventory, table, ids, extraStraights, templateId);
+  if (flipped) return flipped;
+
   if (countOf(inventory, 'adapter_female_female') < 1) return null;
   if (countOf(inventory, 'adapter_male_male') < 1) return null;
   if (countOf(inventory, 'straight_short') < 1) return null;
@@ -383,6 +433,45 @@ export function buildHill(
     cursor = next;
   }
 
+  return finishMotif(builder, inventory, table, 'Hill loop', templateId);
+}
+
+function buildFlippedHill(
+  inventory: Inventory,
+  table: TableSize,
+  ids: BuilderIds,
+  extraStraights: number,
+  templateId?: string,
+): BuiltMotif | null {
+  const builder = new TrackBuilder(inventory, ids);
+  const rampUp = builder.placeFirst('ramp_ascending', { x: 0, y: 0 });
+  if (!rampUp) return null;
+  let cursor: Cursor = { piece: rampUp, exitId: 'b' };
+  for (let i = 0; i < extraStraights; i += 1) {
+    const next = attachThrough(builder, cursor, 'straight_long');
+    if (!next) return null;
+    cursor = next;
+  }
+  const down = builder.attach('ramp_ascending', cursor.piece, cursor.exitId, 'a', true);
+  if (!down) return null;
+  const downExit = unusedExit(builder, down, 'b');
+  if (!downExit) return null;
+  cursor = { piece: down, exitId: downExit };
+  for (let i = 0; i < 4; i += 1) {
+    const next = attachThrough(builder, cursor, 'curve_large');
+    if (!next) return null;
+    cursor = next;
+  }
+  for (let i = 0; i < extraStraights + 2; i += 1) {
+    const next = attachThrough(builder, cursor, 'straight_long');
+    if (!next) return null;
+    cursor = next;
+  }
+  for (let i = 0; i < 4; i += 1) {
+    const next = attachThrough(builder, cursor, 'curve_large');
+    if (!next) return null;
+    cursor = next;
+  }
   return finishMotif(builder, inventory, table, 'Hill loop', templateId);
 }
 

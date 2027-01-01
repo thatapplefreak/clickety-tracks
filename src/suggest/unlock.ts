@@ -27,13 +27,11 @@ const UNLOCK_RECIPES: { add: { typeId: string; quantity: number }[]; reason: str
     {
       add: [
         { typeId: 'ramp_ascending', quantity: 2 },
-        { typeId: 'adapter_female_female', quantity: 1 },
-        { typeId: 'adapter_male_male', quantity: 1 },
         { typeId: 'curve_large', quantity: 8 },
         { typeId: 'straight_long', quantity: 2 },
         { typeId: 'straight_short', quantity: 1 },
       ],
-      reason: 'A ramp pair and two adapters unlock a hill loop.',
+      reason: 'A ramp pair unlocks a hill loop.',
     },
     {
       add: [
