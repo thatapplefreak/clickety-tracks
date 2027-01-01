@@ -1,20 +1,22 @@
 # Ownership
 
-`cursor/wooden-train-table-prototype-46c6` is the integration branch behind PR #1. Byron reviews that PR. Nothing merges to `main` from this swarm.
+`cursor/wooden-train-table-prototype-46c6` is the integration branch behind PR #1. Byron reviews that PR. Nothing merges to `main` from this swarm. The repository is <https://github.com/thatapplefreak/clickety-tracks>.
 
-Each agent works on its own feature branch off the integration branch and opens a PR into the integration branch. After that PR has been green in CI, a later clean rebase with no conflicts may merge immediately when local typecheck, lint, and tests pass. Wait for a fresh CI run only when the rebase had conflicts. Integration CI still runs after the merge.
+Each agent works on its own feature branch off the integration branch and opens a PR into the integration branch. After that PR has been green in CI, a later clean rebase with no conflicts may merge immediately when local typecheck, lint, and tests pass. Wait for a fresh CI run only when the rebase had conflicts. Integration CI still runs after the merge, and every merge deploys to <https://clicketytracks.app/>.
 
 ## Agents and paths
 
-| Agent                | Branch                | Owns                                                                                                                     |
-| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Core / 2D simulation | `feature/core-sim`    | `src/layout`, `src/geometry`, `src/train`, `src/commands`, `src/persist`, the 2D scene renderer, and the private preview |
-| 3D view              | `feature/3d-view`     | `src/render3d`                                                                                                           |
-| UI                   | `feature/ui`          | Toolbar, palette, panels, layout management, styling                                                                     |
-| MCP and catalog      | `feature/mcp-catalog` | `mcp/`, `src/catalog`                                                                                                    |
-| Suggestions          | `feature/suggestions` | `src/suggest`                                                                                                            |
+| Agent                | Branch                | Owns                                                                                            |
+| -------------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
+| Core / 2D simulation | `feature/core-sim`    | `src/layout`, `src/geometry`, `src/train`, `src/commands`, `src/persist`, the 2D scene renderer |
+| 3D view              | `feature/3d-view`     | `src/render3d`                                                                                  |
+| UI                   | `feature/ui`          | Toolbar, palette, panels, layout management, styling                                            |
+| MCP and catalog      | `feature/mcp-catalog` | `mcp/`, `src/catalog`                                                                           |
+| Suggestions          | `feature/suggestions` | `src/suggest`                                                                                   |
 
-The 2D renderer currently lives in `src/editor/scene.ts`. The 3D view currently lives in `src/editor/scene3d.ts` until `src/render3d` exists. Editor wiring in `src/editor/app.ts` stays with core until the UI agent takes toolbar and panel ownership.
+The branches above are where each area started. Later work uses a new `feature/` or `fix/` branch for each change.
+
+The 2D renderer lives in `src/editor/scene.ts`. The 3D view lives in `src/render3d`, and `src/editor/scene3d.ts` re-exports it for the editor. Editor wiring in `src/editor/app.ts` stays with core until the UI agent takes toolbar and panel ownership.
 
 ## Shared core APIs
 
@@ -107,6 +109,6 @@ A core API change must be small, documented in this file or the pull request, an
 - If a break is unavoidable, land the compatible shim on the integration branch first, then move consumers.
 - Catalog type IDs and connector IDs are part of the saved workspace. Do not reuse an ID for a different shape.
 
-## Preview
+## Deployment
 
-The core agent keeps the private preview current after merges to the integration branch. A first publish still waits for Byron's confirmation.
+The integration branch deploys automatically to <https://clicketytracks.app/>, so a merge is a release. See [DEPLOY.md](DEPLOY.md).
