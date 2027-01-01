@@ -8,7 +8,7 @@ import { localPoint, toLocalPoint } from '../geometry/pose';
 import type { Vec2 } from '../geometry/vec';
 import type { PieceGeometry, PlacedPiece } from '../layout/types';
 
-export const CATALOG_REVISION = '40mm-wooden-2027-01-f';
+export const CATALOG_REVISION = '40mm-wooden-2027-01-g';
 
 export function snapshotGeometry(type: PieceType): PieceGeometry {
   const geometry: PieceGeometry = {

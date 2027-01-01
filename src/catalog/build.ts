@@ -733,7 +733,9 @@ function makeHillRamp(
 /**
  * Bridge in one piece: a deck on brick piers, a level above the table, and a track of its
  * own that crosses under it. The deck comes first, as trains and tools take the first route
- * for the main one. Both ends of the lower track are sockets, as on the real piece.
+ * for the main one. As on the real piece, the deck has its peg at the hut's end, `a`, and
+ * its socket at the small pier, and both ends of the lower track are sockets. Bridges saved
+ * before the deck had this way round keep their ends (see `layout/bridgeUpgrade`).
  */
 function makeLiftingBridge(): PieceType {
   const x = LIFTING_BRIDGE_LOWER_X_MM;
@@ -747,8 +749,8 @@ function makeLiftingBridge(): PieceType {
     connectors: [
       ...straightConnectors(
         BRIDGE_MEDIUM_MM,
-        'female',
         'male',
+        'female',
         RISER_HEIGHT_MM,
         RISER_HEIGHT_MM,
       ),

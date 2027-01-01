@@ -37,8 +37,8 @@ const ACROSS = Math.PI / 2;
 function bothLevels(raised: boolean): Layout {
   const track = new TrackLayer();
   track.first('bridge', 'bridge_lifting');
-  track.add('west', 'straight_long', 'bridge.a', 'b');
-  track.add('east', 'straight_long', 'bridge.b', 'a');
+  track.add('west', 'straight_long', 'bridge.a', 'a');
+  track.add('east', 'straight_long', 'bridge.b', 'b');
   track.add('south', 'straight_long', 'bridge.a_lower', 'b');
   track.add('north', 'straight_long', 'bridge.b_lower', 'b');
   const layout = track.layout();
@@ -63,18 +63,24 @@ const reload = (layout: Layout): Layout =>
 const ends = (piece: PlacedPiece) =>
   geometryOf(piece).connectors.map(({ id, x, y, z, gender }) => [id, x, y, z, gender]);
 
+/** The deck has its peg at the hut's end, `a`, as on the real piece. */
+const DECK_ENDS = [
+  ['a', -108, 0, 64, 'male'],
+  ['b', 108, 0, 64, 'female'],
+];
+/** Bridges placed before that had the socket there. */
 const OLD_ENDS = [
   ['a', -108, 0, 64, 'female'],
   ['b', 108, 0, 64, 'male'],
 ];
-const ALL_ENDS = [
-  ...OLD_ENDS,
+const LOWER_ENDS = [
   ['a_lower', 27, -27, 0, 'female'],
   ['b_lower', 27, 27, 0, 'female'],
 ];
+const ALL_ENDS = [...DECK_ENDS, ...LOWER_ENDS];
 
 describe('the two levels of the lifting bridge', () => {
-  it('keeps the ends of the deck and adds sockets under it', () => {
+  it('has its peg at the hut, and sockets under it', () => {
     expect(ends(makePlacedPiece('bridge_lifting'))).toEqual(ALL_ENDS);
     expect(getPieceType('bridge_lifting').routes.map(({ id }) => id)).toEqual([
       'through',
@@ -120,7 +126,8 @@ describe('the two levels of the lifting bridge', () => {
   it('lets trains pass over and under at once', () => {
     for (const safeRunning of [false, true]) {
       const table = new Table({ ...bothLevels(false), safeRunning }, [
-        trainAt('over', 'west', 60),
+        // The peg of `west` points away from the bridge, so it runs a to b backwards.
+        trainAt('over', 'west', 216 - 60, { direction: -1 }),
         trainAt('under', 'south', 90),
       ]);
       let together = false;
@@ -243,7 +250,8 @@ describe('layouts saved with the first lifting bridge', () => {
     const east = makePlacedPiece('straight_long', { id: 'east', x: 216, y: 0, z: 64 });
     const before = { ...layoutOf({ ...old, raised: true }, east) };
     const after = reload(before);
-    expect(ends(after.pieces[0]!)).toEqual(ALL_ENDS);
+    // It keeps the ends of its deck, so the joint at its peg still holds.
+    expect(ends(after.pieces[0]!)).toEqual([...OLD_ENDS, ...LOWER_ENDS]);
     expect(after.pieces[0]).toMatchObject({ x: 0, y: 0, z: 0, raised: true });
     expect(after.connections).toEqual(before.connections);
     expect(after.pieces[1]).toEqual(before.pieces[1]);

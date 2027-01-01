@@ -605,14 +605,15 @@ const PLANS: Plan[] = [
     piecesToAdd: [],
     track: (line) =>
       line
+        // The bridge has its peg at the hut's end, where the line comes onto it.
         .lay([
-          ['up', 'start'],
+          ['up to a socket', 'start'],
           ['lifting bridge', 'bridge'],
         ])
         .lay(
           [
             'down',
-            '2in',
+            'two pegs',
             'small left',
             'small left',
             'left',
@@ -627,7 +628,7 @@ const PLANS: Plan[] = [
         )
         .lay(
           [
-            'two pegs',
+            '2in',
             '3in',
             '2in',
             'small right',
@@ -638,7 +639,7 @@ const PLANS: Plan[] = [
             'small right',
             'small right',
           ],
-          { from: 'bridge.a_lower', to: 'start.a' },
+          { from: 'bridge.a_lower', to: 'start.b' },
         ),
     things: [
       ['crane', 180, 312],

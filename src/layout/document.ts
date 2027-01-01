@@ -3,7 +3,11 @@
 import { z } from '../zod';
 import { tryGetPieceType } from '../catalog/catalog';
 import { CATALOG_REVISION, geometryFromTypeId } from '../catalog/geometry';
-import { upgradeLiftingBridges } from './bridgeUpgrade';
+import {
+  hadOldDeckEnds,
+  oldBridgeGeometry,
+  upgradeLiftingBridges,
+} from './bridgeUpgrade';
 import { defaultCollection, emptyCollection } from './collection';
 import { rebuildConnections, validateConnections } from './connections';
 import { newId } from './ids';
@@ -297,7 +301,9 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
       rotation: Number(piece.rotation),
       pitch: 0,
       flipped: Boolean(piece.flipped),
-      geometry: geometryFromTypeId(typeId),
+      // A lifting bridge in a file this old has its socket at the hut's end.
+      geometry:
+        typeId === 'bridge_lifting' ? oldBridgeGeometry() : geometryFromTypeId(typeId),
     };
     if (
       piece.switchState === 'main' ||
@@ -466,33 +472,42 @@ function hydrateGeometry(raw: unknown): unknown {
   const doc = raw as WorkspaceDocument;
   if (!Array.isArray(doc.layouts)) return raw;
   const snapshot = doc.catalog?.pieces ?? {};
+  const oldBridges = hadOldDeckEnds(doc.catalogRevision);
   return {
     ...doc,
     layouts: doc.layouts.map((layout) => ({
       ...layout,
       pieces: layout.pieces.map((piece) => ({
         ...piece,
-        geometry: piece.geometry ?? storedGeometry(piece.typeId, snapshot),
+        geometry: piece.geometry ?? storedGeometry(piece.typeId, snapshot, oldBridges),
       })),
     })),
   };
 }
 
 function sameTracks(a: PieceGeometry, b: PieceGeometry): boolean {
+  // Lifting bridges placed before and after their deck ends were swapped differ in gender.
   const ids = ({ connectors, routes }: PieceGeometry) =>
-    [...connectors, ...routes].map(({ id }) => id).join();
+    [
+      ...connectors.map(({ id, gender }) => `${id}:${gender}`),
+      ...routes.map(({ id }) => id),
+    ].join();
   return a === b || ids(a) === ids(b);
 }
 
-/** Saved or catalog geometry for a type, or undefined so the checks report a bad type. */
+/**
+ * Saved or catalog geometry for a type, or undefined so the checks report a bad type. A
+ * lifting bridge saved with neither, in a file of an older catalog, gets its old ends.
+ */
 function storedGeometry(
   typeId: unknown,
   snapshot: Record<string, PlacedPiece['geometry']>,
+  oldBridges: boolean,
 ): PlacedPiece['geometry'] | undefined {
   if (typeof typeId !== 'string' || typeId === '') return undefined;
-  return (
-    snapshot[typeId] ?? (tryGetPieceType(typeId) ? geometryFromTypeId(typeId) : undefined)
-  );
+  if (snapshot[typeId]) return snapshot[typeId];
+  if (typeId === 'bridge_lifting' && oldBridges) return oldBridgeGeometry();
+  return tryGetPieceType(typeId) ? geometryFromTypeId(typeId) : undefined;
 }
 
 export function serializeWorkspace(doc: WorkspaceDocument): string {

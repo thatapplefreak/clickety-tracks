@@ -34,6 +34,8 @@ const STEPS = {
   'two sockets': { typeId: 'adapter_female_female_2in' },
   up: { typeId: 'ramp_ascending' },
   down: { typeId: 'ramp_ascending', down: true },
+  // Laid from its peg and turned over, so that its high end is a socket.
+  'up to a socket': { typeId: 'ramp_ascending', enter: 'b', exit: 'a' },
   'lifting bridge': { typeId: 'bridge_lifting' },
   'stone bridge': { typeId: 'bridge_stone' },
   'hill up': { typeId: 'ramp_hill_end_female' },

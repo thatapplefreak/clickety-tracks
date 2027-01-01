@@ -53,7 +53,10 @@ export class TrackLayer {
   }
 }
 
-/** A lifting bridge as it was saved before it had a lower track of its own. */
+/**
+ * A lifting bridge as it was saved before it had a lower track of its own, with the socket
+ * at the hut's end, `a`, and the peg at the small pier.
+ */
 export function oldLiftingBridge(pose: Partial<PlacedPiece> = {}): PlacedPiece {
   const whole = makePlacedPiece('bridge_lifting', { x: 0, y: 0, ...pose });
   const { connectors, routes } = whole.geometry;
@@ -61,7 +64,9 @@ export function oldLiftingBridge(pose: Partial<PlacedPiece> = {}): PlacedPiece {
     ...whole,
     geometry: {
       ...whole.geometry,
-      connectors: connectors.slice(0, 2),
+      connectors: connectors
+        .slice(0, 2)
+        .map((end) => ({ ...end, gender: end.id === 'a' ? 'female' : 'male' })),
       routes: routes.slice(0, 1),
       underpass: { fromMm: -20, toMm: 62 },
     },

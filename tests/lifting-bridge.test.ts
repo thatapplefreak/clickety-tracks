@@ -30,7 +30,7 @@ import {
   ALL_WAITING_AT_BRIDGE,
   wreckAlert,
 } from '../src/ui/wreck-alerts';
-import { CAR, ENGINE, FRAME_S, line, Table, trainAt } from './train-layouts';
+import { CAR, ENGINE, FRAME_S, Table, TrackLayer, trainAt } from './train-layouts';
 
 /** Distance along the bridge, from its `a` end, to each edge of the opening. */
 const NEAR_MM = 108 + LIFTING_BRIDGE_OPENING_MM.fromMm;
@@ -38,20 +38,25 @@ const FAR_MM = 108 + LIFTING_BRIDGE_OPENING_MM.toMm;
 
 const [NEAR_SIGN, FAR_SIGN] = LIFTING_BRIDGE_SIGNS;
 
-/** Level track with the bridge third in the row, as `p2`. */
+/**
+ * Level track with the bridge third in the row, as `p2`. The bridge has a peg at each end
+ * of its deck, as the pegs of the straights point away from it: a train comes to the
+ * bridge from `p1` in direction -1, and from `p3` in direction 1.
+ */
 function crossing(raised = true): Layout {
-  const layout = line([
-    'straight_long',
-    'straight_long',
-    'bridge_lifting',
-    'straight_long',
-    'straight_long',
-  ]).layout();
+  const track = new TrackLayer();
+  track.first('p2', 'bridge_lifting');
+  track.add('p1', 'straight_long', 'p2.a', 'a');
+  track.add('p0', 'straight_long', 'p1.b', 'a');
+  track.add('p3', 'straight_long', 'p2.b', 'b');
+  track.add('p4', 'straight_long', 'p3.a', 'b');
+  const layout = track.layout();
   return {
     ...layout,
-    pieces: layout.pieces.map((piece) =>
-      piece.id === 'p2' && raised ? { ...piece, raised } : piece,
-    ),
+    pieces: ['p0', 'p1', 'p2', 'p3', 'p4'].map((id) => {
+      const piece = layout.pieces.find((item) => item.id === id)!;
+      return id === 'p2' && raised ? { ...piece, raised } : piece;
+    }),
   };
 }
 
@@ -99,8 +104,8 @@ describe('raising and lowering', () => {
 
 describe('trains at a raised bridge', () => {
   it.each([
-    ['a', 'p1', 1, NEAR_MM],
-    ['b', 'p3', -1, FAR_MM],
+    ['a', 'p1', -1, NEAR_MM],
+    ['b', 'p3', 1, FAR_MM],
   ] as const)(
     'run off the edge when coming from end %s',
     (_end, from, direction, edgeMm) => {
@@ -115,7 +120,9 @@ describe('trains at a raised bridge', () => {
   );
 
   it('cannot jump the gap, however fast they are', () => {
-    const table = new Table(crossing(), [trainAt('t', 'p1', 108, { speedMmS: 9000 })]);
+    const table = new Table(crossing(), [
+      trainAt('t', 'p1', 108, { direction: -1, speedMmS: 9000 }),
+    ]);
     table.run(1);
     expect(table.train('t')).toMatchObject({ pieceId: 'p2', motion: 'toppled' });
     expect(table.train('t').distanceMm).toBeCloseTo(NEAR_MM);
@@ -130,17 +137,19 @@ describe('trains at a raised bridge', () => {
   });
 
   it('cross normally when it is down', () => {
-    const table = new Table(crossing(false), [trainAt('t', 'p1', 108)]);
+    const table = new Table(crossing(false), [
+      trainAt('t', 'p1', 108, { direction: -1 }),
+    ]);
     table.until(() => table.train('t').pieceId === 'p3');
     expect(table.events).toEqual([]);
   });
 
   it.each([
-    ['a', 'p1', 1, 108 + NEAR_SIGN.x - SIGN_STOP_MM],
-    ['b', 'p3', -1, 108 + FAR_SIGN.x + SIGN_STOP_MM],
+    ['a', 'p1', -1, 108 + NEAR_SIGN.x - SIGN_STOP_MM, 'p3'],
+    ['b', 'p3', 1, 108 + FAR_SIGN.x + SIGN_STOP_MM, 'p1'],
   ] as const)(
     'wait at the stop sign with safe running at end %s, and go on when it is down',
-    (_end, from, direction, stopMm) => {
+    (_end, from, direction, stopMm, to) => {
       const safe = { ...crossing(), safeRunning: true };
       const table = new Table(safe, [trainAt('t', from, 108, { direction })]);
       table.until(() => table.train('t').waiting === true);
@@ -152,7 +161,7 @@ describe('trains at a raised bridge', () => {
       expect(allWaitingText(table.trains)).toBe(ALL_WAITING_AT_BRIDGE);
 
       table.layout = withRaised(table.layout, false);
-      table.until(() => table.train('t').pieceId === (direction > 0 ? 'p3' : 'p1'));
+      table.until(() => table.train('t').pieceId === to);
       expect(table.train('t').waitingForBridge).toBeUndefined();
       expect(table.events).toEqual([]);
     },
@@ -161,7 +170,9 @@ describe('trains at a raised bridge', () => {
   it('derail when the span goes up under any of their cars', () => {
     // The nose is past the bridge, and the last car is still on the span.
     const cars = [ENGINE, CAR, CAR];
-    const table = new Table(crossing(false), [trainAt('t', 'p3', 60, { cars })]);
+    const table = new Table(crossing(false), [
+      trainAt('t', 'p3', 216 - 60, { cars, direction: -1 }),
+    ]);
     table.step();
     expect(table.events).toEqual([]);
     table.layout = withRaised(table.layout, true);
@@ -170,7 +181,9 @@ describe('trains at a raised bridge', () => {
   });
 
   it('are left alone once they are clear of the span', () => {
-    const table = new Table(crossing(), [trainAt('t', 'p3', 150)]);
+    const table = new Table(crossing(), [
+      trainAt('t', 'p3', 216 - 150, { direction: -1 }),
+    ]);
     table.run(1);
     expect(table.events).toEqual([]);
   });
