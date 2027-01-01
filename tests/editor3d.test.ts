@@ -39,7 +39,10 @@ function fakeApp(pieces: PlacedPiece[]) {
     pushUndo: () => {
       app.undos += 1;
     },
-    drawUi: () => undefined,
+    draws: 0,
+    drawUi: () => {
+      app.draws += 1;
+    },
     placeGhost: (world: GhostTarget) => {
       app.ghost = ghostPose(app.layout(), app.placingTypeId!, world, app.ghost).ghost;
     },
@@ -162,7 +165,9 @@ describe('3D editor hooks', () => {
     app.trains = [wrecked];
     const at = wrecked.wreck![0]!;
     expect(editor.rerailAt(at.x + 500, at.y)).toBe(false);
+    expect(app.draws).toBe(0);
     expect(editor.rerailAt(at.x, at.y)).toBe(true);
     expect(app.trains[0]!.motion).not.toBe('derailing');
+    expect(app.draws).toBe(1);
   });
 });

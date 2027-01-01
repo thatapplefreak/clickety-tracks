@@ -129,6 +129,40 @@ describe('catalog', () => {
     expect(read('10 piece track set')).toEqual([1, 'ikea.lillabo.30363725']);
   });
 
+  // The examples in src/catalog/UI.md.
+  it('reads the documented paste examples', () => {
+    const { matched, unmatched } = parseCollectionPaste(
+      [
+        '# spares, 9 long straight',
+        'large curve, - 12 long straight, 4x large curve, 2 x 33341',
+        'Railway Starter Set A, 2 x 33773',
+        '2 brio switch, 4 curve, 4x33341',
+      ].join('\n'),
+    );
+    expect(
+      matched.map((row) => [row.quantity, row.query, row.setId ?? row.typeId]),
+    ).toEqual([
+      [1, 'large curve', 'curve_large'],
+      [12, 'long straight', 'straight_long'],
+      [4, 'large curve', 'curve_large'],
+      [2, '33341', 'straight_long'],
+      [1, 'Railway Starter Set A', 'brio.33773'],
+      [2, '33773', 'brio.33773'],
+    ]);
+    expect(unmatched.map((row) => row.line)).toEqual([
+      '2 brio switch',
+      '4 curve',
+      '4x33341',
+    ]);
+    expect(unmatched[0]!.candidates.length).toBeGreaterThan(1);
+    expect(() => parseCollectionPaste('curve,'.repeat(201))).toThrow('200 lines');
+    expect(() => parseCollectionPaste('x'.repeat(20_001))).toThrow('20000 characters');
+    const curves = expandCatalogSet('brio.33773', 2).find(
+      (row) => row.typeId === 'curve_large',
+    );
+    expect(curves?.quantity).toBe(24);
+  });
+
   it('does not take one ordinary word for a boxed set', () => {
     for (const text of ['4 curve', '2 straight', 'switch', 'bridge', 'track']) {
       const { matched } = parseCollectionPaste(text);

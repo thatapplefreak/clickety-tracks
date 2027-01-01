@@ -3,14 +3,10 @@ import { rebuildConnections } from '../layout/connections';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { carryPiece, dragPiece } from './drag';
-import { ghostSnapsAt, type GhostTarget } from './ghost';
+import { ghostSnapsAt, ghostTarget } from './ghost';
 import { placeObjectAt } from './objects';
 import type { EditorRuntime } from './runtime';
 import type { TrackView3DEditor } from './scene3d';
-
-function ghostTarget(x: number, y: number, z?: number): GhostTarget {
-  return z === undefined ? { x, y } : { x, y, z };
-}
 
 /** Connect the 3D view's pointer tools to the shared editor state and commands. */
 export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
@@ -77,6 +73,8 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
         app.trains[wreckHit] = restored;
         app.histories[wreckHit] = new PathHistory();
         app.histories[wreckHit]!.seed(app.layout(), restored);
+        app.lastWreckAlert = '';
+        app.drawUi();
       }
       return true;
     },

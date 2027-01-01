@@ -18,15 +18,18 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`).
 
-| Script            | What it does                       |
-| ----------------- | ---------------------------------- |
-| `npm run dev`     | Start the editor                   |
-| `npm run build`   | Typecheck and build the static app |
-| `npm run preview` | Preview the production build       |
-| `npm test`        | Run unit tests                     |
-| `npm run lint`    | ESLint                             |
-| `npm run format`  | Prettier                           |
-| `npm run mcp`     | Start the local stdio MCP server   |
+| Script             | What it does                       |
+| ------------------ | ---------------------------------- |
+| `npm run dev`      | Start the editor                   |
+| `npm run build`    | Typecheck and build the static app |
+| `npm run preview`  | Preview the production build       |
+| `npm test`         | Run unit tests                     |
+| `npm run test:e2e` | Run browser tests (see below)      |
+| `npm run lint`     | ESLint                             |
+| `npm run format`   | Prettier                           |
+| `npm run mcp`      | Start the local stdio MCP server   |
+
+The browser tests need Chromium. Install it once with `npx playwright install chromium`. They start their own server, so `npm run dev` can stay open.
 
 ## Using the editor
 

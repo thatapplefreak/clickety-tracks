@@ -8,6 +8,7 @@ import { isRedoShortcut, isUndoShortcut } from '../ui/shortcuts';
 import { pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
 import { snapRotation } from '../ui/train-speed';
 import { dragPiece } from './drag';
+import { ghostTarget } from './ghost';
 import { placeObjectAt } from './objects';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
 
@@ -204,8 +205,9 @@ export function bindInput(app: EditorRuntime): void {
     ) {
       if (app.ghost) {
         app.ghost = { ...app.ghost, flipped: !app.ghost.flipped };
-        // Snap again so a ramp preview takes the height its new end needs.
-        app.placeGhost({ x: app.ghost.x, y: app.ghost.y });
+        // Snap again so a ramp preview takes the height its new end needs. Aim at the
+        // same joint height, which for a ramp can differ from the ghost's own `z`.
+        app.placeGhost(ghostTarget(app.ghost.x, app.ghost.y, app.ghostAimZ));
       } else void app.flipSelected();
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && app.selectedId) {
       app.pushUndo();
@@ -226,7 +228,7 @@ export function bindInput(app: EditorRuntime): void {
 
   // The stage also changes size when a panel opens or the toolbar wraps.
   const resize = (): void => {
-    app.scene.resize();
+    app.scene.refitOnResize(app.layout());
     app.scene3d.resize();
   };
   if (typeof ResizeObserver === 'undefined') {
