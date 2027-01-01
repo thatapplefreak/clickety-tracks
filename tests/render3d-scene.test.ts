@@ -5,6 +5,7 @@ import { placeObject } from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
 import { buildBridgeLayout, buildOvalLayout } from '../src/layout/samples';
 import type { Layout } from '../src/layout/types';
+import { createTrainOnLayout } from '../src/train/follower';
 import { clampTarget, fitCamera, layoutPoints } from '../src/render3d/camera';
 import { paintMaterial, selectMaterial } from '../src/render3d/materials';
 import { TrackView3D } from '../src/render3d/view';
@@ -259,6 +260,35 @@ describe('3D view', () => {
     const fitted = view.camera.position.clone();
     settle(away);
     expect(view.camera.position.distanceTo(fitted)).toBeLessThan(0.01);
+  });
+
+  it('draws shadows again only when something moved', () => {
+    const { shadowMap } = view.renderer;
+    expect(shadowMap.autoUpdate).toBe(false);
+    const train = createTrainOnLayout(layout, undefined, 1)!;
+    const redraws = (...args: Parameters<TrackView3D['render']>): boolean => {
+      shadowMap.needsUpdate = false; // Three.js does this after each shadow pass.
+      view.render(...args);
+      return shadowMap.needsUpdate;
+    };
+    expect(redraws(layout, [])).toBe(false);
+    expect(redraws(layout, [{ train }])).toBe(true);
+    expect(redraws(layout, [{ train }])).toBe(false);
+    const ahead = { ...train, distanceMm: train.distanceMm + 5 };
+    expect(redraws(layout, [{ train: ahead }])).toBe(true);
+    expect(redraws(layout, [])).toBe(true);
+
+    const ghost = makePlacedPiece('straight_long', { x: 0, y: 0 });
+    expect(redraws(layout, [], { ghost })).toBe(true);
+    expect(redraws(layout, [], { ghost })).toBe(false);
+    expect(redraws(layout, [])).toBe(true);
+    const [first, ...rest] = layout.pieces;
+    const edited = { ...layout, pieces: [{ ...first!, x: first!.x + 10 }, ...rest] };
+    expect(redraws(edited, [])).toBe(true);
+
+    expect(redraws(edited, [])).toBe(false);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(shadowMap.needsUpdate).toBe(true);
   });
 
   it('colours all of a selected piece and a ghost, pegs included', () => {
