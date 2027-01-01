@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 /**
  * Streamable HTTP face for the same createServer(store) factory used by stdio.
  * Importing this module does not start wrangler or bind a port.
