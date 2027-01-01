@@ -130,7 +130,7 @@ const upAndAround = (
 export const OFFICIAL_LAYOUTS: OfficialLayout[] = [
   official({
     id: 'official-twin-circles',
-    name: 'Classic Figure-8 Set layout',
+    name: 'BRIO Classic Figure-8 Set layout',
     description: 'Two circles that touch at a curved crossing.',
     brandLabels: ['BRIO 33028 Classic Figure-8 Set', 'BRIO 33005 Bridge Starter Set'],
     setIds: ['brio.33028'],
@@ -204,7 +204,7 @@ export const OFFICIAL_LAYOUTS: OfficialLayout[] = [
   }),
   official({
     id: 'official-classic-figure-8',
-    name: 'Classic Figure 8 Set layout',
+    name: 'Thomas Classic Figure 8 Set layout',
     description: 'Figure eight with a shorter level run under its stone bridge.',
     brandLabels: ['Thomas Classic Figure 8 Set'],
     setIds: ['thomas.lc09802'],

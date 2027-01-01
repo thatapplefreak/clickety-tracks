@@ -81,9 +81,10 @@ export function createTrainOnLayout(
   };
 }
 
+/** The live trains of a layout: none when every train has been removed from it. */
 export function createTrainsOnLayout(layout: Layout): TrainState[] {
   const trains: TrainState[] = [];
-  const count = Math.max(1, layout.trains.length);
+  const count = layout.trains.length;
   const roomForTwo = layout.pieces.length >= 6;
   const spawnCount = roomForTwo ? count : Math.min(1, count);
   for (let i = 0; i < spawnCount; i += 1) {

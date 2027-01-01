@@ -40,9 +40,8 @@ import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
 import { selectedObject } from './objects';
 import { bindTrainControls } from './train-controls';
+import { TrainColors } from './train-colors';
 import { createEditor3D } from './editor3d';
-
-const TRAIN_COLORS = [0x3d6ea8, 0x3d8a5a, 0xb08a3c, 0x6b5b4b, 0xa15c38, 0x3d6b62];
 
 /** How long every train must wait before the editor says so. */
 const ALL_WAITING_S = 1;
@@ -85,6 +84,7 @@ export class EditorRuntime {
   setSearch = '';
   histories: PathHistory[];
   savesEnabled: boolean;
+  private readonly trainColors = new TrainColors();
   private readonly validate = createLayoutValidator();
   private lastFrame = performance.now();
   private lastMotions = '';
@@ -464,6 +464,10 @@ export class EditorRuntime {
       this.lastMotions = motions;
       this.ui.updateMotion(this.trains);
     }
+    const colors = this.trainColors.assign(
+      this.trains.map((item) => item.id),
+      this.layout().trains,
+    );
     const drawn = this.trains.map((item, index) => {
       const entry: {
         train: TrainState;
@@ -471,7 +475,7 @@ export class EditorRuntime {
         color: number;
       } = {
         train: item,
-        color: TRAIN_COLORS[index % TRAIN_COLORS.length]!,
+        color: colors[index]!,
       };
       const historyItem = this.histories[index];
       if (historyItem) entry.history = historyItem;

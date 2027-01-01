@@ -280,6 +280,14 @@ export class TrackView3D {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** The engines and cars now in the scene, in drawing order. */
+  drawnVehicles(): { trainId: string; kind: 'engine' | 'car' }[] {
+    return this.trainRoot.children.map(({ userData }) => ({
+      trainId: userData.trainId as string,
+      kind: userData.kind as 'engine' | 'car',
+    }));
+  }
+
   /** Free every GPU resource and listener. The view cannot be used afterwards. */
   dispose(): void {
     this.listeners.abort();
@@ -384,6 +392,8 @@ export class TrackView3D {
   }
 
   private syncTrains(layout: Layout, trains: DrawnTrain[]): void {
+    const ids = new Set(trains.map((item) => item.train.id));
+    for (const id of this.impacts.keys()) if (!ids.has(id)) this.impacts.delete(id);
     const drawn = trains.flatMap((item) => {
       this.trackImpact(item.train);
       const wrecked = isWrecked(item.train);
