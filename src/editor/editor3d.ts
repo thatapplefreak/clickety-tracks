@@ -72,6 +72,7 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       app.placeGhost(ghostTarget(x, y, z));
       void app.commitGhost();
     },
+    stopPlacing: () => app.stopPlacing(),
     placeObjectAt: (x, y) => placeObjectAt(app, x, y),
     rerailAt: (x, y) => {
       const wreckHit = app.trains.findIndex((item) => hitWreck(item, x, y));

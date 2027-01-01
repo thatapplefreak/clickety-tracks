@@ -763,10 +763,14 @@ input[type='checkbox'] {
   pointer-events: none;
 }
 
-.hint,
 .status,
 .wreck-badge {
   position: absolute;
+}
+
+.hint,
+.status,
+.wreck-badge {
   border-radius: var(--radius);
   background: rgb(43 36 28 / 82%);
   color: #f7f1e6;
@@ -774,10 +778,24 @@ input[type='checkbox'] {
   pointer-events: none;
 }
 
-.hint {
+.hint-bar {
+  position: absolute;
   left: 12px;
   top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   max-width: calc(54% - 24px);
+  pointer-events: none;
+}
+
+.hint-bar button {
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+
+.hint {
   padding: 6px 10px;
 }
 
@@ -856,6 +874,11 @@ input[type='checkbox'] {
   padding: 8px 12px;
   background: #9b2c2c;
   color: #fff8f4;
+}
+
+/* Below the hint and the Done button, which can take two rows. */
+.hint-bar.placing ~ .wreck-badge {
+  top: 116px;
 }
 
 .train-dock {
@@ -1349,6 +1372,11 @@ kbd {
   /* The hint is hidden here, so the warning can use the full width. */
   .status[data-kind='overuse'] {
     max-width: calc(100% - 24px);
+  }
+
+  /* Below the Done button, which stays when the hint is hidden. */
+  .hint-bar.placing ~ .status {
+    top: calc(var(--control) + 20px);
   }
 
   .layout-tools {

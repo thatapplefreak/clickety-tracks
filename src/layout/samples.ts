@@ -282,7 +282,3 @@ export function buildTunnelLayout(): Layout {
     ['pine', 230, 130],
   ]);
 }
-
-export function buildStarterLayout(): Layout {
-  return buildOvalLayout();
-}
