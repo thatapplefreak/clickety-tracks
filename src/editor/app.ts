@@ -15,9 +15,8 @@ import {
   buildRampDemoLayout,
 } from '../layout/samples';
 import { rebuildConnections } from '../layout/connections';
-import { applySnap, findSnap, overlapWarning } from '../layout/snap';
+import { ghostPose } from './ghost';
 import { dragPiece } from './drag';
-import { makePlacedPiece } from '../layout/piece';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
 import { IndexedDbStore } from '../persist/store';
@@ -724,18 +723,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
       snapOk = false;
       return;
     }
-    const moving = makePlacedPiece(placingTypeId, {
-      id: 'ghost',
-      x: world.x,
-      y: world.y,
-      rotation: ghost?.rotation ?? 0,
-      flipped: ghost?.flipped ?? false,
-    });
-    const snap = findSnap(moving, layout().pieces, layout().connections);
-    ghost = snap ? applySnap(moving, snap) : moving;
-    snapOk = Boolean(snap);
-    const overlap = overlapWarning(ghost, layout().pieces);
-    if (overlap) setStatus(ui.status, overlap, 'error');
+    const next = ghostPose(layout(), placingTypeId, world, ghost);
+    ghost = next.ghost;
+    snapOk = next.snapOk;
+    if (next.overlap) setStatus(ui.status, next.overlap, 'error');
   }
 
   async function commitGhost(): Promise<void> {
