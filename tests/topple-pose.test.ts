@@ -12,7 +12,7 @@ import {
 import { emptyLayout } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
 import type { Layout, PlacedPiece, TrainState } from '../src/layout/types';
-import { sampleElevatedRoute, type ElevatedSample } from '../src/render3d/elevation';
+import { sampleElevatedRoute, type ElevatedSample } from '../src/geometry/elevatedRoute';
 import { applyImpactToRoll } from '../src/render3d/events';
 import { toppledVehiclePose } from '../src/render3d/topplePose';
 import {

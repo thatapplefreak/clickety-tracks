@@ -59,6 +59,8 @@ A male peg only mates with a female socket. Connections also require connector h
 
 The 2D view draws a peg with a visible neck and outline, and a socket as a dark hole with a rim. A joined peg sits in the socket so the male/female pair still reads at normal zoom.
 
+In the 2D scene, z is height above the table in millimetres, so the depth test draws higher track and trains on top. Trains and track under higher track are drawn a second time, faded, with a depth test that passes only where they are hidden. Where tracks cross, a click picks the top one.
+
 ## Ramps and elevation
 
 Ramp connectors store z and pitch. A descending ramp is the same piece flipped: connector `z` becomes `rise - z`. The 2D view shades the ramp from low to high and labels both ends from the world heights. A climbing train runs at about 55% speed; a descending train runs a little faster. Bridges, risers, and tunnels use the same joint height check. Grade-separated crossings do not count as overlaps or crashes. `validateLayout` reports open ends, gender mismatches, unsupported elevated pieces, overlaps, off-table pieces, and collection shortfalls; the issue shape is in `docs/VALIDATION.md`.
@@ -122,12 +124,12 @@ This repository does not deploy that Worker.
 
 ## Review fixes
 
-Close loop now checks gender, heading, and height, spreads the gap along the connected chain, and reports failure unless the joint exists. Path history records sub-millimetre steps. Undo restores either the layout or the collection, not both, and does not rewind revisions. Version 1 migration starts from an empty collection, keeps stored connections, and validates the result. MCP writes are serialized and validated. IndexedDB saves no longer also fill localStorage. Geometry is stored once in a catalog snapshot.
+Placing or moving a piece runs `autoConnect` (`src/layout/closeLoop.ts`), which checks gender, heading, and height, spreads a gap of up to 3 mm a joint along the connected chain, and changes nothing unless the new joint forms and every old one holds. The editor has no Close loop button; the MCP keeps `close_loop`. Path history records sub-millimetre steps. Undo restores either the layout or the collection, not both, and does not rewind revisions. Version 1 migration starts from an empty collection, keeps stored connections, and validates the result. MCP writes are serialized and validated. IndexedDB saves no longer also fill localStorage. Geometry is stored once in a catalog snapshot.
 
 ## Known limits
 
 - Safe running does not plan ahead, so trains that follow set switches can block each other
 - Measured collection dimensions are stored, not yet meshed
-- Close loop nudges pieces rather than solving a full flex system
+- Auto-connect nudges pieces rather than solving a full flex system
 - The 4-way turntable models two alignments, not a seven-way deck
 - IKEA and inch lengths are separate types; mixed loops still depend on joint play

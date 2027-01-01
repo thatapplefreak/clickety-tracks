@@ -1,6 +1,6 @@
 import type { Layout, TrainState } from '../layout/types';
 import { poseOnTrain, type PathHistory } from '../train/follower';
-import { rampPitch } from './elevation';
+import { rampPitch } from '../geometry/elevatedRoute';
 
 /** Front and rear wheels sit this fraction of the length from the middle. */
 const WHEEL_REACH = 0.35;
