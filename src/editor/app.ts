@@ -35,7 +35,7 @@ import { playbackFrame } from './playback';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { isTypingTarget } from './dom';
 import { TrackScene } from './scene';
-import { TrackScene3D } from './scene3d';
+import { TrackScene3D, type TrackView3DEditor } from './scene3d';
 import type { TrainState } from '../layout/types';
 import { EditorHistory } from '../ui/history';
 import {
@@ -73,7 +73,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   const ui = mountShell(root);
   const scene = new TrackScene(ui.canvas);
-  const scene3d = new TrackScene3D(ui.canvas3d);
   let prefs: UiPrefs = loadPrefs();
   applyTheme(prefs.theme, prefs.reducedMotion);
   let view3d = false;
@@ -94,6 +93,58 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let trains: TrainState[] = spawned.trains;
   let lastEvents: SimEvent[] = [];
   let histories: PathHistory[] = spawned.histories;
+  const editor3d: TrackView3DEditor = {
+    selectedId: () => selectedId,
+    placingTypeId: () => placingTypeId,
+    ghost: () => ghost,
+    snapOk: () => snapOk,
+    select: (id) => {
+      selectedId = id;
+      drawUi();
+    },
+    beginDrag: (id, x, y) => {
+      const piece = layout().pieces.find((item) => item.id === id);
+      if (!piece) return;
+      pushUndo();
+      dragging = { id, dx: piece.x - x, dy: piece.y - y };
+    },
+    dragTo: (id, x, y) => {
+      if (!dragging || dragging.id !== id) return;
+      workspace = replaceActiveLayout(workspace, {
+        ...layout(),
+        pieces: dragPiece(layout(), id, x + dragging.dx, y + dragging.dy),
+      });
+    },
+    endDrag: () => {
+      if (!dragging) return;
+      void commit(
+        replaceActiveLayout(workspace, {
+          ...layout(),
+          connections: rebuildConnections(layout().pieces),
+        }),
+      );
+      dragging = null;
+    },
+    hoverPlace: (x, y) => {
+      placeGhost({ x, y });
+    },
+    placeAt: (x, y) => {
+      placeGhost({ x, y });
+      void commitGhost();
+    },
+    rerailAt: (x, y) => {
+      const wreckHit = trains.findIndex((item) => hitWreck(item, x, y));
+      if (wreckHit < 0) return false;
+      const restored = rerailTrain(layout(), trains[wreckHit]!);
+      if (restored) {
+        trains[wreckHit] = restored;
+        histories[wreckHit] = new PathHistory();
+        histories[wreckHit]!.seed(layout(), restored);
+      }
+      return true;
+    },
+  };
+  const scene3d = new TrackScene3D(ui.canvas3d, editor3d);
   if (warning) {
     setStatus(ui.status, warning, 'error');
     ui.toast.show(warning, 'error', 8000);
@@ -187,8 +238,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
     view3d = next3d;
     drawUi();
     requestAnimationFrame(() => {
-      if (view3d) scene3d.resize();
-      else scene.resize();
+      if (view3d) {
+        scene3d.resize();
+        scene3d.fitLayout(layout());
+      } else scene.resize();
     });
   }
 
@@ -734,7 +787,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
       lastEvents = stepped.events;
       workspace = stepped.workspace;
     }
-    void lastEvents;
     const drawn = trains.map((item, index) => {
       const entry: {
         train: TrainState;
@@ -748,8 +800,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
       if (historyItem) entry.history = historyItem;
       return entry;
     });
-    if (view3d) scene3d.render(layout(), drawn);
-    else scene.render(layout(), selectedId, ghost, snapOk, drawn);
+    if (view3d) {
+      scene3d.render(layout(), drawn, {
+        selectedId,
+        ghost,
+        snapOk,
+        events: lastEvents,
+      });
+    } else scene.render(layout(), selectedId, ghost, snapOk, drawn);
     requestAnimationFrame(frame);
   }
 
