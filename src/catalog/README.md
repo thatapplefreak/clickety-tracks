@@ -1,6 +1,6 @@
 # Catalog API
 
-`src/catalog` owns generic 40 mm geometry and the product layer the UI uses for collection-by-product.
+`src/catalog` owns generic 40 mm geometry and the product layer the UI uses for collection-by-product. The short UI handoff is in `src/catalog/UI.md`.
 
 Brand names and item numbers are plain text. Wiki links are optional https pages. The catalog stores no logos, brand fonts, or images.
 
