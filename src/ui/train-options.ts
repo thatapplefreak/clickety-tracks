@@ -41,6 +41,23 @@ export function safeRunningToggle(layout: Layout): HTMLElement {
 }
 
 /** Speed, route, and uncoupling controls for one train card. */
+/** Show a speed set by slider, without drawing the train list again mid-drag. */
+export function showTrainSpeed(
+  root: HTMLElement,
+  trainId: string,
+  speedMmS: number,
+): void {
+  const slider = root.querySelector<HTMLInputElement>(`[data-train-speed="${trainId}"]`);
+  if (slider) slider.value = String(speedMmS);
+  const pace = root.querySelector<HTMLSelectElement>(`[data-train-pace="${trainId}"]`);
+  if (!pace) return;
+  const value = speedName(speedMmS) ?? 'custom';
+  if (![...pace.options].some((option) => option.value === value)) {
+    pace.append(el('option', { value }, 'Custom'));
+  }
+  pace.value = value;
+}
+
 export function trainOptionControls(
   def: TrainDef,
   live: TrainState | undefined,

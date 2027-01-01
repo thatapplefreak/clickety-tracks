@@ -70,6 +70,8 @@ export interface TrainDef {
   direction?: 1 | -1;
   /** Missing means `set`. */
   routing?: TrainRouting;
+  /** An engine split off a train, which stands still until it is given a speed. */
+  parked?: boolean;
 }
 
 /** A place on the track, and the way a train there is heading along the route. */

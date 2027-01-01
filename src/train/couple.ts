@@ -169,7 +169,7 @@ export function coupleTrains(
       ...layout,
       trains: layout.trains
         .filter((def) => def.id !== gone)
-        .map((def) => (def.id === joined.id ? { ...def, cars } : def)),
+        .map((def) => (def.id === joined.id ? joinedDef(def, joined) : def)),
     },
     trains: trains
       .map((train) => (train.id === joined.id ? joined : train))
@@ -177,6 +177,12 @@ export function coupleTrains(
     trainId: joined.id,
     joinedId: gone,
   };
+}
+
+function joinedDef(def: TrainDef, joined: TrainState): TrainDef {
+  const next = { ...def, cars: joined.cars };
+  if (!joined.parked) delete next.parked;
+  return next;
 }
 
 /** A recorded path that is sure to reach the back of the train. */
@@ -203,6 +209,7 @@ export function uncoupleDef(
     id: newId('train'),
     name: `${def.name} ${last.kind}`,
     cars: [last],
+    ...(last.kind === 'engine' ? { parked: true } : {}),
   };
   // Added last, as trains are coloured by their place in the list.
   const trains = layout.trains.map((train) =>

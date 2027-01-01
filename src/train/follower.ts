@@ -58,8 +58,9 @@ export function createTrainOnLayout(
   const saved = layout.trains[trainIndex];
   const direction = saved?.direction ?? (chosen.reversed ? -1 : 1);
   const placedCars = saved?.cars ?? cars;
-  // Cars with no engine stand where they are put.
-  const speed = hasEngine({ cars: placedCars }) ? (saved?.speedMmS ?? 90) : 0;
+  // Cars with no engine, and parked engines, stand where they are put.
+  const drives = hasEngine({ cars: placedCars }) && !saved?.parked;
+  const speed = drives ? (saved?.speedMmS ?? 90) : 0;
   return {
     id: saved?.id ?? newId('train'),
     pieceId: piece.id,
@@ -72,6 +73,7 @@ export function createTrainOnLayout(
     speedMmS: speed,
     targetSpeedMmS: saved?.speedMmS ?? 90,
     ...(saved?.speedMmS === undefined ? {} : { savedSpeedMmS: saved.speedMmS }),
+    ...(saved?.parked ? { parked: true } : {}),
   };
 }
 

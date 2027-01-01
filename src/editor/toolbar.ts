@@ -30,6 +30,7 @@ import type { GoalWeights } from '../suggest';
 import { catalogProductRow, setCatalogQuantity } from '../ui/collection-model';
 import { clampTrainSpeed } from '../ui/train-speed';
 import { setStatus } from '../ui/shell';
+import { showTrainSpeed } from '../ui/train-options';
 import type { PieceCategory } from '../catalog/types';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
 
@@ -372,6 +373,7 @@ export function bindToolbar(app: EditorRuntime): void {
     app.speedMmS = clampTrainSpeed(Number(app.ui.speedInput.value));
     for (const train of app.trains) {
       app.trains = setTrainSpeed(app.trains, train.id, app.speedMmS);
+      showTrainSpeed(app.root, train.id, app.speedMmS);
     }
   });
 
@@ -389,5 +391,6 @@ export function bindToolbar(app: EditorRuntime): void {
     if (!input.dataset.trainSpeed) return;
     const speed = clampTrainSpeed(Number(input.value));
     app.trains = setTrainSpeed(app.trains, input.dataset.trainSpeed, speed);
+    showTrainSpeed(app.root, input.dataset.trainSpeed, speed);
   });
 }

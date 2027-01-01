@@ -2,22 +2,51 @@ import { replaceActiveLayout } from '../layout/document';
 import type { Layout, TrainRouting } from '../layout/types';
 import { uncoupleTrain } from '../train/couple';
 import {
+  saveTrainSpeeds,
   setSafeRunning,
   setTrainOptions,
   setTrainSpeed,
   TRAIN_SPEEDS,
   type TrainSpeedName,
 } from '../train/roster';
+import { clampTrainSpeed } from '../ui/train-speed';
 import type { EditorRuntime } from './runtime';
 
 /** Per-train speed, routing and uncoupling, and the layout's safe running switch. */
 export function bindTrainControls(app: EditorRuntime): void {
   const save = (layout: Layout) => app.commit(replaceActiveLayout(app.workspace, layout));
 
+  let lastSlide: { slider: string; layout: Layout } | null = null;
+  /**
+   * Save a slider's speed once it is let go. Holding an arrow key does that many times
+   * over, so changes in a row to one slider are undone together.
+   */
+  const saveSlider = async (slider: string, trainIds: string[], value: string) => {
+    if (trainIds.length === 0) return;
+    const speedMmS = clampTrainSpeed(Number(value));
+    if (lastSlide?.slider !== slider || lastSlide.layout !== app.layout()) app.pushUndo();
+    app.trains = app.trains.map((train) =>
+      trainIds.includes(train.id) ? { ...train, savedSpeedMmS: speedMmS } : train,
+    );
+    const layout = saveTrainSpeeds(app.layout(), trainIds, speedMmS);
+    lastSlide = { slider, layout };
+    await save(layout);
+  };
+
+  app.ui.speedInput.addEventListener('change', () => {
+    const ids = app.layout().trains.map((train) => train.id);
+    void saveSlider('all', ids, app.ui.speedInput.value);
+  });
+
   app.root.addEventListener('change', async (event) => {
     const input = event.target as HTMLInputElement | HTMLSelectElement;
-    const { trainPace, trainRouting, safeRunning } = input.dataset;
-    if (trainPace) {
+    const { trainSpeed, trainPace, trainRouting, safeRunning } = input.dataset;
+    if (trainSpeed) {
+      const saved = saveSlider(trainSpeed, [trainSpeed], input.value);
+      // Before the save ends, so that the next arrow key is not lost.
+      focus(app, `[data-train-speed="${trainSpeed}"]`);
+      await saved;
+    } else if (trainPace) {
       if (!(input.value in TRAIN_SPEEDS)) return;
       const speed = input.value as TrainSpeedName;
       app.pushUndo();

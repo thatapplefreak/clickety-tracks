@@ -83,16 +83,37 @@ export function setTrainOptions(
   return {
     ...layout,
     revision: layout.revision + 1,
+    trains: layout.trains.map((train) => {
+      if (train.id !== trainId) return train;
+      const next = options.speed
+        ? withSpeed(train, TRAIN_SPEEDS[options.speed])
+        : { ...train };
+      if (options.routing) next.routing = options.routing;
+      return next;
+    }),
+  };
+}
+
+/** Save a speed set by slider on these trains. */
+export function saveTrainSpeeds(
+  layout: Layout,
+  trainIds: string[],
+  speedMmS: number,
+): Layout {
+  return {
+    ...layout,
+    revision: layout.revision + 1,
     trains: layout.trains.map((train) =>
-      train.id === trainId
-        ? {
-            ...train,
-            ...(options.speed ? { speedMmS: TRAIN_SPEEDS[options.speed] } : {}),
-            ...(options.routing ? { routing: options.routing } : {}),
-          }
-        : train,
+      trainIds.includes(train.id) ? withSpeed(train, speedMmS) : train,
     ),
   };
+}
+
+/** Giving a parked engine a speed sets it going. */
+function withSpeed(def: TrainDef, speedMmS: number): TrainDef {
+  const next = { ...def, speedMmS };
+  delete next.parked;
+  return next;
 }
 
 export function setSafeRunning(layout: Layout, safeRunning: boolean): Layout {

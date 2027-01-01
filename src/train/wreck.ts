@@ -274,7 +274,7 @@ export function rerailTrain(layout: Layout, train: TrainState): TrainState | nul
   };
   if (train.targetSpeedMmS !== undefined) restored.targetSpeedMmS = train.targetSpeedMmS;
   if (train.savedSpeedMmS !== undefined) restored.savedSpeedMmS = train.savedSpeedMmS;
-  return restored;
+  return keepParked(restored, train);
 }
 
 /** Put every train back on the track, spread out, keeping its own settings. */
@@ -294,8 +294,16 @@ export function rerailAll(layout: Layout, trains: TrainState[]): TrainState[] {
     const target = train.targetSpeedMmS ?? next.targetSpeedMmS;
     if (speed !== undefined) restored.speedMmS = speed;
     if (target !== undefined) restored.targetSpeedMmS = target;
-    return restored;
+    return keepParked(restored, train);
   });
+}
+
+/** A parked train put back on the track stands still there. */
+function keepParked(restored: TrainState, before: TrainState): TrainState {
+  if (before.parked) return { ...restored, parked: true, speedMmS: 0 };
+  const next = { ...restored };
+  delete next.parked;
+  return next;
 }
 
 export function hitWreck(train: TrainState, x: number, y: number): boolean {

@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceLayout } from '../src/commands/workspace';
+import { spawnTrains } from '../src/editor/session';
 import { createEditor3D } from '../src/editor/editor3d';
 import { EditorRuntime } from '../src/editor/runtime';
 import { quantityOf, setQuantity } from '../src/layout/collection';
-import { emptyLayout } from '../src/layout/document';
+import { emptyLayout, parseWorkspace } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
 import type { Collection } from '../src/layout/types';
+import { setTrainOptions } from '../src/train/roster';
 import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
 
 // WebGL is not available here. Everything else is the real editor.
@@ -283,6 +285,12 @@ describe('status line', () => {
 });
 
 describe('train options', () => {
+  /** Drag a slider and let it go. */
+  const slide = (slider: HTMLInputElement, value: number) => {
+    slider.value = String(value);
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    slider.dispatchEvent(new Event('change', { bubbles: true }));
+  };
   const pick = (selector: string, value: string) => {
     const select = find<HTMLSelectElement>(selector);
     select.value = value;
@@ -304,8 +312,42 @@ describe('train options', () => {
     const slider = find<HTMLInputElement>(`[data-train-speed="${id}"]`);
     slider.value = '120';
     slider.dispatchEvent(new Event('input', { bubbles: true }));
-    app.drawUi();
-    expect(find<HTMLSelectElement>(`[data-train-pace="${id}"]`).value).toBe('custom');
+    const pace = find<HTMLSelectElement>(`[data-train-pace="${id}"]`);
+    expect(pace.value).toBe('custom');
+    expect(slider.isConnected).toBe(true);
+    slider.value = '45';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(pace.value).toBe('slow');
+  });
+
+  it('shows the speed for all trains on each of them', () => {
+    slide(app.ui.speedInput, 120);
+    for (const { id } of app.trains) {
+      expect(find<HTMLSelectElement>(`[data-train-pace="${id}"]`).value).toBe('custom');
+      expect(find<HTMLInputElement>(`[data-train-speed="${id}"]`).value).toBe('120');
+    }
+    expect(app.layout().trains.map((train) => train.speedMmS)).toEqual(
+      app.trains.map(() => 120),
+    );
+  });
+
+  it('saves a slider speed, which a speed saved elsewhere then replaces', async () => {
+    const { id } = app.trains[0]!;
+    const speedSlider = () => find<HTMLInputElement>(`[data-train-speed="${id}"]`);
+    slide(speedSlider(), 140);
+    slide(speedSlider(), 150);
+    expect(app.layout().trains[0]!.speedMmS).toBe(150);
+    // What run_trains with `speed: normal` saves.
+    const normal = setTrainOptions(app.layout(), id, { speed: 'normal' });
+    await app.commit(replaceLayout(app.workspace, normal), true);
+    expect(app.trains[0]!.targetSpeedMmS).toBe(90);
+
+    slide(speedSlider(), 140);
+    slide(speedSlider(), 150);
+    await app.applyUndo();
+    expect(app.trains[0]!.targetSpeedMmS).toBe(90);
+    await app.applyRedo();
+    expect(app.trains[0]!.targetSpeedMmS).toBe(150);
   });
 
   it('uses a speed that was saved elsewhere when the layout is loaded again', async () => {
@@ -340,5 +382,55 @@ describe('train options', () => {
       `[data-action="uncouple-train"][data-train="${loose.id}"]`,
     );
     expect(button.disabled).toBe(true);
+  });
+
+  it('undoes a coupling on its own', async () => {
+    const [first, second] = app.layout().trains;
+    find(`[data-action="remove-train"][data-train="${second!.id}"]`).click();
+    pick(`[data-train-pace="${first!.id}"]`, 'slow');
+    find(`[data-action="uncouple-train"][data-train="${first!.id}"]`).click();
+    const before = app.layout().trains;
+    expect(before).toHaveLength(2);
+    for (let i = 0; i < 3000 && app.layout().trains.length > 1; i += 1) runFrames(1);
+    expect(app.layout().trains).toHaveLength(1);
+    await app.applyUndo();
+    expect(app.layout().trains).toEqual(before);
+    expect(app.trains).toHaveLength(2);
+    await app.applyRedo();
+    expect(app.layout().trains).toHaveLength(1);
+  });
+
+  it('keeps a split-off engine parked through undo, redo and reload', async () => {
+    const layout = app.layout();
+    const [train] = layout.trains;
+    const engine = { kind: 'engine' as const, lengthMm: 78 };
+    const double = { ...train!, cars: [engine, engine] };
+    await app.commit(replaceLayout(app.workspace, { ...layout, trains: [double] }), true);
+    find(`[data-action="uncouple-train"][data-train="${double.id}"]`).click();
+    const { id } = app.trains.at(-1)!;
+    const split = () => app.trains.find((item) => item.id === id)!;
+    const expectParked = () => {
+      const { pieceId, distanceMm } = split();
+      runFrames(20);
+      expect(split()).toMatchObject({ pieceId, distanceMm, parked: true });
+    };
+    await app.applyUndo();
+    expect(split()).toBeUndefined();
+    await app.applyRedo();
+    expectParked();
+    app.refreshTrain();
+    expectParked();
+    click('rerail');
+    expectParked();
+
+    const text = JSON.stringify(app.workspace);
+    const reloaded = parseWorkspace(JSON.parse(text) as unknown, text.length);
+    const spawned = spawnTrains(reloaded.layouts.find((l) => l.id === app.layout().id)!);
+    expect(spawned.trains.at(-1)).toMatchObject({ id, parked: true, speedMmS: 0 });
+
+    pick(`[data-train-pace="${id}"]`, 'normal');
+    expect(app.layout().trains.at(-1)!.parked).toBeUndefined();
+    app.refreshTrain();
+    expect(split().parked).toBeFalsy();
   });
 });
