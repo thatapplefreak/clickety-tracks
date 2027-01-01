@@ -1,6 +1,7 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import * as THREE from 'three';
+import { addEdges, rect } from './plan-shapes';
 import {
   RISER_HEIGHT_MM,
   SAWMILL_UPPER_Y_MM,
@@ -57,21 +58,11 @@ export function drawSawmill(
     at: [x: number, y: number, z: number],
     { edge = true, turn = 0, name = '' } = {},
   ): void => {
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(...size),
-      new THREE.MeshBasicMaterial({ color }),
-    );
+    const mesh = rect(...size, color);
     mesh.position.set(at[0], side * at[1], at[2]);
     mesh.rotation.z = side * turn;
     mesh.name = name;
-    if (edge) {
-      mesh.add(
-        new THREE.LineSegments(
-          new THREE.EdgesGeometry(mesh.geometry),
-          new THREE.LineBasicMaterial({ color: EDGE }),
-        ),
-      );
-    }
+    if (edge) addEdges(mesh, EDGE);
     group.add(mesh);
   };
 

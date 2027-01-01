@@ -1,6 +1,7 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import * as THREE from 'three';
+import { circle, rect } from './plan-shapes';
 import {
   GROOVE_SPACING_MM,
   LIFTING_BRIDGE_HUT_MM,
@@ -85,19 +86,9 @@ export function drawLiftSpan(
 }
 
 function spot(radius: number, color: number, x: number, z: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.CircleGeometry(radius, 16),
-    new THREE.MeshBasicMaterial({ color }),
-  );
+  const mesh = circle(radius, 16, color);
   mesh.position.set(x, 0, z);
   return mesh;
-}
-
-function rect(width: number, height: number, color: THREE.ColorRepresentation) {
-  return new THREE.Mesh(
-    new THREE.PlaneGeometry(width, height),
-    new THREE.MeshBasicMaterial({ color }),
-  );
 }
 
 /** A line through x, y pairs, just above the deck. */
