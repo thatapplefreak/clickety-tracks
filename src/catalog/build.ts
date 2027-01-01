@@ -13,11 +13,30 @@ import {
 } from './dimensions';
 import type { ConnectorDef, PathSeg, PieceType, RouteDef } from './types';
 
-function straightConnectors(lengthMm: number): ConnectorDef[] {
+function connectorEnd(
+  id: string,
+  x: number,
+  y: number,
+  heading: number,
+  gender: ConnectorDef['gender'],
+  z = 0,
+  pitch = 0,
+): ConnectorDef {
+  return { id, x, y, z, heading, pitch, gender };
+}
+
+function straightConnectors(
+  lengthMm: number,
+  genderA: ConnectorDef['gender'] = 'female',
+  genderB: ConnectorDef['gender'] = 'male',
+  zA = 0,
+  zB = 0,
+  pitch = 0,
+): ConnectorDef[] {
   const half = lengthMm / 2;
   return [
-    { id: 'a', x: -half, y: 0, heading: Math.PI, gender: 'female' },
-    { id: 'b', x: half, y: 0, heading: 0, gender: 'male' },
+    connectorEnd('a', -half, 0, Math.PI, genderA, zA, pitch),
+    connectorEnd('b', half, 0, 0, genderB, zB, pitch),
   ];
 }
 
@@ -87,20 +106,14 @@ function makeCurve(
     turn === 'left' ? endAngle + Math.PI / 2 : endAngle - Math.PI / 2;
 
   const connectors: ConnectorDef[] = [
-    {
-      id: 'a',
-      x: start.x - midX,
-      y: start.y - midY,
-      heading: startHeadingTravel + Math.PI,
-      gender: 'female',
-    },
-    {
-      id: 'b',
-      x: end.x - midX,
-      y: end.y - midY,
-      heading: endHeadingTravel,
-      gender: 'male',
-    },
+    connectorEnd(
+      'a',
+      start.x - midX,
+      start.y - midY,
+      startHeadingTravel + Math.PI,
+      'female',
+    ),
+    connectorEnd('b', end.x - midX, end.y - midY, endHeadingTravel, 'male'),
   ];
 
   const segments: PathSeg[] = [
@@ -149,15 +162,9 @@ function makeCurvedSwitch(side: 'left' | 'right'): PieceType {
     side === 'left' ? endAngle + Math.PI / 2 : endAngle - Math.PI / 2;
 
   const connectors: ConnectorDef[] = [
-    { id: 'stem', x: stemX, y: 0, heading: Math.PI, gender: 'female' },
-    { id: 'main', x: half, y: 0, heading: 0, gender: 'male' },
-    {
-      id: 'diverge',
-      x: curveEnd.x,
-      y: curveEnd.y,
-      heading: curveEndHeading,
-      gender: 'male',
-    },
+    connectorEnd('stem', stemX, 0, Math.PI, 'female'),
+    connectorEnd('main', half, 0, 0, 'male'),
+    connectorEnd('diverge', curveEnd.x, curveEnd.y, curveEndHeading, 'male'),
   ];
 
   const mainRoute: RouteDef = {
@@ -215,13 +222,7 @@ function makeYSwitch(): PieceType {
     };
     const endHeading = side === 'left' ? endAngle + Math.PI / 2 : endAngle - Math.PI / 2;
     return {
-      connector: {
-        id: side,
-        x: end.x,
-        y: end.y,
-        heading: endHeading,
-        gender: 'male',
-      },
+      connector: connectorEnd(side, end.x, end.y, endHeading, 'male'),
       route: {
         id: side,
         from: 'stem',
@@ -241,7 +242,7 @@ function makeYSwitch(): PieceType {
     shortName: 'Y switch',
     category: 'switch',
     connectors: [
-      { id: 'stem', x: 0, y: 0, heading: Math.PI, gender: 'female' },
+      connectorEnd('stem', 0, 0, Math.PI, 'female'),
       left.connector,
       right.connector,
     ],
@@ -251,20 +252,25 @@ function makeYSwitch(): PieceType {
   };
 }
 
-function makeCrossing(): PieceType {
-  const half = CROSSING_ARM_MM / 2;
+function makeCrossing(
+  id: string,
+  name: string,
+  shortName: string,
+  armMm: number,
+): PieceType {
+  const half = armMm / 2;
   return {
-    id: 'crossing',
-    name: '4-way crossing',
-    shortName: 'Crossing',
+    id,
+    name,
+    shortName,
     category: 'crossing',
     connectors: [
-      { id: 'w', x: -half, y: 0, heading: Math.PI, gender: 'female' },
-      { id: 'e', x: half, y: 0, heading: 0, gender: 'male' },
+      connectorEnd('w', -half, 0, Math.PI, 'female'),
+      connectorEnd('e', half, 0, 0, 'male'),
       // Adjacent arms use opposite genders so a figure-8 lobe can leave one
       // arm and return on the neighbour with a normal male/female chain.
-      { id: 's', x: 0, y: -half, heading: -Math.PI / 2, gender: 'male' },
-      { id: 'n', x: 0, y: half, heading: Math.PI / 2, gender: 'female' },
+      connectorEnd('s', 0, -half, -Math.PI / 2, 'male'),
+      connectorEnd('n', 0, half, Math.PI / 2, 'female'),
     ],
     routes: [
       {
@@ -286,15 +292,41 @@ function makeCrossing(): PieceType {
   };
 }
 
+function makeAdapter(
+  id: string,
+  name: string,
+  shortName: string,
+  gender: ConnectorDef['gender'],
+): PieceType {
+  return {
+    id,
+    name,
+    shortName,
+    aka: '54 mm',
+    category: 'adapter',
+    connectors: straightConnectors(STRAIGHT_MINI_MM, gender, gender),
+    routes: [straightRoute(STRAIGHT_MINI_MM)],
+    switchable: false,
+  };
+}
+
 function makeRamp(): PieceType {
   const half = RAMP_LENGTH_MM / 2;
+  const pitch = Math.atan2(RAMP_RISE_MM, RAMP_LENGTH_MM);
   return {
     id: 'ramp_ascending',
     name: 'Ascending ramp',
     shortName: 'Ramp',
     aka: `rises ${RAMP_RISE_MM} mm`,
     category: 'ramp',
-    connectors: straightConnectors(RAMP_LENGTH_MM),
+    connectors: straightConnectors(
+      RAMP_LENGTH_MM,
+      'female',
+      'male',
+      0,
+      RAMP_RISE_MM,
+      pitch,
+    ),
     routes: [
       {
         id: 'through',
@@ -338,7 +370,15 @@ export function buildPieceTypes(): PieceType[] {
     makeCurvedSwitch('left'),
     makeCurvedSwitch('right'),
     makeYSwitch(),
-    makeCrossing(),
+    makeCrossing('crossing', '4-way crossing (108 mm)', 'Crossing', CROSSING_ARM_MM),
+    makeCrossing('crossing_116', '4-way crossing (116 mm)', 'Cross 116', 116),
+    makeAdapter('adapter_male_male', 'Male-male adapter', 'M-M adapter', 'male'),
+    makeAdapter(
+      'adapter_female_female',
+      'Female-female adapter',
+      'F-F adapter',
+      'female',
+    ),
     makeRamp(),
   ];
 }

@@ -1,3 +1,5 @@
-export function newId(prefix: string): string {
-  return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+/** Full UUID. The optional prefix is only a human hint in logs and tests. */
+export function newId(prefix?: string): string {
+  const id = crypto.randomUUID();
+  return prefix ? `${prefix}_${id}` : id;
 }

@@ -25,6 +25,22 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/closed-sync/**',
+                '**/cloud-sync/**',
+                '@train-table/closed-sync',
+              ],
+              message:
+                'Open-core code must not import a future closed sync module. Talk to sync only through the workspace JSON boundary.',
+            },
+          ],
+        },
+      ],
     },
   },
 );

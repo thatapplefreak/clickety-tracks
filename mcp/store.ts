@@ -1,31 +1,74 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { defaultCollection } from '../src/layout/collection';
-import {
-  createWorkspace,
-  emptyLayout,
-  parseWorkspace,
-  serializeWorkspace,
-} from '../src/layout/document';
+import { parseStored, type LoadResult, type WorkspaceStore } from '../src/persist/store';
+import { serializeWorkspace } from '../src/layout/document';
 import type { WorkspaceDocument } from '../src/layout/types';
 
 const DATA_DIR = process.env.TRAIN_TABLE_DATA_DIR ?? path.resolve('data');
 const WORKSPACE_PATH = path.join(DATA_DIR, 'workspace.json');
 
-export async function readStore(): Promise<WorkspaceDocument> {
-  try {
-    const raw = await readFile(WORKSPACE_PATH, 'utf8');
-    return parseWorkspace(JSON.parse(raw) as unknown);
-  } catch {
-    return createWorkspace(emptyLayout('MCP layout'), defaultCollection());
-  }
-}
+export class FileWorkspaceStore implements WorkspaceStore {
+  private chain: Promise<unknown> = Promise.resolve();
 
-export async function writeStore(doc: WorkspaceDocument): Promise<void> {
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(WORKSPACE_PATH, serializeWorkspace(doc), 'utf8');
+  constructor(private readonly filePath = WORKSPACE_PATH) {}
+
+  path(): string {
+    return this.filePath;
+  }
+
+  async load(): Promise<LoadResult> {
+    try {
+      const raw = await readFile(this.filePath, 'utf8');
+      return parseStored(raw);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'ENOENT') return { status: 'empty' };
+      return {
+        status: 'corrupt',
+        error: error instanceof Error ? error.message : 'Could not read workspace',
+      };
+    }
+  }
+
+  async save(document: WorkspaceDocument): Promise<void> {
+    this.chain = this.chain.then(() => this.writeAtomic(document));
+    await this.chain;
+  }
+
+  async backup(label: string): Promise<void> {
+    try {
+      const raw = await readFile(this.filePath, 'utf8');
+      await mkdir(path.dirname(this.filePath), { recursive: true });
+      await writeFile(`${this.filePath}.${label}.bak`, raw, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+
+  private async writeAtomic(document: WorkspaceDocument): Promise<void> {
+    await mkdir(path.dirname(this.filePath), { recursive: true });
+    const temp = `${this.filePath}.${process.pid}.tmp`;
+    const handle = await open(temp, 'w');
+    try {
+      await handle.writeFile(serializeWorkspace(document), 'utf8');
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(temp, this.filePath);
+  }
 }
 
 export function storePath(): string {
   return WORKSPACE_PATH;
+}
+
+export async function readStore(): Promise<WorkspaceDocument> {
+  const store = new FileWorkspaceStore();
+  const loaded = await store.load();
+  if (loaded.status === 'ok' && loaded.document) return loaded.document;
+  if (loaded.status === 'corrupt') {
+    throw new Error(`Workspace file is corrupt and was left unchanged: ${loaded.error}`);
+  }
+  throw new Error('No workspace file yet');
 }

@@ -1,39 +1,16 @@
-import { getPieceType } from '../catalog/catalog';
+import { geometryOf } from '../catalog/geometry';
 import { worldConnector } from '../geometry/pose';
-import { ensureTrain } from '../train/follower';
+import { closeLoop } from './closeLoop';
 import { rebuildConnections } from './connections';
-import { newId } from './ids';
+import { emptyLayout } from './document';
+import { makePlacedPiece } from './piece';
 import { poseToMate } from './snap';
-import type { Layout, PlacedPiece, SwitchState } from './types';
+import type { Layout, PlacedPiece } from './types';
 
-function place(
-  typeId: string,
-  x: number,
-  y: number,
-  rotation = 0,
-  flipped = false,
-  switchState?: SwitchState,
-): PlacedPiece {
-  const type = getPieceType(typeId);
-  const piece: PlacedPiece = {
-    id: newId('p'),
-    typeId,
-    x,
-    y,
-    rotation,
-    flipped,
-  };
-  const state = switchState ?? type.defaultSwitch;
-  if (state) piece.switchState = state;
-  return piece;
-}
-
-function connectorDef(typeId: string, connectorId: string) {
-  const connector = getPieceType(typeId).connectors.find(
-    (item) => item.id === connectorId,
-  );
+function connectorDef(piece: PlacedPiece, connectorId: string) {
+  const connector = geometryOf(piece).connectors.find((item) => item.id === connectorId);
   if (!connector) {
-    throw new Error(`No connector ${connectorId} on ${typeId}`);
+    throw new Error(`No connector ${connectorId} on ${piece.typeId}`);
   }
   return connector;
 }
@@ -46,12 +23,12 @@ function attach(
   movingConnectorId: string,
   flipped = false,
 ): PlacedPiece {
-  const moving = place(typeId, 0, 0, 0, flipped);
+  const moving = makePlacedPiece(typeId, { x: 0, y: 0, flipped });
   const target = worldConnector(
     targetPiece,
-    connectorDef(targetPiece.typeId, targetConnectorId),
+    connectorDef(targetPiece, targetConnectorId),
   );
-  const movingDef = connectorDef(typeId, movingConnectorId);
+  const movingDef = connectorDef(moving, movingConnectorId);
   if (movingDef.gender === target.gender) {
     throw new Error(
       `Cannot attach ${typeId}.${movingConnectorId} to ${targetPiece.typeId}.${targetConnectorId}`,
@@ -71,16 +48,16 @@ function attachByGender(
 ): { piece: PlacedPiece; exitId: string } {
   const target = worldConnector(
     targetPiece,
-    connectorDef(targetPiece.typeId, targetConnectorId),
+    connectorDef(targetPiece, targetConnectorId),
   );
-  const enter = getPieceType(typeId).connectors.find(
+  const enter = geometryOf(makePlacedPiece(typeId)).connectors.find(
     (connector) => connector.gender !== target.gender,
   );
   if (!enter) {
     throw new Error(`No mating connector on ${typeId}`);
   }
   const piece = attach(pieces, typeId, targetPiece, targetConnectorId, enter.id, flipped);
-  const exit = getPieceType(typeId).connectors.find(
+  const exit = geometryOf(piece).connectors.find(
     (connector) => connector.id !== enter.id,
   );
   if (!exit) {
@@ -89,11 +66,6 @@ function attachByGender(
   return { piece, exitId: exit.id };
 }
 
-/**
- * Real 40 mm joints stretch a couple of millimetres. When a sample chain
- * misses by a few millimetres, spread that gap across the lobe joints so the
- * stored layout is exactly connected.
- */
 function flexClose(
   lobe: PlacedPiece[],
   lastPiece: PlacedPiece,
@@ -101,10 +73,10 @@ function flexClose(
   targetPiece: PlacedPiece,
   targetConnectorId: string,
 ): void {
-  const last = worldConnector(lastPiece, connectorDef(lastPiece.typeId, lastConnectorId));
+  const last = worldConnector(lastPiece, connectorDef(lastPiece, lastConnectorId));
   const target = worldConnector(
     targetPiece,
-    connectorDef(targetPiece.typeId, targetConnectorId),
+    connectorDef(targetPiece, targetConnectorId),
   );
   const gapX = target.position.x - last.position.x;
   const gapY = target.position.y - last.position.y;
@@ -118,22 +90,17 @@ function flexClose(
 }
 
 function finish(name: string, pieces: PlacedPiece[]): Layout {
-  return ensureTrain({
-    id: newId('layout'),
+  return {
+    ...emptyLayout(name),
     name,
     pieces,
     connections: rebuildConnections(pieces),
-    train: null,
-  });
+  };
 }
 
-/**
- * Oval: two long straights, four large curves, two long straights, four large
- * curves. The last curve lands on the first straight.
- */
 export function buildOvalLayout(): Layout {
   const pieces: PlacedPiece[] = [];
-  const first = place('straight_long', 0, 0, 0);
+  const first = makePlacedPiece('straight_long', { x: 0, y: 0 });
   pieces.push(first);
 
   let current = attach(pieces, 'straight_long', first, 'b', 'a');
@@ -161,6 +128,7 @@ function buildLobe(
   startConnector: string,
   returnConnector: string,
   flipCurves: boolean,
+  flex: boolean,
 ): void {
   const lobe: PlacedPiece[] = [];
   let current = crossing;
@@ -179,21 +147,31 @@ function buildLobe(
   }
   add('straight_medium', false);
 
-  flexClose(lobe, current, exitId, crossing, returnConnector);
+  if (flex) {
+    flexClose(lobe, current, exitId, crossing, returnConnector);
+  }
 }
 
-/**
- * Figure-8: a crossing with two 270° lobes. Each lobe is a medium straight,
- * six large curves, and a medium straight. The ~5.7 mm residual is the usual
- * 40 mm-track closure error and is absorbed by joint flex.
- */
-export function buildFigureEightLayout(): Layout {
+export function buildFigureEightLayout(flex = true): Layout {
   const pieces: PlacedPiece[] = [];
-  const crossing = place('crossing', 0, 0, 0);
+  const crossing = makePlacedPiece('crossing', { x: 0, y: 0 });
   pieces.push(crossing);
-  buildLobe(pieces, crossing, 'e', 'n', false);
-  buildLobe(pieces, crossing, 'w', 's', true);
-  return finish('Figure-8', pieces);
+  buildLobe(pieces, crossing, 'e', 'n', false, flex);
+  buildLobe(pieces, crossing, 'w', 's', true, flex);
+  const layout = finish('Figure-8', pieces);
+  if (!flex) {
+    return closeLoop(closeLoop(layout).layout).layout;
+  }
+  return layout;
+}
+
+export function buildRampDemoLayout(): Layout {
+  const pieces: PlacedPiece[] = [];
+  const ramp = makePlacedPiece('ramp_ascending', { x: 0, y: 0 });
+  pieces.push(ramp);
+  attach(pieces, 'straight_medium', ramp, 'b', 'a');
+  attach(pieces, 'straight_short', ramp, 'a', 'b');
+  return finish('Ramp rise', pieces);
 }
 
 export function buildStarterLayout(): Layout {

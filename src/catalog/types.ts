@@ -3,7 +3,8 @@ import type { Vec2 } from '../geometry/vec';
 /** Peg (male) only mates with a hole (female). */
 export type ConnectorGender = 'male' | 'female';
 
-export type PieceCategory = 'straight' | 'curve' | 'switch' | 'crossing' | 'ramp';
+export type PieceCategory =
+  'straight' | 'curve' | 'switch' | 'crossing' | 'ramp' | 'adapter';
 
 /**
  * A connector in the piece's local millimetre frame.
@@ -13,7 +14,11 @@ export interface ConnectorDef {
   id: string;
   x: number;
   y: number;
+  /** Local elevation of the mating face, millimetres. */
+  z: number;
   heading: number;
+  /** Track pitch at this end, radians. 0 is flat. */
+  pitch: number;
   gender: ConnectorGender;
 }
 

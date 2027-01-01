@@ -1,165 +1,107 @@
-import { listPieceTypes } from '../catalog/catalog';
-import { createWorkspace, emptyLayout } from '../layout/document';
+import {
+  closeActiveLoop,
+  createEmptyWorkspace,
+  deletePiece,
+  placePiece,
+  replaceLayout,
+  setCollectionQuantity,
+  toggleSwitch,
+  updatePiece,
+} from '../commands/workspace';
+import { activeLayout, replaceActiveLayout } from '../layout/document';
+import {
+  buildFigureEightLayout,
+  buildOvalLayout,
+  buildRampDemoLayout,
+} from '../layout/samples';
 import { rebuildConnections } from '../layout/connections';
-import {
-  defaultCollection,
-  quantityOf,
-  setQuantity,
-  usageRows,
-} from '../layout/collection';
-import { newId } from '../layout/ids';
-import { buildFigureEightLayout, buildOvalLayout } from '../layout/samples';
-import { applySnap, findSnap } from '../layout/snap';
+import { applySnap, findSnap, overlapWarning } from '../layout/snap';
+import { makePlacedPiece } from '../layout/piece';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
+import { downloadWorkspace, readWorkspaceFile } from '../persist/storage';
+import { IndexedDbStore } from '../persist/store';
 import {
-  downloadWorkspace,
-  loadWorkspace,
-  readWorkspaceFile,
-  saveWorkspace,
-} from '../persist/storage';
-import { advanceTrain, ensureTrain } from '../train/follower';
+  advanceTrain,
+  createTrainOnLayout,
+  PathHistory,
+  poseOnTrain,
+} from '../train/follower';
+import { isTypingTarget } from './dom';
 import { TrackScene } from './scene';
+import { mountShell, renderLayouts, renderPalette, renderUsage, setStatus } from './ui';
 
 const ROTATE_STEP = Math.PI / 4;
 
-export function startApp(root: HTMLElement): void {
-  const saved = loadWorkspace();
-  let workspace: WorkspaceDocument =
-    saved ?? createWorkspace(buildOvalLayout(), defaultCollection());
-  let selectedId: string | null = workspace.layout.pieces[0]?.id ?? null;
+export async function startApp(root: HTMLElement): Promise<void> {
+  const store = new IndexedDbStore();
+  const loaded = await store.load();
+  let workspace: WorkspaceDocument;
+  let warning = '';
+  if (loaded.status === 'ok' && loaded.document) {
+    workspace = loaded.document;
+  } else if (loaded.status === 'corrupt') {
+    workspace = createEmptyWorkspace();
+    warning = `Saved workspace could not be read and was left unchanged: ${loaded.error}`;
+  } else {
+    workspace = replaceLayout(createEmptyWorkspace(), buildOvalLayout());
+  }
+
+  const ui = mountShell(root);
+  const scene = new TrackScene(ui.canvas);
+  const undo: WorkspaceDocument[] = [];
+  let selectedId: string | null = activeLayout(workspace).pieces[0]?.id ?? null;
   let placingTypeId: string | null = null;
   let ghost: PlacedPiece | null = null;
   let snapOk = false;
   let playing = true;
   let speedMmS = 90;
-  let draggingPiece: { id: string; dx: number; dy: number } | null = null;
+  let dragging: { id: string; dx: number; dy: number } | null = null;
   let panning: { x: number; y: number } | null = null;
   let lastFrame = performance.now();
-
-  root.innerHTML = `
-    <div class="shell">
-      <header class="topbar">
-        <h1>Track Table</h1>
-        <button data-action="oval">Load oval</button>
-        <button data-action="figure8">Load figure-8</button>
-        <button data-action="new">New layout</button>
-        <button data-action="export">Export JSON</button>
-        <button data-action="import">Import JSON</button>
-        <input data-file type="file" accept="application/json" hidden />
-      </header>
-      <div class="workspace">
-        <aside class="palette">
-          <h2>Track pieces</h2>
-          <p class="muted">Click a piece, then click the table. Nearby open ends snap together.</p>
-          <div class="palette-grid" data-palette></div>
-        </aside>
-        <main class="stage">
-          <canvas data-canvas></canvas>
-          <div class="hint">Drag empty space to pan · wheel to zoom · R rotate · F flip · Del remove · Toggle switch in the side panel</div>
-        </main>
-        <aside class="panel right">
-          <h2>Train</h2>
-          <div class="stack">
-            <div class="row">
-              <button data-action="play">Pause</button>
-              <label>Speed <input data-speed type="range" min="20" max="240" value="90" /></label>
-            </div>
-          </div>
-          <h2>Selected piece</h2>
-          <div class="stack">
-            <button data-action="rotate">Rotate 45°</button>
-            <button data-action="flip">Flip</button>
-            <button data-action="delete">Delete</button>
-            <button data-action="toggle-switch">Toggle switch</button>
-          </div>
-          <h2>My collection</h2>
-          <p class="muted">Used / owned. Counts update as you build.</p>
-          <table class="usage" data-usage></table>
-        </aside>
-      </div>
-    </div>
-  `;
-
-  const canvas = root.querySelector<HTMLCanvasElement>('[data-canvas]')!;
-  const palette = root.querySelector<HTMLElement>('[data-palette]')!;
-  const usage = root.querySelector<HTMLElement>('[data-usage]')!;
-  const fileInput = root.querySelector<HTMLInputElement>('[data-file]')!;
-  const playButton = root.querySelector<HTMLButtonElement>('[data-action="play"]')!;
-  const speedInput = root.querySelector<HTMLInputElement>('[data-speed]')!;
-  const scene = new TrackScene(canvas);
+  let train = createTrainOnLayout(activeLayout(workspace));
+  const history = new PathHistory();
+  if (train) history.seed(activeLayout(workspace), train);
+  if (warning) setStatus(ui.status, warning, 'error');
 
   function layout(): Layout {
-    return workspace.layout;
+    return activeLayout(workspace);
   }
 
-  function setLayout(next: Layout): void {
-    workspace = {
-      ...workspace,
-      layout: ensureTrain({ ...next, connections: rebuildConnections(next.pieces) }),
-    };
-    persist();
-    drawUi();
+  function pushUndo(): void {
+    undo.push(structuredClone(workspace));
+    if (undo.length > 40) undo.shift();
   }
 
-  function persist(): void {
-    saveWorkspace(workspace);
+  async function persist(): Promise<void> {
+    if (loaded.status === 'corrupt') return;
+    await store.save(workspace);
   }
 
-  function selected(): PlacedPiece | undefined {
-    return layout().pieces.find((piece) => piece.id === selectedId);
+  function refreshTrain(): void {
+    train = createTrainOnLayout(layout());
+    history.clear();
+    if (train) history.seed(layout(), train);
   }
 
   function drawUi(): void {
-    palette.innerHTML = listPieceTypes()
-      .map((piece) => {
-        const used = layout().pieces.filter((item) => item.typeId === piece.id).length;
-        const owned = quantityOf(workspace.collection, piece.id);
-        return `<button data-type="${piece.id}" class="${placingTypeId === piece.id ? 'active' : ''}">
-          <span>${piece.shortName}${piece.aka ? ` · ${piece.aka}` : ''}</span>
-          <span>${used}/${owned}</span>
-        </button>`;
-      })
-      .join('');
-
-    usage.innerHTML = `<tr><th>Piece</th><th>Used</th><th>Own</th></tr>${usageRows(
-      workspace.collection,
-      layout(),
-    )
-      .map((row) => {
-        const over = row.used > row.owned ? 'over' : '';
-        return `<tr class="${over}"><td>${row.name}</td><td>${row.used}</td><td>
-          <input data-qty="${row.typeId}" type="number" min="0" value="${row.owned}" style="width:3.5rem" />
-        </td></tr>`;
-      })
-      .join('')}`;
+    renderPalette(ui.palette, layout(), workspace, placingTypeId);
+    renderUsage(ui.usage, workspace, layout());
+    renderLayouts(ui.layoutSelect, workspace);
   }
 
-  function placeGhost(world: { x: number; y: number }): void {
-    if (!placingTypeId) {
-      ghost = null;
-      snapOk = false;
-      return;
-    }
-    const type = listPieceTypes().find((piece) => piece.id === placingTypeId)!;
-    const moving: PlacedPiece = {
-      id: 'ghost',
-      typeId: placingTypeId,
-      x: world.x,
-      y: world.y,
-      rotation: ghost?.rotation ?? 0,
-      flipped: ghost?.flipped ?? false,
-    };
-    if (type.defaultSwitch) moving.switchState = type.defaultSwitch;
-    const snap = findSnap(moving, layout().pieces, layout().connections);
-    ghost = snap ? applySnap(moving, snap) : moving;
-    snapOk = Boolean(snap);
+  async function commit(next: WorkspaceDocument, refit = false): Promise<void> {
+    workspace = next;
+    selectedId = layout().pieces.some((piece) => piece.id === selectedId)
+      ? selectedId
+      : (layout().pieces[0]?.id ?? null);
+    refreshTrain();
+    drawUi();
+    await persist();
+    if (refit) scene.fitLayout(layout());
   }
 
-  function commitGhost(): void {
-    if (!ghost || !placingTypeId) return;
-    const placed: PlacedPiece = { ...ghost, id: newId('p') };
-    selectedId = placed.id;
-    setLayout({ ...layout(), pieces: [...layout().pieces, placed] });
+  function confirmReplace(message: string): boolean {
+    return window.confirm(message);
   }
 
   root.addEventListener('click', async (event) => {
@@ -173,67 +115,120 @@ export function startApp(root: HTMLElement): void {
     }
     const action = target.closest<HTMLButtonElement>('[data-action]')?.dataset.action;
     if (!action) return;
-    if (action === 'oval') {
-      setLayout(buildOvalLayout());
-      scene.fitLayout(layout());
-    } else if (action === 'figure8') {
-      setLayout(buildFigureEightLayout());
-      scene.fitLayout(layout());
-    } else if (action === 'new') {
-      setLayout(emptyLayout());
+    if (
+      action === 'oval' &&
+      confirmReplace('Replace the current layout with the oval sample?')
+    ) {
+      pushUndo();
+      await commit(replaceLayout(workspace, buildOvalLayout()), true);
+    } else if (
+      action === 'figure8' &&
+      confirmReplace('Replace the current layout with the figure-8 sample?')
+    ) {
+      pushUndo();
+      await commit(replaceLayout(workspace, buildFigureEightLayout()), true);
+    } else if (
+      action === 'ramp' &&
+      confirmReplace('Replace the current layout with the ramp demo?')
+    ) {
+      pushUndo();
+      await commit(replaceLayout(workspace, buildRampDemoLayout()), true);
+    } else if (action === 'new' && confirmReplace('Clear the current layout?')) {
+      pushUndo();
+      await commit(
+        replaceLayout(workspace, { ...layout(), pieces: [], connections: [] }),
+        true,
+      );
+    } else if (action === 'close') {
+      pushUndo();
+      await commit(closeActiveLoop(workspace));
+    } else if (action === 'undo') {
+      const previous = undo.pop();
+      if (previous) await commit(previous, true);
     } else if (action === 'export') {
       downloadWorkspace(workspace);
     } else if (action === 'import') {
-      fileInput.click();
+      ui.fileInput.click();
+    } else if (action === 'reload-mcp') {
+      await reloadMcpFile();
     } else if (action === 'play') {
       playing = !playing;
-      playButton.textContent = playing ? 'Pause' : 'Play';
-    } else if (action === 'rotate' && selected()) {
-      updateSelected({ rotation: selected()!.rotation + ROTATE_STEP });
-    } else if (action === 'flip' && selected()) {
-      updateSelected({ flipped: !selected()!.flipped });
+      ui.playButton.textContent = playing ? 'Pause' : 'Play';
+    } else if (action === 'rotate' && selectedId) {
+      pushUndo();
+      const piece = layout().pieces.find((item) => item.id === selectedId)!;
+      await commit(
+        updatePiece(workspace, selectedId, { rotation: piece.rotation + ROTATE_STEP }),
+      );
+    } else if (action === 'reverse' && selectedId) {
+      pushUndo();
+      const piece = layout().pieces.find((item) => item.id === selectedId)!;
+      await commit(
+        updatePiece(workspace, selectedId, { rotation: piece.rotation + Math.PI }),
+      );
+    } else if (action === 'flip' && selectedId) {
+      pushUndo();
+      const piece = layout().pieces.find((item) => item.id === selectedId)!;
+      await commit(updatePiece(workspace, selectedId, { flipped: !piece.flipped }));
     } else if (action === 'delete' && selectedId) {
-      setLayout({
-        ...layout(),
-        pieces: layout().pieces.filter((piece) => piece.id !== selectedId),
-      });
-      selectedId = layout().pieces[0]?.id ?? null;
-    } else if (action === 'toggle-switch' && selected()) {
-      toggleSwitch(selected()!);
+      pushUndo();
+      await commit(deletePiece(workspace, selectedId));
+    } else if (action === 'toggle-switch' && selectedId) {
+      pushUndo();
+      await commit(toggleSwitch(workspace, selectedId));
     }
   });
 
-  root.addEventListener('change', (event) => {
-    const input = event.target as HTMLInputElement;
-    if (input.dataset.qty) {
-      workspace = {
-        ...workspace,
-        collection: setQuantity(
-          workspace.collection,
-          input.dataset.qty,
-          Number(input.value),
-        ),
-      };
-      persist();
-      drawUi();
-    }
-  });
-
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files?.[0];
-    if (!file) return;
-    workspace = await readWorkspaceFile(file);
-    selectedId = workspace.layout.pieces[0]?.id ?? null;
-    persist();
+  ui.layoutSelect.addEventListener('change', async () => {
+    workspace = { ...workspace, activeLayoutId: ui.layoutSelect.value };
+    refreshTrain();
     drawUi();
     scene.fitLayout(layout());
+    await persist();
   });
 
-  speedInput.addEventListener('input', () => {
-    speedMmS = Number(speedInput.value);
+  root.addEventListener('change', async (event) => {
+    const input = event.target as HTMLInputElement;
+    if (!input.dataset.qty) return;
+    try {
+      workspace = setCollectionQuantity(
+        workspace,
+        input.dataset.qty,
+        Number(input.value),
+      );
+      drawUi();
+      await persist();
+    } catch (error) {
+      setStatus(
+        ui.status,
+        error instanceof Error ? error.message : 'Invalid quantity',
+        'error',
+      );
+    }
   });
 
-  canvas.addEventListener('pointerdown', (event) => {
+  ui.fileInput.addEventListener('change', async () => {
+    const file = ui.fileInput.files?.[0];
+    if (!file) return;
+    if (!confirmReplace('Import this file and replace the current workspace?')) return;
+    try {
+      pushUndo();
+      await commit(await readWorkspaceFile(file), true);
+      setStatus(ui.status, 'Imported workspace', 'info');
+    } catch (error) {
+      setStatus(
+        ui.status,
+        error instanceof Error ? error.message : 'Import failed',
+        'error',
+      );
+    }
+  });
+
+  ui.speedInput.addEventListener('input', () => {
+    speedMmS = Number(ui.speedInput.value);
+  });
+
+  ui.canvas.addEventListener('pointerdown', (event) => {
     const world = scene.screenToWorld(event.clientX, event.clientY);
     if (event.button === 1 || event.button === 2 || event.shiftKey) {
       panning = { x: event.clientX, y: event.clientY };
@@ -241,20 +236,20 @@ export function startApp(root: HTMLElement): void {
     }
     if (placingTypeId) {
       placeGhost(world);
-      commitGhost();
+      void commitGhost();
       return;
     }
     const hit = scene.hitPiece(layout(), world.x, world.y);
     if (hit) {
       selectedId = hit.id;
-      draggingPiece = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y };
+      dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y };
     } else {
       selectedId = null;
       panning = { x: event.clientX, y: event.clientY };
     }
   });
 
-  canvas.addEventListener('pointermove', (event) => {
+  ui.canvas.addEventListener('pointermove', (event) => {
     const world = scene.screenToWorld(event.clientX, event.clientY);
     if (panning) {
       scene.panByPixels(event.clientX - panning.x, event.clientY - panning.y);
@@ -265,39 +260,39 @@ export function startApp(root: HTMLElement): void {
       placeGhost(world);
       return;
     }
-    if (draggingPiece) {
-      const pieces = layout().pieces.map((piece) =>
-        piece.id === draggingPiece!.id
-          ? { ...piece, x: world.x + draggingPiece!.dx, y: world.y + draggingPiece!.dy }
-          : piece,
-      );
-      const moving = pieces.find((piece) => piece.id === draggingPiece!.id)!;
-      const others = pieces.filter((piece) => piece.id !== moving.id);
-      const snap = findSnap(moving, others, rebuildConnections(others));
-      const nextPieces = snap
-        ? pieces.map((piece) =>
-            piece.id === moving.id ? applySnap(moving, snap) : piece,
-          )
-        : pieces;
-      workspace = {
-        ...workspace,
-        layout: {
-          ...layout(),
-          pieces: nextPieces,
-          connections: rebuildConnections(nextPieces),
-        },
-      };
-    }
+    if (!dragging) return;
+    const pieces = layout().pieces.map((piece) =>
+      piece.id === dragging!.id
+        ? { ...piece, x: world.x + dragging!.dx, y: world.y + dragging!.dy }
+        : piece,
+    );
+    const moving = pieces.find((piece) => piece.id === dragging!.id)!;
+    const others = pieces.filter((piece) => piece.id !== moving.id);
+    const snap = findSnap(moving, others, layout().connections);
+    const nextPieces = snap
+      ? pieces.map((piece) => (piece.id === moving.id ? applySnap(moving, snap) : piece))
+      : pieces;
+    workspace = replaceActiveLayout(workspace, {
+      ...layout(),
+      pieces: nextPieces,
+    });
   });
 
-  canvas.addEventListener('pointerup', () => {
-    if (draggingPiece) persist();
-    draggingPiece = null;
+  ui.canvas.addEventListener('pointerup', () => {
+    if (dragging) {
+      void commit(
+        replaceActiveLayout(workspace, {
+          ...layout(),
+          connections: rebuildConnections(layout().pieces),
+        }),
+      );
+    }
+    dragging = null;
     panning = null;
   });
 
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
-  canvas.addEventListener(
+  ui.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  ui.canvas.addEventListener(
     'wheel',
     (event) => {
       event.preventDefault();
@@ -307,79 +302,112 @@ export function startApp(root: HTMLElement): void {
   );
 
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'r' || event.key === 'R') {
+    if (isTypingTarget(event.target)) return;
+    if ((event.key === 'r' || event.key === 'R') && selectedId) {
+      const piece = layout().pieces.find((item) => item.id === selectedId);
       if (ghost) ghost = { ...ghost, rotation: ghost.rotation + ROTATE_STEP };
-      else if (selected())
-        updateSelected({ rotation: selected()!.rotation + ROTATE_STEP });
-    } else if (event.key === 'f' || event.key === 'F') {
+      else if (piece)
+        void commit(
+          updatePiece(workspace, selectedId, { rotation: piece.rotation + ROTATE_STEP }),
+        );
+    } else if ((event.key === 'f' || event.key === 'F') && (selectedId || ghost)) {
       if (ghost) ghost = { ...ghost, flipped: !ghost.flipped };
-      else if (selected()) updateSelected({ flipped: !selected()!.flipped });
-    } else if (event.key === 'Delete' || event.key === 'Backspace') {
-      if (selectedId) {
-        setLayout({
-          ...layout(),
-          pieces: layout().pieces.filter((piece) => piece.id !== selectedId),
-        });
-        selectedId = null;
+      else if (selectedId) {
+        const piece = layout().pieces.find((item) => item.id === selectedId)!;
+        void commit(updatePiece(workspace, selectedId, { flipped: !piece.flipped }));
       }
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedId) {
+      void commit(deletePiece(workspace, selectedId));
     } else if (event.key === 'Escape') {
       placingTypeId = null;
       ghost = null;
       drawUi();
+    } else if ((event.ctrlKey || event.metaKey) && event.key === 'z') {
+      const previous = undo.pop();
+      if (previous) void commit(previous, true);
     }
   });
 
   window.addEventListener('resize', () => scene.resize());
 
-  function updateSelected(patch: Partial<PlacedPiece>): void {
-    if (!selectedId) return;
-    setLayout({
-      ...layout(),
-      pieces: layout().pieces.map((piece) =>
-        piece.id === selectedId ? { ...piece, ...patch } : piece,
-      ),
+  function placeGhost(world: { x: number; y: number }): void {
+    if (!placingTypeId) {
+      ghost = null;
+      snapOk = false;
+      return;
+    }
+    const moving = makePlacedPiece(placingTypeId, {
+      id: 'ghost',
+      x: world.x,
+      y: world.y,
+      rotation: ghost?.rotation ?? 0,
+      flipped: ghost?.flipped ?? false,
     });
+    const snap = findSnap(moving, layout().pieces, layout().connections);
+    ghost = snap ? applySnap(moving, snap) : moving;
+    snapOk = Boolean(snap);
+    const overlap = overlapWarning(ghost, layout().pieces);
+    if (overlap) setStatus(ui.status, overlap, 'error');
   }
 
-  function toggleSwitch(piece: PlacedPiece): void {
-    if (!getSwitchable(piece)) return;
-    const next =
-      piece.typeId === 'switch_y'
-        ? piece.switchState === 'right'
-          ? 'left'
-          : 'right'
-        : piece.switchState === 'diverge'
-          ? 'main'
-          : 'diverge';
-    updateSelected({ switchState: next });
+  async function commitGhost(): Promise<void> {
+    if (!ghost || !placingTypeId) return;
+    pushUndo();
+    await commit(
+      placePiece(
+        workspace,
+        placingTypeId,
+        ghost.x,
+        ghost.y,
+        ghost.rotation,
+        ghost.flipped,
+      ),
+    );
+    selectedId = layout().pieces[layout().pieces.length - 1]?.id ?? selectedId;
+  }
+
+  async function reloadMcpFile(): Promise<void> {
+    try {
+      const response = await fetch('/mcp-workspace.json');
+      if (!response.ok) {
+        setStatus(
+          ui.status,
+          'No MCP workspace at /mcp-workspace.json. Export from MCP and use Import JSON.',
+          'error',
+        );
+        return;
+      }
+      if (
+        !confirmReplace('Load the MCP workspace file and replace the current workspace?')
+      )
+        return;
+      const text = await response.text();
+      const { parseWorkspace } = await import('../layout/document');
+      pushUndo();
+      await commit(parseWorkspace(JSON.parse(text) as unknown, text.length), true);
+      setStatus(ui.status, 'Loaded MCP workspace', 'info');
+    } catch (error) {
+      setStatus(
+        ui.status,
+        error instanceof Error ? error.message : 'Could not load MCP file',
+        'error',
+      );
+    }
   }
 
   function frame(now: number): void {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
-    if (playing && layout().train) {
-      workspace = {
-        ...workspace,
-        layout: {
-          ...layout(),
-          train: advanceTrain(layout(), layout().train!, speedMmS * dt),
-        },
-      };
+    if (playing && train) {
+      train = advanceTrain(layout(), train, speedMmS * dt);
+      const pose = poseOnTrain(layout(), train);
+      if (pose) history.push(pose);
     }
-    scene.render(layout(), selectedId, ghost, snapOk);
+    scene.render(layout(), selectedId, ghost, snapOk, train, history);
     requestAnimationFrame(frame);
   }
 
   drawUi();
   scene.fitLayout(layout());
-  playButton.textContent = 'Pause';
   requestAnimationFrame(frame);
-}
-
-function getSwitchable(piece: PlacedPiece): boolean {
-  return (
-    piece.typeId === 'switch_left' ||
-    piece.typeId === 'switch_right' ||
-    piece.typeId === 'switch_y'
-  );
 }

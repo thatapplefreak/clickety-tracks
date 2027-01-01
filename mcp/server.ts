@@ -1,33 +1,58 @@
 /**
- * Local stdio MCP server for Track Table.
- *
- * stdout is reserved for JSON-RPC. Log only to stderr.
- *
- * Later this same tool surface can move to a Cloudflare Worker that speaks
- * MCP over HTTP, with the workspace stored in D1 or R2 instead of a local file.
+ * MCP tool factory. Importing this module does not start stdio.
+ * The stdio entry point is mcp/stdio.ts.
  */
 import { McpServer } from '@modelcontextprotocol/server';
-import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
-import { CATALOG, listPieceTypes, tryGetPieceType } from '../src/catalog/catalog';
-import { addQuantity, setQuantity } from '../src/layout/collection';
-import { createWorkspace, parseWorkspace } from '../src/layout/document';
-import { rebuildConnections } from '../src/layout/connections';
-import { readStore, storePath, writeStore } from './store';
+import { CATALOG, listPieceTypes } from '../src/catalog/catalog';
+import {
+  attachPiece,
+  closeActiveLoop,
+  createEmptyWorkspace,
+  deletePiece,
+  importWorkspaceJson,
+  placePiece,
+  replaceLayout,
+  setCollectionBulk,
+  toggleSwitch,
+  validateWorkspace,
+} from '../src/commands/workspace';
+import { usageRows } from '../src/layout/collection';
+import { activeLayout, emptyLayout } from '../src/layout/document';
+import type { WorkspaceStore } from '../src/persist/store';
+import type { WorkspaceDocument } from '../src/layout/types';
 
 function text(data: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] };
 }
 
-function createServer(): McpServer {
-  const server = new McpServer({ name: 'train-table-builder', version: '0.1.0' });
+function error(message: string) {
+  return { ...text({ error: message }), isError: true };
+}
+
+async function loadOrCreate(store: WorkspaceStore): Promise<WorkspaceDocument> {
+  const loaded = await store.load();
+  if (loaded.status === 'ok' && loaded.document) return loaded.document;
+  if (loaded.status === 'corrupt') {
+    throw new Error(
+      `Stored workspace is corrupt and was not overwritten: ${loaded.error}`,
+    );
+  }
+  const created = createEmptyWorkspace();
+  await store.save(created);
+  return created;
+}
+
+export function createServer(store: WorkspaceStore): McpServer {
+  const server = new McpServer({ name: 'train-table-builder', version: '0.2.0' });
 
   server.registerTool(
     'list_catalog',
     {
       description:
-        'List generic 40 mm wooden track piece types and connector definitions.',
+        'List generic 40 mm track types, including adapters and both crossings.',
       inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, idempotentHint: true },
     },
     async () =>
       text({
@@ -45,131 +70,297 @@ function createServer(): McpServer {
   server.registerTool(
     'get_collection',
     {
-      description: 'Read the current collection inventory.',
+      description: 'Read collection products, including brand/SKU/variant when present.',
       inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, idempotentHint: true },
     },
-    async () => text((await readStore()).collection),
-  );
-
-  server.registerTool(
-    'set_collection_item',
-    {
-      description: 'Set the owned quantity of one piece type.',
-      inputSchema: z.object({
-        typeId: z.string(),
-        quantity: z.number().int().min(0),
-      }),
-    },
-    async ({ typeId, quantity }) => {
-      if (!tryGetPieceType(typeId)) {
-        return { ...text({ error: `Unknown piece type ${typeId}` }), isError: true };
+    async () => {
+      try {
+        return text((await loadOrCreate(store)).collection);
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not read collection');
       }
-      const store = await readStore();
-      store.collection = setQuantity(store.collection, typeId, quantity);
-      await writeStore(store);
-      return text(store.collection);
     },
   );
 
   server.registerTool(
-    'add_to_collection',
+    'set_collection',
     {
-      description: 'Add to the owned quantity of one piece type.',
+      description:
+        'Idempotently set quantities for one or more products or generic types.',
       inputSchema: z.object({
-        typeId: z.string(),
-        delta: z.number().int(),
+        items: z
+          .array(
+            z.object({
+              typeId: z.string().optional(),
+              productId: z.string().optional(),
+              quantity: z.number().int().min(0),
+            }),
+          )
+          .min(1)
+          .max(100),
       }),
+      annotations: { idempotentHint: true },
     },
-    async ({ typeId, delta }) => {
-      if (!tryGetPieceType(typeId)) {
-        return { ...text({ error: `Unknown piece type ${typeId}` }), isError: true };
+    async ({ items }) => {
+      try {
+        const next = setCollectionBulk(await loadOrCreate(store), items);
+        await store.save(next);
+        return text(next.collection);
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not set collection');
       }
-      const store = await readStore();
-      store.collection = addQuantity(store.collection, typeId, delta);
-      await writeStore(store);
-      return text(store.collection);
     },
   );
 
   server.registerTool(
     'get_layout',
     {
-      description: 'Read the current layout, including pieces and rebuilt connections.',
-      inputSchema: z.object({}),
+      description: 'Read the active layout, or a named layout id.',
+      inputSchema: z.object({ layoutId: z.string().optional() }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
     },
-    async () => text((await readStore()).layout),
+    async ({ layoutId }) => {
+      try {
+        const doc = await loadOrCreate(store);
+        const layout = layoutId
+          ? doc.layouts.find((item) => item.id === layoutId)
+          : activeLayout(doc);
+        if (!layout) return error('Layout not found');
+        return text(layout);
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not read layout');
+      }
+    },
+  );
+
+  server.registerTool(
+    'list_layouts',
+    {
+      description: 'List layout ids and names.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async () => {
+      try {
+        const doc = await loadOrCreate(store);
+        return text({
+          activeLayoutId: doc.activeLayoutId,
+          layouts: doc.layouts.map((layout) => ({
+            id: layout.id,
+            name: layout.name,
+            pieces: layout.pieces.length,
+          })),
+        });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not list layouts');
+      }
+    },
   );
 
   server.registerTool(
     'create_layout',
     {
       description:
-        'Replace the current layout with a new named layout and optional pieces.',
+        'Create a new empty layout and make it active. Does not delete others.',
+      inputSchema: z.object({ name: z.string().min(1).max(80) }),
+    },
+    async ({ name }) => {
+      try {
+        await store.backup?.('before-create-layout');
+        const doc = await loadOrCreate(store);
+        const layout = emptyLayout(name);
+        const next = replaceLayout(doc, layout);
+        await store.save(next);
+        return text(layout);
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not create layout');
+      }
+    },
+  );
+
+  server.registerTool(
+    'place_piece',
+    {
+      description: 'Place a piece, snapping to a nearby open opposite-gender connector.',
       inputSchema: z.object({
-        name: z.string(),
-        pieces: z
-          .array(
-            z.object({
-              id: z.string(),
-              typeId: z.string(),
-              x: z.number(),
-              y: z.number(),
-              rotation: z.number(),
-              flipped: z.boolean(),
-              switchState: z.enum(['main', 'diverge', 'left', 'right']).optional(),
-            }),
-          )
-          .optional(),
+        typeId: z.string(),
+        x: z.number().finite(),
+        y: z.number().finite(),
+        rotation: z.number().finite().optional(),
+        flipped: z.boolean().optional(),
       }),
     },
-    async ({ name, pieces }) => {
-      const store = await readStore();
-      const placed = (pieces ?? []).map((piece) => {
-        const nextPiece = {
-          id: piece.id,
-          typeId: piece.typeId,
-          x: piece.x,
-          y: piece.y,
-          rotation: piece.rotation,
-          flipped: piece.flipped,
-        };
-        return piece.switchState
-          ? { ...nextPiece, switchState: piece.switchState }
-          : nextPiece;
-      });
-      const next = createWorkspace(
-        {
-          id: store.layout.id,
-          name,
-          pieces: placed,
-          connections: rebuildConnections(placed),
-          train: null,
-        },
-        store.collection,
-      );
-      await writeStore(next);
-      return text(next.layout);
+    async ({ typeId, x, y, rotation, flipped }) => {
+      try {
+        const next = placePiece(
+          await loadOrCreate(store),
+          typeId,
+          x,
+          y,
+          rotation ?? 0,
+          flipped ?? false,
+        );
+        await store.save(next);
+        return text(activeLayout(next));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not place piece');
+      }
+    },
+  );
+
+  server.registerTool(
+    'attach_piece',
+    {
+      description:
+        'Attach a new piece to a specific open connector. Male only joins female.',
+      inputSchema: z.object({
+        typeId: z.string(),
+        targetPieceId: z.string(),
+        targetConnectorId: z.string(),
+        movingConnectorId: z.string(),
+        flipped: z.boolean().optional(),
+      }),
+    },
+    async (args) => {
+      try {
+        const next = attachPiece(
+          await loadOrCreate(store),
+          args.typeId,
+          args.targetPieceId,
+          args.targetConnectorId,
+          args.movingConnectorId,
+          args.flipped ?? false,
+        );
+        await store.save(next);
+        return text(activeLayout(next));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not attach piece');
+      }
+    },
+  );
+
+  server.registerTool(
+    'remove_piece',
+    {
+      description: 'Remove a piece from the active layout.',
+      inputSchema: z.object({ pieceId: z.string() }),
+      annotations: { destructiveHint: true },
+    },
+    async ({ pieceId }) => {
+      try {
+        await store.backup?.('before-remove-piece');
+        const next = deletePiece(await loadOrCreate(store), pieceId);
+        await store.save(next);
+        return text(activeLayout(next));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not remove piece');
+      }
+    },
+  );
+
+  server.registerTool(
+    'toggle_switch',
+    {
+      description: 'Toggle a switch on the active layout.',
+      inputSchema: z.object({ pieceId: z.string() }),
+    },
+    async ({ pieceId }) => {
+      try {
+        const next = toggleSwitch(await loadOrCreate(store), pieceId);
+        await store.save(next);
+        return text(activeLayout(next));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not toggle switch');
+      }
+    },
+  );
+
+  server.registerTool(
+    'close_loop',
+    {
+      description: 'Close a nearly meeting loop using recorded joint flex.',
+      inputSchema: z.object({}),
+    },
+    async () => {
+      try {
+        const next = closeActiveLoop(await loadOrCreate(store));
+        await store.save(next);
+        return text(activeLayout(next));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not close loop');
+      }
+    },
+  );
+
+  server.registerTool(
+    'get_usage',
+    {
+      description: 'Compare pieces used on the active layout with owned quantities.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async () => {
+      try {
+        const doc = await loadOrCreate(store);
+        return text(usageRows(doc.collection, activeLayout(doc)));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not read usage');
+      }
+    },
+  );
+
+  server.registerTool(
+    'validate_workspace',
+    {
+      description: 'Validate stored connections, genders, and joint flex.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async () => {
+      try {
+        const errors = validateWorkspace(await loadOrCreate(store));
+        return text({ ok: errors.length === 0, errors });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not validate');
+      }
     },
   );
 
   server.registerTool(
     'import_workspace',
     {
-      description:
-        'Replace the stored workspace from a train-table-builder JSON document.',
-      inputSchema: z.object({
-        json: z.string(),
-      }),
+      description: 'Replace the stored workspace from a validated JSON document.',
+      inputSchema: z.object({ json: z.string().max(1_500_000) }),
+      annotations: { destructiveHint: true },
     },
     async ({ json }) => {
-      const parsed = parseWorkspace(JSON.parse(json) as unknown);
-      await writeStore(parsed);
-      return text({ ok: true, path: storePath() });
+      try {
+        await store.backup?.('before-import');
+        const parsed = importWorkspaceJson(json);
+        await store.save(parsed);
+        return text({ ok: true, revision: parsed.revision });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Import failed');
+      }
+    },
+  );
+
+  server.registerTool(
+    'export_workspace',
+    {
+      description: 'Return the full workspace JSON for import into the browser editor.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async () => {
+      try {
+        return text(await loadOrCreate(store));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not export');
+      }
     },
   );
 
   return server;
 }
-
-void serveStdio(createServer);
-console.error(`train-table-builder MCP server listening on stdio (${storePath()})`);

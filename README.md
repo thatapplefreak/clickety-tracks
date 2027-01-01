@@ -1,12 +1,12 @@
 # Track Table
 
-Browser-based 2D builder and simulator for **40 mm wooden train track**. This is the first working prototype: snap track on a top-down table, keep a local collection, and run a train around the layout.
+Browser-based 2D builder and simulator for **40 mm wooden train track**. Snap peg-and-socket track on a top-down table, keep a local collection, and run a train around the layout.
 
-The long-term product is a 2D/3D editor. This v1 stays local-only: no accounts, no backend, no cloud sync.
+The long-term product is a 2D/3D editor. This prototype stays local-only: no accounts, no backend, no cloud sync.
 
 ## Requirements
 
-- Node.js 20 or later
+- Node.js 22.12 or later (Vitest 5 requires this)
 - npm
 
 ## Setup
@@ -18,56 +18,48 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`).
 
-Other scripts:
-
-| Script            | What it does                            |
-| ----------------- | --------------------------------------- |
-| `npm run dev`     | Start the editor                        |
-| `npm run build`   | Typecheck and build the static app      |
-| `npm run preview` | Preview the production build            |
-| `npm test`        | Run geometry, snapping, and graph tests |
-| `npm run lint`    | ESLint                                  |
-| `npm run format`  | Prettier                                |
-| `npm run mcp`     | Start the local stdio MCP server        |
+| Script            | What it does                       |
+| ----------------- | ---------------------------------- |
+| `npm run dev`     | Start the editor                   |
+| `npm run build`   | Typecheck and build the static app |
+| `npm run preview` | Preview the production build       |
+| `npm test`        | Run unit tests                     |
+| `npm run lint`    | ESLint                             |
+| `npm run format`  | Prettier                           |
+| `npm run mcp`     | Start the local stdio MCP server   |
 
 ## Using the editor
 
-1. Click **Load oval** or **Load figure-8** to see a closed layout and a running train.
-2. Or click a palette piece, then click the table. Nearby open connectors snap when the genders match (peg to hole) and the ends face each other.
-3. Select a piece to drag, rotate 45°, flip, or delete. Click **Toggle switch** to change a switch route.
-4. Pan by dragging empty space. Zoom with the wheel.
-5. **Play / Pause** and the speed slider control the train. On a loop it keeps going. At a dead end it reverses.
-6. The collection panel shows used versus owned counts. Edit owned quantities there.
-7. Layouts save to `localStorage`. Use **Export JSON** / **Import JSON** to move a workspace, including to the MCP server file format.
+1. Click **Load oval**, **Load figure-8**, or **Load ramp**. Destructive loads ask for confirmation.
+2. Click a palette piece, then click the table. A peg snaps only to a socket. Male-male or female-female needs an adapter.
+3. Select a piece to drag, rotate 45°, reverse ends, flip, or delete. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour.
+4. If a loop almost meets, click **Close loop**.
+5. Pan by dragging empty space. Zoom with the wheel.
+6. **Play / Pause** and the speed slider control the train.
+7. The collection panel shows used versus owned counts.
+8. Work saves to IndexedDB, with a localStorage fallback. **Export JSON** / **Import JSON** move a workspace. Import errors appear in the status bar.
+9. **Reload MCP file** loads `data/workspace.json` while the dev server is running.
 
-Keyboard: `R` rotate, `F` flip, `Delete` remove, `Esc` cancel placement.
+Keyboard shortcuts are ignored while a quantity field is focused: `R` rotate, `F` flip, `Delete` remove, `Esc` cancel placement, Ctrl/Cmd+Z undo.
 
 ## MCP server
-
-The stdio server reads and writes `data/workspace.json` (override with `TRAIN_TABLE_DATA_DIR`).
 
 ```bash
 npm run mcp
 ```
 
-Tools:
+The stdio server reads and writes `data/workspace.json` (override with `TRAIN_TABLE_DATA_DIR`). Importing `mcp/server.ts` does not start stdio.
 
-- `list_catalog`
-- `get_collection`
-- `set_collection_item`
-- `add_to_collection`
-- `get_layout`
-- `create_layout`
-- `import_workspace`
+Tools: `list_catalog`, `get_collection`, `set_collection`, `list_layouts`, `get_layout`, `create_layout`, `place_piece`, `attach_piece`, `remove_piece`, `toggle_switch`, `close_loop`, `get_usage`, `validate_workspace`, `import_workspace`, `export_workspace`.
 
-The browser app and the MCP server share the same JSON document format. v1 does not live-sync the open browser tab; export/import or point both at the same file workflow. A later Cloudflare Worker can host the same tools over HTTP.
+To bring MCP edits into the editor, click **Reload MCP file** or import the exported JSON.
 
 ## Track geometry
 
-Dimensions are millimetres from the public 40 mm wooden-track module (216 / 144 / 108 / 54 mm straights, 45° curves). Sources and assumptions are in `src/catalog/dimensions.ts` and `ARCHITECTURE.md`.
+Dimensions are millimetres from the public 40 mm wooden-track module. Peg and socket drawing sizes, sources, and assumptions are in `src/catalog/dimensions.ts` and `ARCHITECTURE.md`.
 
-Inch nicknames in the palette (~8 in, ~6 in, …) are common labels only. The model uses the metric lengths.
+The default crossing is the 108 mm short-straight cross. A 116 mm crossing variant is also in the catalog.
 
 ## License
 
-LGPL-3.0-only. See `LICENSE`.
+LGPL-3.0-only. See `LICENSE`. The GPL text incorporated by LGPL-3 is in `COPYING`.

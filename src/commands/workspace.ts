@@ -1,0 +1,189 @@
+import { tryGetPieceType } from '../catalog/catalog';
+import { setProductQuantity, setQuantity } from '../layout/collection';
+import { closeLoop } from '../layout/closeLoop';
+import { rebuildConnections, validateConnections } from '../layout/connections';
+import {
+  activeLayout,
+  createWorkspace,
+  emptyLayout,
+  parseWorkspace,
+  replaceActiveLayout,
+} from '../layout/document';
+import { newId } from '../layout/ids';
+import { makePlacedPiece } from '../layout/piece';
+import { geometryOf } from '../catalog/geometry';
+import { worldConnector } from '../geometry/pose';
+import { applySnap, findSnap, poseToMate } from '../layout/snap';
+import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
+
+export class CommandError extends Error {}
+
+function touch(layout: Layout, pieces: PlacedPiece[]): Layout {
+  return {
+    ...layout,
+    revision: layout.revision + 1,
+    pieces,
+    connections: rebuildConnections(pieces),
+  };
+}
+
+export function createEmptyWorkspace(): WorkspaceDocument {
+  return createWorkspace(emptyLayout());
+}
+
+export function placePiece(
+  doc: WorkspaceDocument,
+  typeId: string,
+  x: number,
+  y: number,
+  rotation = 0,
+  flipped = false,
+): WorkspaceDocument {
+  if (!tryGetPieceType(typeId)) throw new CommandError(`Unknown piece type ${typeId}`);
+  const layout = activeLayout(doc);
+  const piece = makePlacedPiece(typeId, { x, y, rotation, flipped });
+  const snap = findSnap(piece, layout.pieces, layout.connections);
+  const placed = snap ? applySnap(piece, snap) : piece;
+  return replaceActiveLayout(doc, touch(layout, [...layout.pieces, placed]));
+}
+
+export function attachPiece(
+  doc: WorkspaceDocument,
+  typeId: string,
+  targetPieceId: string,
+  targetConnectorId: string,
+  movingConnectorId: string,
+  flipped = false,
+): WorkspaceDocument {
+  const layout = activeLayout(doc);
+  const target = layout.pieces.find((piece) => piece.id === targetPieceId);
+  if (!target) throw new CommandError('Target piece not found');
+  const moving = makePlacedPiece(typeId, { x: target.x, y: target.y, flipped });
+  const targetConnector = geometryOf(target).connectors.find(
+    (connector) => connector.id === targetConnectorId,
+  );
+  const movingConnector = geometryOf(moving).connectors.find(
+    (connector) => connector.id === movingConnectorId,
+  );
+  if (!targetConnector || !movingConnector) {
+    throw new CommandError('Unknown connector');
+  }
+  if (targetConnector.gender === movingConnector.gender) {
+    throw new CommandError(
+      `Cannot join ${movingConnector.gender} to ${targetConnector.gender}; add an adapter`,
+    );
+  }
+  const placed = {
+    ...moving,
+    ...poseToMate(moving, movingConnector, worldConnector(target, targetConnector)),
+  };
+  return replaceActiveLayout(doc, touch(layout, [...layout.pieces, placed]));
+}
+
+export function deletePiece(doc: WorkspaceDocument, pieceId: string): WorkspaceDocument {
+  const layout = activeLayout(doc);
+  return replaceActiveLayout(
+    doc,
+    touch(
+      layout,
+      layout.pieces.filter((piece) => piece.id !== pieceId),
+    ),
+  );
+}
+
+export function updatePiece(
+  doc: WorkspaceDocument,
+  pieceId: string,
+  patch: Partial<PlacedPiece>,
+): WorkspaceDocument {
+  const layout = activeLayout(doc);
+  return replaceActiveLayout(
+    doc,
+    touch(
+      layout,
+      layout.pieces.map((piece) =>
+        piece.id === pieceId ? { ...piece, ...patch } : piece,
+      ),
+    ),
+  );
+}
+
+export function toggleSwitch(doc: WorkspaceDocument, pieceId: string): WorkspaceDocument {
+  const layout = activeLayout(doc);
+  const piece = layout.pieces.find((item) => item.id === pieceId);
+  if (!piece?.geometry.switchable) throw new CommandError('Piece is not a switch');
+  const next =
+    piece.typeId === 'switch_y'
+      ? piece.switchState === 'right'
+        ? 'left'
+        : 'right'
+      : piece.switchState === 'diverge'
+        ? 'main'
+        : 'diverge';
+  return updatePiece(doc, pieceId, { switchState: next });
+}
+
+export function closeActiveLoop(doc: WorkspaceDocument): WorkspaceDocument {
+  const layout = activeLayout(doc);
+  const closed = closeLoop(layout);
+  return replaceActiveLayout(doc, { ...closed.layout, revision: layout.revision + 1 });
+}
+
+export function replaceLayout(doc: WorkspaceDocument, layout: Layout): WorkspaceDocument {
+  const next = { ...layout, id: layout.id || newId('layout') };
+  const exists = doc.layouts.some((item) => item.id === next.id);
+  return {
+    ...doc,
+    revision: doc.revision + 1,
+    layouts: exists
+      ? doc.layouts.map((item) => (item.id === next.id ? next : item))
+      : [...doc.layouts, next],
+    activeLayoutId: next.id,
+  };
+}
+
+export function setCollectionQuantity(
+  doc: WorkspaceDocument,
+  typeId: string,
+  quantity: number,
+): WorkspaceDocument {
+  if (!tryGetPieceType(typeId)) throw new CommandError(`Unknown piece type ${typeId}`);
+  return {
+    ...doc,
+    revision: doc.revision + 1,
+    collection: setQuantity(doc.collection, typeId, quantity),
+  };
+}
+
+export function setCollectionBulk(
+  doc: WorkspaceDocument,
+  items: {
+    typeId?: string | undefined;
+    productId?: string | undefined;
+    quantity: number;
+  }[],
+): WorkspaceDocument {
+  let collection = doc.collection;
+  for (const item of items) {
+    if (item.productId)
+      collection = setProductQuantity(collection, item.productId, item.quantity);
+    else if (item.typeId)
+      collection = setQuantity(collection, item.typeId, item.quantity);
+    else throw new CommandError('Each item needs typeId or productId');
+  }
+  return { ...doc, revision: doc.revision + 1, collection };
+}
+
+export function validateWorkspace(doc: WorkspaceDocument): string[] {
+  const errors: string[] = [];
+  for (const layout of doc.layouts) {
+    errors.push(
+      ...validateConnections(layout).map((error) => `${layout.name}: ${error}`),
+    );
+  }
+  return errors;
+}
+
+export function importWorkspaceJson(json: string): WorkspaceDocument {
+  return parseWorkspace(JSON.parse(json) as unknown, json.length);
+}

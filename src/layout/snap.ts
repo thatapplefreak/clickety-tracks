@@ -1,5 +1,5 @@
-import { getPieceType } from '../catalog/catalog';
 import { SNAP_DISTANCE_MM, SNAP_HEADING_RAD } from '../catalog/dimensions';
+import { geometryOf } from '../catalog/geometry';
 import type { ConnectorDef } from '../catalog/types';
 import { worldConnector, worldConnectors, type WorldConnector } from '../geometry/pose';
 import { angleDelta, distance, rotate, vec, wrapAngle } from '../geometry/vec';
@@ -9,7 +9,7 @@ import type { Connection, PlacedPiece } from './types';
 export interface SnapCandidate {
   movingConnectorId: string;
   target: WorldConnector;
-  pose: Pick<PlacedPiece, 'x' | 'y' | 'rotation'>;
+  pose: Pick<PlacedPiece, 'x' | 'y' | 'z' | 'rotation' | 'pitch'>;
   score: number;
 }
 
@@ -25,22 +25,20 @@ function localConnectorAfterFlip(
   };
 }
 
-/**
- * Pose that mates `moving` connector onto `target`.
- * Headings must be opposite and genders must differ.
- */
 export function poseToMate(
   moving: PlacedPiece,
   movingConnector: ConnectorDef,
   target: WorldConnector,
-): Pick<PlacedPiece, 'x' | 'y' | 'rotation'> {
+): Pick<PlacedPiece, 'x' | 'y' | 'z' | 'rotation' | 'pitch'> {
   const local = localConnectorAfterFlip(movingConnector, moving.flipped);
   const rotation = wrapAngle(target.heading + Math.PI - local.heading);
   const rotated = rotate(vec(local.x, local.y), rotation);
   return {
     x: target.position.x - rotated.x,
     y: target.position.y - rotated.y,
+    z: target.z - (local.z ?? 0),
     rotation,
+    pitch: target.pitch - (local.pitch ?? 0),
   };
 }
 
@@ -49,11 +47,11 @@ export function findSnap(
   placed: PlacedPiece[],
   connections: Connection[],
 ): SnapCandidate | null {
-  const movingType = getPieceType(moving.typeId);
+  const movingType = geometryOf(moving);
   const occupied = occupiedConnectors(connections);
   const targets = placed
     .filter((piece) => piece.id !== moving.id)
-    .flatMap((piece) => worldConnectors(piece, getPieceType(piece.typeId)))
+    .flatMap((piece) => worldConnectors(piece, geometryOf(piece)))
     .filter(
       (connector) =>
         !occupied.has(connectorKey(connector.pieceId, connector.connectorId)),
@@ -74,7 +72,7 @@ export function findSnap(
       );
       if (headingError > SNAP_HEADING_RAD) continue;
 
-      const score = dist + headingError * 20;
+      const score = dist + headingError * 20 + Math.abs(movingWorld.z - target.z);
       if (!best || score < best.score) {
         best = {
           movingConnectorId: movingDef.id,
@@ -94,6 +92,23 @@ export function applySnap(moving: PlacedPiece, snap: SnapCandidate): PlacedPiece
     ...moving,
     x: snap.pose.x,
     y: snap.pose.y,
+    z: snap.pose.z,
     rotation: snap.pose.rotation,
+    pitch: snap.pose.pitch,
   };
+}
+
+/** Warn when the snapped piece would sit on top of another piece body. */
+export function overlapWarning(
+  moving: PlacedPiece,
+  placed: PlacedPiece[],
+): string | null {
+  for (const other of placed) {
+    if (other.id === moving.id) continue;
+    const dist = Math.hypot(moving.x - other.x, moving.y - other.y);
+    if (dist < 28 && Math.abs(moving.z - other.z) < 8) {
+      return `Overlaps ${other.geometry.name}`;
+    }
+  }
+  return null;
 }

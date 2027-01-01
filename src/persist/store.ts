@@ -1,0 +1,131 @@
+import { parseWorkspace, serializeWorkspace } from '../layout/document';
+import type { WorkspaceDocument } from '../layout/types';
+
+export type LoadStatus = 'empty' | 'ok' | 'corrupt';
+
+export interface LoadResult {
+  status: LoadStatus;
+  document?: WorkspaceDocument;
+  error?: string;
+  raw?: string;
+}
+
+export interface WorkspaceStore {
+  load(): Promise<LoadResult>;
+  save(document: WorkspaceDocument): Promise<void>;
+  backup?(label: string): Promise<void>;
+}
+
+export function parseStored(raw: string): LoadResult {
+  try {
+    return {
+      status: 'ok',
+      document: parseWorkspace(JSON.parse(raw) as unknown, raw.length),
+      raw,
+    };
+  } catch (error) {
+    return {
+      status: 'corrupt',
+      error: error instanceof Error ? error.message : 'Could not parse workspace',
+      raw,
+    };
+  }
+}
+
+const STORAGE_KEY = 'train-table-builder.workspace.v2';
+const BACKUP_KEY = 'train-table-builder.workspace.backup';
+
+export class LocalStorageStore implements WorkspaceStore {
+  async load(): Promise<LoadResult> {
+    const raw =
+      localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem('train-table-builder.workspace.v1');
+    if (!raw) return { status: 'empty' };
+    return parseStored(raw);
+  }
+
+  async save(document: WorkspaceDocument): Promise<void> {
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current) localStorage.setItem(BACKUP_KEY, current);
+    localStorage.setItem(STORAGE_KEY, serializeWorkspace(document));
+  }
+
+  async backup(label: string): Promise<void> {
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current) localStorage.setItem(`${BACKUP_KEY}.${label}`, current);
+  }
+}
+
+/** IndexedDB-ready store. Falls back to localStorage if IndexedDB is missing. */
+export class IndexedDbStore implements WorkspaceStore {
+  constructor(private readonly fallback = new LocalStorageStore()) {}
+
+  async load(): Promise<LoadResult> {
+    if (typeof indexedDB === 'undefined') return this.fallback.load();
+    try {
+      const raw = await idbGet();
+      if (!raw) return this.fallback.load();
+      return parseStored(raw);
+    } catch {
+      return this.fallback.load();
+    }
+  }
+
+  async save(document: WorkspaceDocument): Promise<void> {
+    const text = serializeWorkspace(document);
+    if (typeof indexedDB === 'undefined') {
+      await this.fallback.save(document);
+      return;
+    }
+    await idbSet(text);
+    await this.fallback.save(document);
+  }
+}
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('train-table-builder', 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('workspace');
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function idbGet(): Promise<string | null> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('workspace', 'readonly');
+    const request = tx.objectStore('workspace').get('current');
+    request.onsuccess = () => resolve((request.result as string | undefined) ?? null);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function idbSet(value: string): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('workspace', 'readwrite');
+    tx.objectStore('workspace').put(value, 'current');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export class MemoryStore implements WorkspaceStore {
+  constructor(private value: string | null = null) {}
+
+  async load(): Promise<LoadResult> {
+    if (this.value === null) return { status: 'empty' };
+    return parseStored(this.value);
+  }
+
+  async save(document: WorkspaceDocument): Promise<void> {
+    this.value = serializeWorkspace(document);
+  }
+
+  setRaw(raw: string): void {
+    this.value = raw;
+  }
+}
