@@ -39,6 +39,16 @@ export class TrainTable {
       .click();
   }
 
+  /** Use a command in the More menu, which is laid out in the toolbar if it fits. */
+  async moreCommand(name: string): Promise<void> {
+    const more = this.page.getByRole('button', { name: 'More', exact: true });
+    if (await more.isVisible()) await more.click();
+    await this.page
+      .getByRole('group', { name: 'More', exact: true })
+      .getByRole('button', { name, exact: true })
+      .click();
+  }
+
   async clearTable(): Promise<void> {
     await this.layoutCommand('Clear table');
     await this.page
@@ -114,7 +124,24 @@ export class TrainTable {
   }
 }
 
+/**
+ * Text about as wide as the widest system fonts, to check that the layout has room for
+ * it. Run with `E2E_WIDE_TEXT=1`.
+ */
+const WIDE_TEXT = `:root { font-family: 'DejaVu Sans', Verdana, sans-serif !important; }
+  body, button, input, select, textarea { letter-spacing: 0.03em !important; }`;
+
 export const test = base.extend<{ problems: string[]; table: TrainTable }>({
+  page: async ({ page }, use) => {
+    if (process.env.E2E_WIDE_TEXT) {
+      await page.addInitScript((css) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(css);
+        document.adoptedStyleSheets = [sheet];
+      }, WIDE_TEXT);
+    }
+    await use(page);
+  },
   /** Console errors and uncaught exceptions. Any entry fails the test. */
   problems: [
     async ({ page }, use) => {

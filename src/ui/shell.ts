@@ -9,6 +9,7 @@ import { overuseWarnings } from './palette-model';
 import { icon } from './icons';
 import { menu } from './menu';
 import { visiblePanels, type UiPrefs } from './prefs';
+import { watchRoom } from './room';
 import { POINTER_HELP, SHORTCUTS } from './shortcuts';
 import { pieceThumb } from './thumbs';
 import { ToastHost } from './toasts';
@@ -548,6 +549,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     setsDialog,
   );
   root.replaceChildren(shell);
+  watchRoom(shell, top, stage, dock);
 
   const toast = new ToastHost(toastRoot);
 
