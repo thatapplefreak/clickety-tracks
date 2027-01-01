@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { getPieceType, listPieceTypes } from '../src/catalog/catalog';
 import { createWorkspace } from '../src/layout/document';
 import { defaultCollection } from '../src/layout/collection';
@@ -131,6 +131,14 @@ describe('prefs and shortcuts', () => {
     expect(loaded.theme).toBe('dusk');
     expect(loaded.showHints).toBe(false);
     expect(loaded.dismissedOnboarding).toBe(false);
+  });
+
+  it('ignores a storage error when saving UI prefs', () => {
+    const setItem = vi.fn(() => {
+      throw new DOMException('Storage is full', 'QuotaExceededError');
+    });
+    expect(() => savePrefs(DEFAULT_PREFS, { setItem })).not.toThrow();
+    expect(setItem).toHaveBeenCalledOnce();
   });
 
   it('clamps per-train speed and snaps twist rotation', () => {
