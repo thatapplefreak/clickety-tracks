@@ -91,7 +91,8 @@ export function applyConsistPose(group: THREE.Group, pose: TrainMeshPose): void 
   group.rotation.y = mesh.yaw;
   group.rotation.x = mesh.roll;
   group.rotation.z = mesh.pitch;
-  group.scale.set(1, Math.max(0.55, squash), 1);
+  // Keep the wooden body readable while it rolls. Core squash is for the 2D view.
+  group.scale.set(1, Math.max(0.92, squash), 1);
 }
 
 export function consistLength(kind: ConsistPose['kind']): number {
