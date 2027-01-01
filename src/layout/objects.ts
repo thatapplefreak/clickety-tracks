@@ -1,7 +1,25 @@
 import { newId } from './ids';
 import type { Layout, SceneObject } from './types';
 
-export type ObjectModel = 'station' | 'shed' | 'stop' | 'tree' | 'pine' | 'hill';
+export type ObjectModel =
+  | 'station'
+  | 'shed'
+  | 'stop'
+  | 'tree'
+  | 'pine'
+  | 'hill'
+  | 'water_tower'
+  | 'water_tower_yellow'
+  | 'signal_house'
+  | 'crane'
+  | 'grain_mill'
+  | 'sawmill'
+  | 'barn'
+  | 'barrel_loader'
+  | 'airfield'
+  | 'sign_stop'
+  | 'sign_crossing'
+  | 'sign_light';
 
 export interface ObjectPreset {
   id: ObjectModel;
@@ -62,6 +80,102 @@ export const OBJECT_PRESETS: readonly ObjectPreset[] = [
     widthMm: 170,
     depthMm: 120,
     color: 0x86b05a,
+  },
+  {
+    id: 'water_tower',
+    kind: 'building',
+    name: 'Water tower',
+    widthMm: 72,
+    depthMm: 64,
+    color: 0xc8302c,
+  },
+  {
+    id: 'water_tower_yellow',
+    kind: 'building',
+    name: 'Yellow water tower',
+    widthMm: 72,
+    depthMm: 64,
+    color: 0xf3bd2b,
+  },
+  {
+    id: 'signal_house',
+    kind: 'building',
+    name: 'Signal house',
+    widthMm: 60,
+    depthMm: 48,
+    color: 0x3c4247,
+  },
+  {
+    id: 'crane',
+    kind: 'building',
+    name: 'Cargo crane',
+    widthMm: 60,
+    depthMm: 124,
+    color: 0x7d858e,
+  },
+  {
+    id: 'grain_mill',
+    kind: 'building',
+    name: 'Grain mill',
+    widthMm: 74,
+    depthMm: 116,
+    color: 0x17704c,
+  },
+  {
+    id: 'sawmill',
+    kind: 'building',
+    name: 'Sawmill',
+    widthMm: 152,
+    depthMm: 114,
+    color: 0x6d747b,
+  },
+  {
+    id: 'barn',
+    kind: 'building',
+    name: 'Barn',
+    widthMm: 132,
+    depthMm: 104,
+    color: 0xb3242c,
+  },
+  {
+    id: 'barrel_loader',
+    kind: 'building',
+    name: 'Barrel loader',
+    widthMm: 106,
+    depthMm: 88,
+    color: 0x1f7a4d,
+  },
+  {
+    id: 'airfield',
+    kind: 'building',
+    name: 'Airfield tower',
+    widthMm: 136,
+    depthMm: 96,
+    color: 0x7fae4c,
+  },
+  {
+    id: 'sign_stop',
+    kind: 'scenery',
+    name: 'Stop sign',
+    widthMm: 26,
+    depthMm: 14,
+    color: 0xcf2130,
+  },
+  {
+    id: 'sign_crossing',
+    kind: 'scenery',
+    name: 'Crossing sign',
+    widthMm: 26,
+    depthMm: 14,
+    color: 0xf3bd2b,
+  },
+  {
+    id: 'sign_light',
+    kind: 'scenery',
+    name: 'Traffic light sign',
+    widthMm: 28,
+    depthMm: 20,
+    color: 0xe0a81c,
   },
 ];
 

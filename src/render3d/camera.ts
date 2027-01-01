@@ -5,6 +5,7 @@ import { presetOf } from '../layout/objects';
 import type { Layout } from '../layout/types';
 import { layoutToThree } from './coords';
 import { sampleElevatedRoute } from './elevation';
+import { objectHeightMm } from './scenery';
 import { pieceHeadroomMm } from './structures';
 
 /** Direction the default view looks from: front right, about 38 degrees up. */
@@ -17,7 +18,6 @@ const TARGET_HEIGHT_MM = 12;
 /** Nearer than this, a single piece would look like a real railway. */
 const MIN_FIT_MM = 520;
 const TRAIN_HEADROOM_MM = 50;
-const OBJECT_HEIGHT_MM = 70;
 
 /** Lowest camera angle, from straight up. It keeps the view above the table. */
 export const MAX_POLAR_RAD = Math.PI * 0.46;
@@ -91,6 +91,7 @@ export function layoutPoints(layout: Layout): THREE.Vector3[] {
   for (const object of layout.objects) {
     const { widthMm, depthMm } = presetOf(object);
     const reach = Math.max(widthMm, depthMm) / 2;
+    const height = objectHeightMm(object);
     for (const [dx, dy] of [
       [-reach, -reach],
       [reach, -reach],
@@ -98,7 +99,7 @@ export function layoutPoints(layout: Layout): THREE.Vector3[] {
       [reach, reach],
     ] as const) {
       add(object.x + dx, object.y + dy, object.z);
-      add(object.x + dx, object.y + dy, object.z + OBJECT_HEIGHT_MM);
+      add(object.x + dx, object.y + dy, object.z + height);
     }
   }
   return points.length > 0 ? points : tablePoints(layout);
