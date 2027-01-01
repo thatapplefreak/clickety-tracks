@@ -227,6 +227,7 @@ export function mountShell(root: HTMLElement): EditorDom {
       button('open-sets', 'Load a set'),
       button('open-collection', 'Collection'),
       button('open-suggest', 'Suggest'),
+      button('open-agent', 'Use with AI'),
       button('help', 'Shortcuts'),
       button('settings', 'Settings'),
       legalLink('Privacy', 'privacy/'),
@@ -308,7 +309,11 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('open-ready-layouts', 'More layouts'),
   );
   const hint = el('div', { class: 'hint', 'data-hint': '' });
-  const dock = el('div', { class: 'train-dock', 'aria-label': 'Train controls' });
+  const dock = el('div', {
+    class: 'train-dock',
+    role: 'group',
+    'aria-label': 'Train controls',
+  });
   const speedLabel = el('label', { class: 'speed' });
   speedLabel.append(el('span', {}, 'Speed'), speedInput);
   dock.append(
@@ -420,6 +425,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     checkLabel('Show table hints', hints),
     modalActions(
       button('show-welcome', 'Show welcome card'),
+      button('open-agent', 'Use with AI'),
       button('close-settings', 'Done', { class: 'primary' }),
     ),
   );
@@ -648,7 +654,9 @@ export function mountShell(root: HTMLElement): EditorDom {
       searchInput.value = state.palette.search;
     }
     for (const chip of filters.querySelectorAll<HTMLButtonElement>('[data-category]')) {
-      chip.classList.toggle('active', chip.dataset.category === state.palette.category);
+      const chosen = chip.dataset.category === state.palette.category;
+      chip.classList.toggle('active', chosen);
+      chip.setAttribute('aria-pressed', String(chosen));
     }
     const warnings = overuseWarnings(state.layout, state.workspace.collection);
     if (warnings.length === 0) {
@@ -963,6 +971,7 @@ function renderProducts(host: HTMLElement, state: ShellState): void {
             href: row.wikiUrl,
             target: '_blank',
             rel: 'noopener noreferrer',
+            'aria-label': `Reference for ${row.maker} ${row.name} ${row.itemNumber}`,
           },
           'Reference',
         ),

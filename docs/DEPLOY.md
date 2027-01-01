@@ -30,6 +30,10 @@ The repository is public under the LGPL-3.0, and the licenses page and the terms
 
 The build lists every bundled package on `/legal/licenses/` and in `THIRD_PARTY_LICENSES.txt`. It fails if a package has no license, or one that `build/licenses.ts` does not allow. LGPL and MPL packages are allowed with a warning. License comments in the packages are kept in the minified files. The last scan is in [LICENSE_SCAN.md](LICENSE_SCAN.md).
 
+## Guide for AI agents
+
+`public/llms.txt` and `public/agents.md` are copied to the root of the site. They hold the same text, and `npm test` fails if they differ or name a tool that does not exist.
+
 ## Serving from a folder
 
 `npm run build:subfolder` builds for `/clickety-tracks/` and writes to `dist/clickety-tracks/`. Assets are matched against the full URL path, so the folder must have the same name as the path. To open it, run `npm run preview -- --base /clickety-tracks/ --outDir dist/clickety-tracks`. For another folder, set `BASE_PATH`, such as `BASE_PATH=/trains/ npm run build -- --outDir dist/trains`.

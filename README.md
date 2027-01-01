@@ -58,9 +58,38 @@ Bundle sizes and load times are in `PERFORMANCE.md`.
 12. Work saves to IndexedDB. **Export** / **Import** in the **Layout** menu move a workspace. **Undo** and **Redo** are on the toolbar.
 13. **Reload MCP** in the **Layout** menu loads `data/workspace.json` while the dev server is running.
 
+14. **Use with AI** in the **More** menu, and in **Settings**, has a prompt to give to an AI and a box to paste a layout it wrote. See [AI agents in the browser](#ai-agents-in-the-browser).
+
 Keyboard shortcuts are ignored while a field is focused or a dialog is open. Press `?` for the full list: `R` rotate, `F` flip, `T` switch, `D` or Ctrl/Cmd+D duplicate, `Delete` or `Backspace` remove, `Esc` cancel placement or close the welcome card, Space play/pause, `1` 2D view, `2` 3D view, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo.
 
+## AI agents in the browser
+
+An AI agent that can use your browser can build on the table you have open. This works on the hosted site. It needs no server and no account, and the site sends nothing anywhere. There are two ways in, with the same tools:
+
+- **WebMCP**: if the browser has it, the page registers each tool. It looks for `document.modelContext`, then the older `navigator.modelContext`, then `window.toolManager`, which the draft of 29 December 2026 uses. Nothing happens in a browser without it.
+- **`window.clicketyTracks`**: for agents that run JavaScript in the page.
+
+```js
+await clicketyTracks.tools(); // names, descriptions, and JSON Schema inputs
+await clicketyTracks.call('place_piece', { typeId: 'curve_large' });
+```
+
+`call` rejects with an `Error` that says what was wrong. Changes show at once, are saved, and can be taken back with **Undo**. `public/llms.txt`, served at `/llms.txt` and `/agents.md`, is the guide for agents. Keep the two files the same.
+
+An AI that can only chat can write a layout as JSON. Paste it under **More > Use with AI > Paste layout**. It opens as a new layout.
+
+|          | In the browser                                             | Local MCP server                                  |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------- |
+| Works on | The table open in the tab                                  | `data/workspace.json`, and a dev server beside it |
+| Needs    | The site, and an agent that can use the browser            | This repository and Node.js                       |
+| Tools    | All the MCP tools, `update_piece`, `import_layout`, `undo` | The list below                                    |
+| Undo     | Yes                                                        | No, but it makes backups                          |
+
+The tools are defined once, in `registerTools` in `mcp/server.ts`. `src/agent/` points them at the open editor, so a tool added there is in the browser too.
+
 ## MCP server
+
+This is for an MCP client on your own computer, such as Claude Code. To use an AI with the site, see above.
 
 ```bash
 npm run mcp

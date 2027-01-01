@@ -172,7 +172,6 @@ export function createServer(
   store: WorkspaceStore,
   options: ServerOptions = {},
 ): McpServer {
-  const playback = options.playback ?? new MemoryPlaybackStore();
   const server = new McpServer(
     {
       name: 'clickety-tracks',
@@ -182,6 +181,17 @@ export function createServer(
     },
     { maxToolInputElements: 8_000 },
   );
+  registerTools(server, store, options);
+  return server;
+}
+
+/** The tool definitions. The browser registers the same ones, see src/agent/tools.ts. */
+export function registerTools(
+  server: Pick<McpServer, 'registerTool'>,
+  store: WorkspaceStore,
+  options: ServerOptions = {},
+): void {
+  const playback = options.playback ?? new MemoryPlaybackStore();
 
   server.registerTool(
     'list_catalog',
@@ -1341,8 +1351,6 @@ export function createServer(
       }
     },
   );
-
-  return server;
 }
 
 function applyMatchedRow(

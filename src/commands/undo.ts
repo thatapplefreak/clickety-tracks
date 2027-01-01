@@ -5,7 +5,9 @@ import type { Collection, Layout, WorkspaceDocument } from '../layout/types';
 
 export type UndoEntry =
   | { scope: 'layout'; layoutId: string; layout: Layout }
-  | { scope: 'collection'; collection: Collection };
+  | { scope: 'collection'; collection: Collection }
+  /** For changes that add or replace layouts, which the other scopes cannot take back. */
+  | { scope: 'workspace'; document: WorkspaceDocument };
 
 export class UndoStack {
   private entries: UndoEntry[] = [];
@@ -29,9 +31,22 @@ export class UndoStack {
     if (this.entries.length > 40) this.entries.shift();
   }
 
+  pushWorkspace(document: WorkspaceDocument): void {
+    this.entries.push({ scope: 'workspace', document: structuredClone(document) });
+    if (this.entries.length > 40) this.entries.shift();
+  }
+
+  /** What the next undo will restore. */
+  get nextScope(): UndoEntry['scope'] | undefined {
+    return this.entries.at(-1)?.scope;
+  }
+
   undo(doc: WorkspaceDocument): WorkspaceDocument | null {
     const previous = this.entries.pop();
     if (!previous) return null;
+    if (previous.scope === 'workspace') {
+      return { ...previous.document, revision: doc.revision + 1 };
+    }
     if (previous.scope === 'collection') {
       return {
         ...doc,
