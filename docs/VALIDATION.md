@@ -46,7 +46,7 @@ Every issue carries a table location in millimetres: `x`, `y`, and elevation `z`
 
 Grade-separated pieces (height difference of at least 8 mm) are not overlaps and are not gender mismatches. Joined pieces are not overlaps. Hills, end ramps, the stone and lifting bridges, and risers are solid down to their foot. Track below one of them is an overlap unless it goes through the piece's `underpass`, the opening stored in its geometry along local X; `null` means no opening a train fits through. `src/layout/underpass.ts` has the check, and the placing preview and the suggestion checker use it too. Buffer ends are not open ends.
 
-A tunnel laid over track gets no `open_end`, `gender_mismatch`, or `overlap` issue of its own. `tunnelsOverTrack(layout)` in `src/layout/cover.ts` finds these: both ends and the middle are over other track at the same height, and the tunnel is not joined to that track. The track below is still checked, and two tunnels in one place still overlap.
+A tunnel laid over track gets no `open_end`, `gender_mismatch`, or `overlap` issue of its own. `tunnelsOverTrack(layout)` in `src/layout/cover.ts` finds these, over straight or curved track: the tunnel's middle is on other track at the same height and runs along it (within 30°, since a tunnel turns in 45° steps and lies 22.5° off the middle of a curve), each end of the tunnel stands on that track (within the tunnel's 30 mm half width plus half a track width), and the tunnel is not joined to it. The track below is still checked, and two tunnels in one place still overlap.
 
 Ramps, bridges, and risers count as self-supporting. Other elevated pieces need a nearby `riser` piece at the same height.
 
