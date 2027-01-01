@@ -20,7 +20,7 @@ import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 import { applyTheme } from '../ui/theme';
 import { mountShell, setStatus, type EditorDom, type ShellState } from '../ui/shell';
 import { flipPiece } from './flip';
-import { ghostPose } from './ghost';
+import { ghostPose, type GhostTarget } from './ghost';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
 import { createEditor3D } from './editor3d';
@@ -230,7 +230,7 @@ export class EditorRuntime {
     await this.commit(replaceLayout(this.workspace, builder()), true);
   }
 
-  placeGhost(world: { x: number; y: number }): void {
+  placeGhost(world: GhostTarget): void {
     if (!this.placingTypeId) {
       this.ghost = null;
       this.snapOk = false;

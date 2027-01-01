@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { RAMP_RISE_MM, TRACK_HEIGHT_MM } from '../src/catalog/dimensions';
 import { worldConnectors } from '../src/geometry/pose';
 import { geometryOf } from '../src/catalog/geometry';
+import { ghostPose, ghostSnapsAt } from '../src/editor/ghost';
+import { rebuildConnections } from '../src/layout/connections';
+import { emptyLayout } from '../src/layout/document';
+import type { Layout, PlacedPiece } from '../src/layout/types';
 import { makePlacedPiece } from '../src/layout/piece';
 import { buildBridgeLayout, buildOverUnderLayout } from '../src/layout/samples';
 import { layoutToThree } from '../src/render3d/coords';
@@ -11,7 +15,10 @@ import {
   hitPiece,
   hitPlane,
   hitWreckedVehicle,
+  nearestPiece,
+  openConnectorHeights,
   placementPoint,
+  type SnapTest,
 } from '../src/render3d/picking';
 import {
   createSupports,
@@ -79,13 +86,106 @@ describe('3D pointer picking', () => {
 
   it('reports the simulation position of a clicked wreck only', () => {
     const root = new THREE.Group();
+    const track = new THREE.Group();
     const [mesh] = syncVehicleMeshes(root, [{ trainId: 'a', kind: 'engine', color: 1 }]);
     root.updateMatrixWorld(true);
     const ndc = ndcOf(camera, 0, 0, 20);
     mesh!.userData.wreckAt = { x: 5, y: -40 };
-    expect(hitWreckedVehicle(camera, ndc, root)).toEqual({ x: 5, y: -40 });
+    expect(hitWreckedVehicle(camera, ndc, root, track)).toEqual({ x: 5, y: -40 });
     mesh!.userData.wreckAt = null;
-    expect(hitWreckedVehicle(camera, ndc, root)).toBeNull();
+    expect(hitWreckedVehicle(camera, ndc, root, track)).toBeNull();
+  });
+
+  it('ignores a wreck behind track but not one in front of it', () => {
+    const root = new THREE.Group();
+    const [mesh] = syncVehicleMeshes(root, [{ trainId: 'a', kind: 'engine', color: 1 }]);
+    mesh!.userData.wreckAt = { x: 0, y: 0 };
+    const above = cameraAt(0, 600, 1);
+    const ndc = ndcOf(above, 0, 0, 20);
+    root.updateMatrixWorld(true);
+    expect(hitWreckedVehicle(above, ndc, root, elevatedTrack())).toBeNull();
+    mesh!.position.y = 64 + TRACK_HEIGHT_MM;
+    root.updateMatrixWorld(true);
+    expect(hitWreckedVehicle(above, ndc, root, elevatedTrack())).toEqual({ x: 0, y: 0 });
+  });
+
+  it('picks only low track from the table plane', () => {
+    const layoutWith = (...pieces: PlacedPiece[]): Layout => ({
+      ...emptyLayout('Test'),
+      pieces,
+    });
+    const high = makePlacedPiece('straight_long', { id: 'high', x: 0, y: 0, z: 64 });
+    const ramp = makePlacedPiece('ramp_ascending', { id: 'ramp', x: 0, y: 0 });
+    const low = makePlacedPiece('straight_long', { id: 'low', x: 0, y: 20 });
+    expect(nearestPiece(layoutWith(high, ramp), 0, 0)).toBeNull();
+    expect(nearestPiece(layoutWith(high, ramp, low), 0, 0)?.id).toBe('low');
+  });
+});
+
+describe('placing next to elevated track', () => {
+  const camera = cameraAt(300, 260, 400);
+  const high = makePlacedPiece('straight_long', { id: 'high', x: 0, y: 0, z: 64 });
+  const layout: Layout = { ...emptyLayout('Test'), pieces: [high] };
+  const snaps =
+    (on: Layout): SnapTest =>
+    (x, y, z) =>
+      ghostSnapsAt(on, 'straight_long', { x, y, z }, null);
+
+  it('lists each height that has a free connector once', () => {
+    expect(openConnectorHeights(layout)).toEqual([64]);
+    const ramp = makePlacedPiece('ramp_ascending', { id: 'ramp', x: 0, y: 200 });
+    expect(openConnectorHeights({ ...layout, pieces: [high, ramp] }).sort()).toEqual([
+      0, 64,
+    ]);
+    const joined = [high, makePlacedPiece('straight_long', { x: 216, y: 0, z: 64 })];
+    const loop = { ...layout, pieces: joined, connections: rebuildConnections(joined) };
+    expect(loop.connections).toHaveLength(1);
+    expect(openConnectorHeights(loop)).toEqual([64]);
+  });
+
+  it('extends elevated track from a pointer past its end', () => {
+    // Straight past the b end, where the ray meets nothing but the table.
+    const ndc = ndcOf(camera, 218, 3, 64 + TRACK_HEIGHT_MM);
+    const root = elevatedTrack();
+    expect(hitPiece(camera, ndc, root)).toBeNull();
+    const table = placementPoint(camera, ndc, root)!;
+    expect(ghostPose(layout, 'straight_long', table, null).snapOk).toBe(false);
+
+    const place = placementPoint(camera, ndc, root, [64], snaps(layout))!;
+    expect(place).toMatchObject({ z: 64 });
+    expect(place.x).toBeCloseTo(218);
+    const { ghost, snapOk } = ghostPose(layout, 'straight_long', place, null);
+    expect(snapOk).toBe(true);
+    expect(ghost.z).toBe(64);
+    expect(ghost.x).toBeCloseTo(216);
+  });
+
+  it('takes the snap nearest the camera when two heights offer one', () => {
+    const low = makePlacedPiece('straight_long', { id: 'low', x: 0, y: 0 });
+    const both = { ...layout, pieces: [low, high] };
+    // Straight down, one pointer position is over both ends.
+    const above = cameraAt(0, 900, 1);
+    const ndc = ndcOf(above, 216, 0, 64 + TRACK_HEIGHT_MM);
+    const place = placementPoint(above, ndc, new THREE.Group(), [0, 64], snaps(both))!;
+    expect(place.z).toBe(64);
+    expect(ghostPose(both, 'straight_long', place, null).ghost.z).toBe(64);
+    expect(ghostPose(both, 'straight_long', { x: 216, y: 0 }, null).ghost.z).toBe(0);
+  });
+
+  it('does not reach a joint hidden behind track', () => {
+    const ndc = ndcOf(camera, 30, 4, 64 + TRACK_HEIGHT_MM);
+    const place = placementPoint(camera, ndc, elevatedTrack(), [0], () => true)!;
+    expect(place.z).toBeUndefined();
+    expect(place.x).toBeCloseTo(30);
+  });
+
+  it('stays on the table when no height snaps', () => {
+    const ndc = ndcOf(camera, 120, -150, 0);
+    const place = placementPoint(camera, ndc, elevatedTrack(), [64], snaps(layout))!;
+    expect(place.z).toBeUndefined();
+    expect(place.y).toBeCloseTo(-150);
+    const missed = ghostPose(layout, 'straight_long', { ...place, z: 64 }, null);
+    expect(missed.ghost.z).toBe(0);
   });
 });
 
