@@ -114,6 +114,35 @@ describe('catalog', () => {
     expect(parsed.unmatched.map((row) => row.line)).toContain('mystery plank');
   });
 
+  it('reads the same quantities as the collection dialog', () => {
+    const read = (text: string) => {
+      const row = parseCollectionPaste(text).matched[0];
+      return [row?.quantity, row?.typeId ?? row?.setId];
+    };
+    expect(read('8 inch straight')).toEqual([1, 'straight_8in']);
+    expect(read('2 8 inch straight')).toEqual([2, 'straight_8in']);
+    expect(read('3 x 8 inch straight')).toEqual([3, 'straight_8in']);
+    expect(read('12 long straight')).toEqual([12, 'straight_long']);
+    expect(read('BRIO 33342 x8')).toEqual([8, 'curve_large']);
+    expect(read('33342x8')).toEqual([8, 'curve_large']);
+    expect(read('2 33773')).toEqual([2, 'brio.33773']);
+    expect(read('10 piece track set')).toEqual([1, 'ikea.lillabo.30363725']);
+  });
+
+  it('does not take one ordinary word for a boxed set', () => {
+    for (const text of ['4 curve', '2 straight', 'switch', 'bridge', 'track']) {
+      const { matched } = parseCollectionPaste(text);
+      expect(matched.filter((row) => row.setId)).toEqual([]);
+    }
+  });
+
+  it('keeps the switch hand when one item number covers both', () => {
+    const pieces = expandCatalogSet('brio.33394');
+    const right = pieces.find((piece) => piece.typeId === 'switch_right_short');
+    expect(right).toMatchObject({ quantity: 1 });
+    expect(right?.productId).toBeUndefined();
+  });
+
   it('allows a product row with no wiki link', () => {
     expect(
       validateProductFile({

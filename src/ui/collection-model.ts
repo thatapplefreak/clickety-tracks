@@ -1,8 +1,8 @@
 import { listCatalogProducts, getCatalogProduct } from '../catalog/products';
-import { matchCatalogQuery, type MatchResult } from '../catalog/match';
+import { expandCatalogSet, type MatchResult } from '../catalog/api';
+import { resolvePasteLine, splitPaste } from '../catalog/paste';
 import { listPieceTypes, tryGetPieceType } from '../catalog/catalog';
 import { setQuantity, upsertProduct } from '../layout/collection';
-import { newId } from '../layout/ids';
 import type { Collection, CollectionProduct } from '../layout/types';
 
 export interface ProductRow {
@@ -24,6 +24,8 @@ export interface PasteLine {
 export interface PasteMatch {
   line: PasteLine;
   match: MatchResult;
+  /** Boxed set named by the line. Used instead of `match` when present. */
+  setId?: string;
 }
 
 export function productRows(collection: Collection, search = ''): ProductRow[] {
@@ -70,9 +72,13 @@ export function matchPaste(text: string): {
 } {
   const rows = resolvePaste(text);
   return {
-    matched: rows.filter((row) => row.match.matched),
-    unmatched: rows.filter((row) => !row.match.matched),
+    matched: rows.filter(isMatched),
+    unmatched: rows.filter((row) => !isMatched(row)),
   };
+}
+
+function isMatched(row: PasteMatch): boolean {
+  return row.setId !== undefined || row.match.matched;
 }
 
 /** Lines still to fix, in the form the user typed them. */
@@ -81,35 +87,15 @@ export function unmatchedPasteText(unmatched: PasteMatch[]): string {
 }
 
 function resolvePaste(text: string): PasteMatch[] {
-  return text
-    .split(/\r?\n/)
-    .map((raw) => raw.trim())
-    .filter((raw) => raw && !raw.startsWith('#'))
-    .map(resolvePasteLine);
-}
-
-function resolvePasteLine(raw: string): PasteMatch {
-  const asRow = (quantity: number, query: string): PasteMatch => ({
-    line: { raw, quantity, query },
-    match: matchCatalogQuery(query),
+  return splitPaste(text).map((raw) => {
+    const row = resolvePasteLine(raw);
+    const item: PasteMatch = {
+      line: { raw, quantity: row.quantity, query: row.query },
+      match: row.match,
+    };
+    if (row.set) item.setId = row.set.id;
+    return item;
   });
-  const times =
-    raw.match(/^(?<count>\d{1,3})\s*[x×]\s+(?<query>.+)$/i) ??
-    raw.match(/^(?<query>.+?)\s+[x×]\s*(?<count>\d{1,3})$/i);
-  if (times?.groups) {
-    return asRow(Number(times.groups.count), times.groups.query!.trim());
-  }
-  const whole = asRow(1, raw);
-  const leading = raw.match(/^(\d{1,3})\s+(.+)$/);
-  if (!leading) return whole;
-  const counted = asRow(Number(leading[1]), leading[2]!.trim());
-  // The number belongs to the name ("8 inch straight") only when keeping it gives
-  // the closer match; "3 BRIO 33341" scores the same either way and means three.
-  if (whole.match.matched && whole.match.score > counted.match.score) return whole;
-  if (!counted.match.matched && whole.match.matched) {
-    return { line: counted.line, match: whole.match };
-  }
-  return counted;
 }
 
 export function catalogProductRow(
@@ -168,39 +154,28 @@ export function applyPasteMatches(
   mode: 'set' | 'add' = 'set',
 ): Collection {
   let next = collection;
-  for (const item of matches) {
-    if (!item.match.matched) continue;
-    const current = item.match.productId
-      ? (next.products.find((product) => product.id === item.match.productId)?.quantity ??
-        0)
-      : genericOwned(next, item.match.typeId ?? '');
-    const quantity = mode === 'add' ? current + item.line.quantity : item.line.quantity;
-    if (item.match.productId) {
-      next = setCatalogQuantity(next, item.match.productId, quantity);
-    } else if (item.match.typeId && tryGetPieceType(item.match.typeId)) {
-      const typeId = item.match.typeId;
-      const generic = next.products.find(
-        (product) => product.typeId === typeId && product.variant === 'generic',
-      );
-      if (generic) {
-        next = {
-          revision: next.revision + 1,
-          products: next.products.map((product) =>
-            product.id === generic.id ? { ...product, quantity } : product,
-          ),
-        };
-      } else {
-        next = upsertProduct(next, {
-          id: newId('prod'),
-          name: typeId,
-          typeId,
-          quantity,
-          variant: 'generic',
-        });
-      }
+  for (const piece of matches.flatMap(pastedPieces)) {
+    const { productId, typeId } = piece;
+    if (productId) {
+      const owned = next.products.find((product) => product.id === productId)?.quantity;
+      const quantity = (mode === 'add' ? (owned ?? 0) : 0) + piece.quantity;
+      next = setCatalogQuantity(next, productId, quantity);
+    } else if (tryGetPieceType(typeId)) {
+      const quantity = (mode === 'add' ? genericOwned(next, typeId) : 0) + piece.quantity;
+      next = setQuantity(next, typeId, quantity);
     }
   }
   return next;
+}
+
+function pastedPieces(
+  item: PasteMatch,
+): { typeId: string; productId?: string; quantity: number }[] {
+  const { quantity } = item.line;
+  if (item.setId) return quantity > 0 ? expandCatalogSet(item.setId, quantity) : [];
+  const { matched, typeId, productId } = item.match;
+  if (!matched || !typeId) return [];
+  return [{ typeId, quantity, ...(productId ? { productId } : {}) }];
 }
 
 /** Add generic pieces. Branded entries of the same type are left alone. */
