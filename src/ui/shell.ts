@@ -164,7 +164,10 @@ export function mountShell(root: HTMLElement): EditorDom {
   const top = el('header', { class: 'topbar' });
   const brand = el('div', { class: 'brand' });
   const brandText = el('div', { class: 'brand-text' });
-  brandText.append(el('strong', {}, 'Train Table'), el('span', {}, '40 mm wooden track'));
+  brandText.append(
+    el('strong', {}, 'Clickety Tracks'),
+    el('span', {}, '40 mm wooden track'),
+  );
   brand.append(icon('train'), brandText);
   const panelToggles = el('div', { class: 'tool-group', role: 'group' });
   panelToggles.setAttribute('aria-label', 'Side panels');
@@ -427,7 +430,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     steps.append(el('dt', {}, term), el('dd', {}, text));
   }
   onboarding.append(
-    el('h2', { id: 'onboarding-title' }, 'Welcome to Train Table'),
+    el('h2', { id: 'onboarding-title' }, 'Welcome to Clickety Tracks'),
     el(
       'p',
       { class: 'muted' },

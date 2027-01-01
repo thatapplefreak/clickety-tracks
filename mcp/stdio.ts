@@ -9,4 +9,4 @@ const playback = new FilePlaybackStore(
   path.join(path.dirname(storePath()), 'playback.json'),
 );
 void serveStdio(() => createServer(store, { playback }));
-console.error(`train-table-builder MCP server listening on stdio (${storePath()})`);
+console.error(`clickety-tracks MCP server listening on stdio (${storePath()})`);

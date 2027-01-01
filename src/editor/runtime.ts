@@ -366,7 +366,7 @@ export class EditorRuntime {
 
   async reloadMcpFile(): Promise<void> {
     try {
-      const response = await fetch('/mcp-workspace.json');
+      const response = await fetch(`${import.meta.env.BASE_URL}mcp-workspace.json`);
       if (!response.ok) {
         const message =
           'No MCP workspace at /mcp-workspace.json. Export from MCP and use Import JSON.';
@@ -520,7 +520,7 @@ export class EditorRuntime {
     if (!(import.meta.env.DEV && import.meta.hot)) return;
     const applyWorkspace = async () => {
       try {
-        const response = await fetch('/mcp-workspace.json');
+        const response = await fetch(`${import.meta.env.BASE_URL}mcp-workspace.json`);
         if (!response.ok) return;
         const text = await response.text();
         const { parseWorkspace } = await import('../layout/document');
@@ -536,7 +536,7 @@ export class EditorRuntime {
     };
     const applyPlayback = async () => {
       try {
-        const response = await fetch('/mcp-playback.json');
+        const response = await fetch(`${import.meta.env.BASE_URL}mcp-playback.json`);
         if (!response.ok) return;
         const state = (await response.json()) as { running?: boolean };
         this.playing = state.running !== false;

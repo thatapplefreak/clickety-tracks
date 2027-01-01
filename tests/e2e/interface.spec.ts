@@ -2,7 +2,7 @@ import { activeLayout, expect, test } from './app';
 
 test('a first visit opens a running train beside the welcome card', async ({ page }) => {
   await page.goto('/');
-  const card = page.getByRole('dialog', { name: 'Welcome to Train Table' });
+  const card = page.getByRole('dialog', { name: 'Welcome to Clickety Tracks' });
   await expect(card).toBeVisible();
   await page.waitForFunction(() => window.__trainTable !== undefined);
   const x = () => page.evaluate(() => window.__trainTable!.trains()[0]?.position?.x ?? 0);
@@ -84,7 +84,7 @@ test('keeps focus on the menu button after its commands', async ({
 
 test('reaches the welcome card first, and closes it with Escape', async ({ page }) => {
   await page.goto('/');
-  const card = page.getByRole('dialog', { name: 'Welcome to Train Table' });
+  const card = page.getByRole('dialog', { name: 'Welcome to Clickety Tracks' });
   await expect(card).toBeVisible();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
@@ -109,7 +109,7 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/');
-    const card = page.getByRole('dialog', { name: 'Welcome to Train Table' });
+    const card = page.getByRole('dialog', { name: 'Welcome to Clickety Tracks' });
     await expect(card.getByRole('button', { name: 'Start building' })).toBeInViewport();
     const covered = () =>
       page.evaluate(() => {
