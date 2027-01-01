@@ -80,6 +80,28 @@ describe('paste quantities', () => {
   });
 });
 
+describe('paste lists and sets', () => {
+  it('splits comma lists and keeps the part that did not match', () => {
+    const result = matchPaste('4x large curve, 2 brio switch\n# a note, with a comma');
+    expect(result.matched.map((row) => row.line.quantity)).toEqual([4]);
+    expect(unmatchedPasteText(result.unmatched)).toBe('2 brio switch');
+    const both = matchPaste('4x large curve, 2 BRIO 33341');
+    expect(both.matched.map((row) => row.line.quantity)).toEqual([4, 2]);
+  });
+
+  it('expands a set number into all of its pieces', () => {
+    const empty = { revision: 1, products: [] };
+    const { matched } = matchPaste('2 x 33773');
+    expect(matched[0]?.setId).toBe('brio.33773');
+    const once = applyPasteMatches(empty, matched, 'add');
+    expect(quantityOf(once, 'curve_large')).toBe(24);
+    expect(quantityOf(once, 'straight_long')).toBe(4);
+    expect(quantityOf(once, 'ramp_ascending')).toBe(4);
+    expect(quantityOf(once, 'tunnel_straight')).toBe(2);
+    expect(quantityOf(applyPasteMatches(once, matched, 'add'), 'curve_large')).toBe(48);
+  });
+});
+
 describe('generic quantities', () => {
   it('creates a generic entry when a match has none', () => {
     const collection = { revision: 1, products: [] };

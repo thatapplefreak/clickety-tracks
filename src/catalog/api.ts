@@ -77,6 +77,10 @@ function expandPiece(piece: CatalogSetPiece, copies: number): ExpandedSetPiece {
     quantity: piece.quantity * copies,
     name: type.name,
   };
-  if (piece.productId) expanded.productId = piece.productId;
+  // One item number can cover both hands of a switch. Keep the piece type then, so
+  // the other hand is not stored as the product's own type.
+  if (piece.productId && getCatalogProduct(piece.productId)?.typeId === piece.typeId) {
+    expanded.productId = piece.productId;
+  }
   return expanded;
 }

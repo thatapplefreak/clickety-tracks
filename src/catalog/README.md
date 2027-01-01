@@ -52,7 +52,7 @@ Adding a set to a saved collection is a command-layer write. MCP exposes `add_se
 
 `matchCatalogQuery(query, maker?)` scores products and generic types.
 
-`parseCollectionPaste(text)` splits a pasted list such as `4x large curve, 2 brio switch` and returns `{ matched, unmatched }`. Unmatched lines keep the original text and the top candidates.
+`parseCollectionPaste(text)` splits a pasted list such as `4x large curve, 2 brio switch` and returns `{ matched, unmatched }`. Unmatched lines keep the original text and the top candidates. Lines starting with `#` are skipped. A set name or number such as `33773` returns a `setId` to expand with `expandCatalogSet`. The collection dialog and MCP both read quantities through `resolvePasteLine`.
 
 ## Data files
 

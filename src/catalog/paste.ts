@@ -1,4 +1,9 @@
-import { matchCatalogQuery, normalizeQuery, type MatchCandidate } from './match';
+import {
+  matchCatalogQuery,
+  normalizeQuery,
+  type MatchCandidate,
+  type MatchResult,
+} from './match';
 import { listCatalogSets } from './products';
 import type { CatalogSet } from './types';
 
@@ -45,74 +50,94 @@ export function parseCollectionPaste(text: string, maker?: string): PasteImportR
   const matched: PasteMatch[] = [];
   const unmatched: PasteUnmatched[] = [];
   for (const line of lines) {
-    const parsed = parsePasteLine(line);
-    const setHit = matchSet(parsed.query, maker);
-    const productHit = matchCatalogQuery(parsed.query, maker);
-    if (
-      setHit &&
-      (!productHit.matched || setHit.score >= (productHit.score ?? 0) + 0.02)
-    ) {
+    const row = resolvePasteLine(line, maker);
+    const base = { line, quantity: row.quantity, query: row.query };
+    if (row.set) {
+      matched.push({ ...base, setId: row.set.id, score: row.score });
+    } else if (row.match.matched && row.match.typeId) {
       matched.push({
-        line,
-        quantity: parsed.quantity,
-        query: parsed.query,
-        setId: setHit.set.id,
-        score: setHit.score,
+        ...base,
+        typeId: row.match.typeId,
+        score: row.score,
+        ...(row.match.productId ? { productId: row.match.productId } : {}),
       });
-      continue;
+    } else {
+      unmatched.push({
+        ...base,
+        reason: 'No unique catalog match',
+        candidates: row.match.candidates,
+      });
     }
-    if (productHit.matched && productHit.typeId) {
-      const row: PasteMatch = {
-        line,
-        quantity: parsed.quantity,
-        query: parsed.query,
-        typeId: productHit.typeId,
-        score: productHit.score,
-      };
-      if (productHit.productId) row.productId = productHit.productId;
-      matched.push(row);
-      continue;
-    }
-    unmatched.push({
-      line,
-      quantity: parsed.quantity,
-      query: parsed.query,
-      reason: 'No unique catalog match',
-      candidates: productHit.candidates,
-    });
   }
   return { matched, unmatched };
 }
 
+/** One entry per line or comma-separated part. Lines starting with # are notes. */
 export function splitPaste(text: string): string[] {
   return text
     .split(/\r?\n/)
-    .flatMap((line) => splitCommaList(line))
+    .filter((line) => !line.trim().startsWith('#'))
+    .flatMap((line) => line.split(','))
     .map((line) => line.replace(/^[\s*•-]+/, '').trim())
     .filter((line) => line.length > 0);
 }
 
-export function parsePasteLine(line: string): { quantity: number; query: string } {
-  const trimmed = line.trim();
-  const prefix = trimmed.match(/^(\d+)\s*[x×*]?\s+(.+)$/i);
-  if (prefix?.[1] && prefix[2]) {
-    return { quantity: clampQuantity(Number(prefix[1])), query: prefix[2].trim() };
-  }
-  const suffix = trimmed.match(/^(.+?)\s*[x×*]\s*(\d+)$/i);
-  if (suffix?.[1] && suffix[2]) {
-    return { quantity: clampQuantity(Number(suffix[2])), query: suffix[1].trim() };
-  }
-  return { quantity: 1, query: trimmed };
+export interface ResolvedPasteLine {
+  line: string;
+  quantity: number;
+  query: string;
+  /** Set when the line names a boxed set, which takes priority over `match`. */
+  set?: CatalogSet;
+  match: MatchResult;
+  score: number;
 }
 
-function splitCommaList(line: string): string[] {
-  if (!line.includes(',')) return [line];
-  return line.split(',').map((part) => part.trim());
+/** Split one line into a quantity and the catalog entry it names. */
+export function resolvePasteLine(line: string, maker?: string): ResolvedPasteLine {
+  const times =
+    line.match(/^(?<count>\d{1,3})\s*[x×*]\s+(?<query>.+)$/i) ??
+    line.match(/^(?<query>.+?)(?:\s+x|(?<=\d)x|\s*[×*])\s*(?<count>\d{1,3})$/i);
+  if (times?.groups) {
+    return lookUp(line, Number(times.groups.count), times.groups.query!.trim(), maker);
+  }
+  const whole = lookUp(line, 1, line, maker);
+  const leading = line.match(/^(\d{1,3})\s+(.+)$/);
+  if (!leading) return whole;
+  const counted = lookUp(line, Number(leading[1]), leading[2]!.trim(), maker);
+  if (!isHit(whole)) return counted;
+  // The number belongs to the name ("8 inch straight") only when keeping it gives
+  // the closer match; "3 BRIO 33341" scores the same either way and means three.
+  if (whole.score > counted.score) return whole;
+  if (isHit(counted)) return counted;
+  return { ...whole, quantity: counted.quantity, query: counted.query };
 }
 
-function clampQuantity(value: number): number {
-  if (!Number.isFinite(value) || value < 0) return 1;
-  return Math.min(999, Math.floor(value));
+function isHit(row: ResolvedPasteLine): boolean {
+  return row.set !== undefined || row.match.matched;
+}
+
+function lookUp(
+  line: string,
+  quantity: number,
+  query: string,
+  maker?: string,
+): ResolvedPasteLine {
+  const match = matchCatalogQuery(query, maker);
+  const hit = matchSet(query, maker);
+  if (hit && (!match.matched || hit.score >= match.score + 0.02)) {
+    return { line, quantity, query, set: hit.set, match, score: hit.score };
+  }
+  return { line, quantity, query, match, score: match.score };
+}
+
+/**
+ * True when one name appears whole inside the other. A lone ordinary word such as
+ * "curve" or "bridge" is not enough to mean a whole boxed set.
+ */
+function namesSet(query: string, field: string): boolean {
+  const [short, long] = query.length <= field.length ? [query, field] : [field, query];
+  if (!` ${long} `.includes(` ${short} `)) return false;
+  return short.includes(' ') || /\d{4}/.test(short);
 }
 
 function matchSet(
@@ -138,7 +163,7 @@ function matchSet(
       const n = normalizeQuery(field);
       if (!n) continue;
       if (n === q) score = Math.max(score, 1);
-      else if (n.includes(q) || q.includes(n)) score = Math.max(score, 0.88);
+      else if (namesSet(q, n)) score = Math.max(score, 0.88);
     }
     if (score <= 0) continue;
     if (!best || score > best.score) {
