@@ -200,7 +200,7 @@ function findCrash(
     contacts.map((item) => [item.moverId, item.standingId].sort().join()),
   );
   const historyOf = (train: TrainState) => histories[trains.indexOf(train)];
-  return detectCrash(layout, trains, (left, right) => {
+  const skip = (left: TrainState, right: TrainState): boolean => {
     if (approaching.has([left.id, right.id].sort().join())) return true;
     if (cannotCrash(layout, left, right)) return true;
     // Trains waiting beside a switch are close to the ones passing, but not touching.
@@ -208,7 +208,8 @@ function findCrash(
       layout.safeRunning &&
       !bodiesTouch(layout, left, right, historyOf(left), historyOf(right)),
     );
-  });
+  };
+  return detectCrash(layout, trains, skip, historyOf);
 }
 
 interface Drive {

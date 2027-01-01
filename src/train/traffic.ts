@@ -3,11 +3,11 @@ import type { Layout, TrainState } from '../layout/types';
 
 const STOP_DISTANCE_MM = 96;
 /**
- * Trains this far apart in height are on separate levels. The steepest track, on
- * a stone bridge, climbs 46 mm over the stop distance, so trains following each other
- * up a slope stay below it. Two levels are 64 mm apart.
+ * Trains this far apart in height are on separate levels. Trains following each other
+ * are only compared within 78 mm, where the steepest track climbs about 39 mm. Two
+ * levels are 64 mm apart.
  */
-export const LEVEL_CLEARANCE_MM = 50;
+export const LEVEL_CLEARANCE_MM = 40;
 
 /** Slow a train that is climbing, and stop it if another engine is too close ahead. */
 export function trafficDelta(
