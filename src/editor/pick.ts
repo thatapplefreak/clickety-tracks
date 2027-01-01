@@ -1,10 +1,8 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
-import { destinationPlan, onPlan } from '../catalog/destinations';
-import { footprintOf, geometryOf } from '../catalog/geometry';
+import { distanceToFootprint, geometryOf } from '../catalog/geometry';
 import { sampleElevatedRoute } from '../geometry/elevatedRoute';
-import { toLocalPoint } from '../geometry/pose';
 import { LEVEL_GAP_MM } from '../layout/connections';
 import { objectAt } from '../layout/objects';
 import type { Layout, PlacedPiece, SceneObject } from '../layout/types';
@@ -33,19 +31,6 @@ function nearestTrack(
   return best;
 }
 
-/** True when a point is on the ground that a piece's building covers. */
-function onBuilding(piece: PlacedPiece, x: number, y: number): boolean {
-  const at = toLocalPoint(piece, { x, y });
-  const plan = destinationPlan(piece.typeId);
-  if (plan && onPlan(plan, at.x, at.y)) return true;
-  const footprint = footprintOf(piece);
-  return Boolean(
-    footprint &&
-    Math.abs(at.x) <= footprint.widthMm / 2 &&
-    Math.abs(at.y) <= footprint.depthMm / 2,
-  );
-}
-
 /**
  * The piece nearest a point. Where track crosses over track, the one on top. Away from
  * any track, the highest piece whose building covers the point.
@@ -57,7 +42,7 @@ export function pieceAt(pieces: PlacedPiece[], x: number, y: number): PlacedPiec
     .sort((a, b) => a.dist - b.dist);
   const nearest = hits[0];
   if (!nearest) {
-    const buildings = pieces.filter((piece) => onBuilding(piece, x, y));
+    const buildings = pieces.filter((piece) => distanceToFootprint(piece, x, y) === 0);
     return buildings.sort((a, b) => b.z - a.z)[0] ?? null;
   }
   const over = hits

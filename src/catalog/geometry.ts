@@ -1,8 +1,9 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { getPieceType, tryGetPieceType } from './catalog';
+import { destinationPlan, type PlanRect } from './destinations';
 import type { PieceFootprint, PieceType, RouteDef, Underpass } from './types';
-import { localPoint } from '../geometry/pose';
+import { localPoint, toLocalPoint } from '../geometry/pose';
 import type { Vec2 } from '../geometry/vec';
 import type { PieceGeometry, PlacedPiece } from '../layout/types';
 
@@ -48,23 +49,57 @@ export function underpassOf(piece: PlacedPiece): Underpass | null | undefined {
   return underpass === undefined ? tryGetPieceType(piece.typeId)?.underpass : underpass;
 }
 
-/** Ground a piece's building covers, or undefined when it stays close to the track. */
+/** One rectangle of ground around a building with several tracks. Only such pieces have it. */
 export function footprintOf(piece: PlacedPiece): PieceFootprint | undefined {
   return tryGetPieceType(piece.typeId)?.footprint;
 }
 
-/** Corners of the ground a piece's building covers, in the world. */
-export function footprintCorners(piece: PlacedPiece): Vec2[] {
+/**
+ * Ground a piece's building covers beyond a plain track, in the piece's own frame: the
+ * wood beside the track of a `destinationPlan`, or the whole `footprint`.
+ */
+function groundRects(piece: PlacedPiece): PlanRect[] {
+  const rects = [...(destinationPlan(piece.typeId)?.bases ?? [])];
   const footprint = footprintOf(piece);
-  if (!footprint) return [];
-  const x = footprint.widthMm / 2;
-  const y = footprint.depthMm / 2;
-  return [
-    { x: -x, y: -y },
-    { x, y: -y },
-    { x, y },
-    { x: -x, y },
-  ].map((corner) => localPoint(piece, corner));
+  if (footprint) {
+    const x = footprint.widthMm / 2;
+    const y = footprint.depthMm / 2;
+    rects.push({ fromX: -x, toX: x, fromY: -y, toY: y });
+  }
+  return rects;
+}
+
+/** Corners of each rectangle of ground a piece's building covers, in the world. */
+export function buildingGrounds(piece: PlacedPiece): Vec2[][] {
+  return groundRects(piece).map(({ fromX, toX, fromY, toY }) =>
+    [
+      { x: fromX, y: fromY },
+      { x: toX, y: fromY },
+      { x: toX, y: toY },
+      { x: fromX, y: toY },
+    ].map((corner) => localPoint(piece, corner)),
+  );
+}
+
+/** All corners of `buildingGrounds`. */
+export function footprintCorners(piece: PlacedPiece): Vec2[] {
+  return buildingGrounds(piece).flat();
+}
+
+/**
+ * Distance from a point to the ground that a piece's building covers: 0 when it is on it,
+ * and Infinity when the piece has none.
+ */
+export function distanceToFootprint(piece: PlacedPiece, x: number, y: number): number {
+  const at = toLocalPoint(piece, { x, y });
+  return Math.min(
+    ...groundRects(piece).map(({ fromX, toX, fromY, toY }) =>
+      Math.hypot(
+        Math.max(0, fromX - at.x, at.x - toX),
+        Math.max(0, fromY - at.y, at.y - toY),
+      ),
+    ),
+  );
 }
 
 /**

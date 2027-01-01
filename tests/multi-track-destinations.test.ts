@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { getPieceType } from '../src/catalog/catalog';
-import { geometryOf } from '../src/catalog/geometry';
+import { footprintCorners, geometryOf } from '../src/catalog/geometry';
 import { fitView } from '../src/editor/fit';
 import { pieceAt } from '../src/editor/pick';
 import { withRebuiltConnections } from '../src/layout/connections';
@@ -14,7 +14,16 @@ import {
   parseWorkspace,
   serializeWorkspace,
 } from '../src/layout/document';
-import { OBJECT_PRESETS, placeObject, presetOf } from '../src/layout/objects';
+import { duplicateTrack } from '../src/layout/duplicate';
+import {
+  coversBuilding,
+  duplicateObject,
+  moveObject,
+  OBJECT_PRESETS,
+  placeObject,
+  presetOf,
+  syncAttachedObjects,
+} from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
 import { applySnap, findSnap } from '../src/layout/snap';
 import type { Layout, PlacedPiece } from '../src/layout/types';
@@ -45,14 +54,10 @@ function toyBox(piece: PlacedPiece): THREE.Box3 {
   return trackBox(piece).union(boxOf(createStructure(piece)!));
 }
 
-/**
- * The building must stand on the table. Pegs and sockets of all track show a hair past
- * both faces of the wood, so the track may only be as low as a plain straight.
- */
+/** No part of the building or its track may reach into the table. */
 function expectOnTable(piece: PlacedPiece): void {
   expect(boxOf(createStructure(piece)!).min.y).toBeGreaterThanOrEqual(0);
-  const plain = trackBox(at('straight_long')).min.y;
-  expect(trackBox(piece).min.y).toBeGreaterThanOrEqual(plain);
+  expect(trackBox(piece).min.y).toBeGreaterThanOrEqual(0);
 }
 
 /** Local X of whatever is in the way of a train `tall` above the wood of a track. */
@@ -380,6 +385,84 @@ describe('ground under a building', () => {
   });
 });
 
+const TYPES = ['dest_crane', 'dest_sawmill'] as const;
+const layoutOf = (...pieces: PlacedPiece[]): Layout => ({ ...emptyLayout(), pieces });
+
+describe('copies', () => {
+  it.each(TYPES)('puts a copy of %s clear of the first, on the table', (typeId) => {
+    for (const rotation of [0, Math.PI / 4]) {
+      const layout = layoutOf(at(typeId, { rotation }));
+      const after = duplicateTrack(layout, [typeId]);
+      const [source, copy] = after.pieces;
+      expect({ ...copy, id: typeId, x: 0, y: 0 }).toEqual(source);
+      const gap = Math.hypot(copy!.x, copy!.y);
+      // Beside it, along the depth of the building.
+      expect(gap).toBeGreaterThan(getPieceType(typeId).footprint!.depthMm + 20);
+      for (const { x, y } of footprintCorners(copy!)) {
+        expect(Math.abs(x)).toBeLessThanOrEqual(layout.table.widthMm / 2);
+        expect(Math.abs(y)).toBeLessThanOrEqual(layout.table.depthMm / 2);
+      }
+      expect(after.connections).toEqual([]);
+    }
+  });
+
+  it('keeps the copy of a building off other track and objects', () => {
+    const layout = placeObject(
+      layoutOf(at('dest_crane'), at('straight_long', { y: -125 })),
+      'tree',
+      0,
+      125,
+    );
+    const copy = duplicateTrack(layout, ['dest_crane']).pieces.at(-1)!;
+    const alone = layoutOf(copy);
+    expect(coversBuilding(alone, layout.objects[0]!)).toBe(false);
+    for (let x = -108; x <= 108; x += 9) {
+      expect(pieceAt([copy], x, -125)).toBeNull();
+    }
+  });
+
+  it('copies plain track and objects to spots outside a building', () => {
+    const mill = at('dest_sawmill');
+    const plain = at('straight_mini', { y: -170 });
+    const copy = duplicateTrack(layoutOf(mill, plain), [plain.id]).pieces.at(-1)!;
+    expect(pieceAt([mill], copy.x, copy.y)).toBeNull();
+
+    const before = placeObject(layoutOf(mill), 'tree', 0, 120);
+    const trees = duplicateObject(before, before.objects[0]!.id);
+    expect(coversBuilding(trees, trees.objects.at(-1)!)).toBe(false);
+  });
+});
+
+describe('yellow water tower', () => {
+  const tower = (piece: PlacedPiece, x: number, y: number) =>
+    placeObject(layoutOf(piece), 'water_tower_yellow', x, y);
+
+  it.each([
+    [0, 50],
+    [0, -50],
+    [30, 0],
+  ])('does not take hold inside the crane, at %i, %i', (x, y) => {
+    expect(tower(at('dest_crane'), x, y).objects[0]!.attachedTo).toBeUndefined();
+  });
+
+  it('takes hold of the front of the sawmill only, and follows it', () => {
+    const mill = at('dest_sawmill');
+    expect(tower(mill, 0, -40).objects[0]!.attachedTo).toBeUndefined();
+    const layout = tower(mill, 20, -130);
+    const [object] = layout.objects;
+    expect(object!.attachedTo).toMatchObject({ pieceId: mill.id, side: -1 });
+    expect(object!.y).toBeCloseTo(-85 - 20 - 34);
+    expect(coversBuilding(layout, object!)).toBe(false);
+    // Flipped, the front is on the other side, and the tower with it.
+    const flipped = { ...layout, pieces: [{ ...mill, flipped: true }] };
+    const after = syncAttachedObjects(flipped, mill.id);
+    expect(after.objects[0]!.y).toBeCloseTo(85 + 20 + 34);
+    expect(coversBuilding(after, after.objects[0]!)).toBe(false);
+    const away = moveObject(layout, object!.id, 20, -300);
+    expect(away.objects[0]!.attachedTo).toBeUndefined();
+  });
+});
+
 describe('saves', () => {
   it('opens a save with the old crane and sawmill objects as they were', () => {
     const before = placeObject(
@@ -402,10 +485,9 @@ describe('saves', () => {
     }
   });
 
-  it('keeps both as table objects', () => {
-    const ids = OBJECT_PRESETS.map(({ id }) => id);
+  it('keeps both as table objects that are not offered', () => {
     for (const id of ['crane', 'sawmill'] as const) {
-      expect(ids).toContain(id);
+      expect(OBJECT_PRESETS.find((preset) => preset.id === id)?.retired).toBe(true);
       expect(BUILDING_MODELS[id]().length).toBeGreaterThan(0);
     }
   });
