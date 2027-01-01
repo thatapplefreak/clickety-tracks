@@ -9,6 +9,7 @@ import {
   type BuiltMotif,
 } from './motifs';
 import { buildPassingLoop } from './passing';
+import { SET_BUILDERS } from './set-motifs';
 import type { Inventory, UnlockAdd } from './types';
 
 export interface ClassicSet {
@@ -89,6 +90,7 @@ export const CLASSIC_SETS: ClassicSet[] = [
       { typeId: 'switch_left', quantity: 2 },
       { typeId: 'straight_medium', quantity: 2 },
       { typeId: 'straight_long', quantity: 2 },
+      { typeId: 'adapter_female_female', quantity: 1 },
     ],
   },
   {
@@ -100,6 +102,111 @@ export const CLASSIC_SETS: ClassicSet[] = [
       { typeId: 'curve_large', quantity: 8 },
       { typeId: 'ramp_ascending', quantity: 2 },
       { typeId: 'straight_long', quantity: 2 },
+    ],
+  },
+  {
+    id: 'short-oval',
+    name: 'Short oval',
+    description: 'Starter oval with one 4 inch straight on each side.',
+    brandLabels: ['Thomas starter', 'Thomas oval set'],
+    required: [
+      { typeId: 'curve_large', quantity: 8 },
+      { typeId: 'straight_4in', quantity: 2 },
+    ],
+  },
+  {
+    id: 'grand-oval',
+    name: 'Grand oval',
+    description:
+      'Long oval with four 8 inch straights on each side, sized to ring a tree.',
+    brandLabels: ['Thomas around the tree set'],
+    required: [
+      { typeId: 'curve_large', quantity: 8 },
+      { typeId: 'straight_8in', quantity: 8 },
+    ],
+  },
+  {
+    id: 'rounded-loop',
+    name: 'Rounded loop',
+    description: 'Small loop that alternates pairs of large and short curves.',
+    brandLabels: ['BRIO travel circle set'],
+    required: [
+      { typeId: 'curve_large', quantity: 4 },
+      { typeId: 'curve_small', quantity: 4 },
+    ],
+  },
+  {
+    id: 'bridge-loop',
+    name: 'Bridge loop',
+    description: 'Oval with a bridge deck on one side and a long straight on the other.',
+    brandLabels: ['wooden bridge set'],
+    required: [
+      { typeId: 'curve_large', quantity: 8 },
+      { typeId: 'bridge_arch', quantity: 1 },
+      { typeId: 'straight_long', quantity: 1 },
+    ],
+  },
+  {
+    id: 'engine-shed-loop',
+    name: 'Engine shed loop',
+    description: 'Oval with a switch that leads out to an engine shed.',
+    brandLabels: ['Thomas 22 piece starter set'],
+    required: [
+      { typeId: 'curve_large', quantity: 8 },
+      { typeId: 'switch_left', quantity: 1 },
+      { typeId: 'straight_6in', quantity: 1 },
+      { typeId: 'straight_4in', quantity: 1 },
+      { typeId: 'engine_shed_track', quantity: 1 },
+    ],
+  },
+  {
+    id: 'shortcut-loop',
+    name: 'Shortcut loop',
+    description:
+      'Oval with two short switches and an S-shaped shortcut across the middle.',
+    brandLabels: ['Thomas circus set', 'Thomas winter wonderland set'],
+    required: [
+      { typeId: 'curve_large', quantity: 8 },
+      { typeId: 'curve_small', quantity: 4 },
+      { typeId: 'switch_left_short', quantity: 2 },
+      { typeId: 'adapter_female_female', quantity: 1 },
+    ],
+  },
+  {
+    id: 'compact-figure-eight',
+    name: 'Compact figure eight',
+    description: 'Figure eight of short curves around a 4-way crossing.',
+    brandLabels: ['Thomas figure-eight track pack'],
+    required: [
+      { typeId: 'crossing', quantity: 1 },
+      { typeId: 'curve_small', quantity: 12 },
+      { typeId: 'straight_2in', quantity: 4 },
+    ],
+  },
+  {
+    id: 'mixed-figure-eight',
+    name: 'Mixed-curve figure eight',
+    description: 'Figure eight with large and short curves in each lobe.',
+    brandLabels: ['Thomas and Toby set'],
+    required: [
+      { typeId: 'crossing', quantity: 1 },
+      { typeId: 'curve_small', quantity: 8 },
+      { typeId: 'curve_large', quantity: 4 },
+      { typeId: 'straight_6in', quantity: 4 },
+      { typeId: 'straight_2in', quantity: 2 },
+    ],
+  },
+  {
+    id: 'over-under-eight',
+    name: 'Over-under figure eight',
+    description: 'Figure eight that climbs two ramps and crosses itself on a bridge.',
+    brandLabels: ['BRIO city train set', 'wooden bridge figure-eight set'],
+    required: [
+      { typeId: 'curve_large', quantity: 12 },
+      { typeId: 'ramp_ascending', quantity: 2 },
+      { typeId: 'bridge_arch', quantity: 1 },
+      { typeId: 'straight_long', quantity: 2 },
+      { typeId: 'straight_short', quantity: 2 },
     ],
   },
 ];
@@ -140,7 +247,8 @@ export function buildClassicSets(
   return built;
 }
 
-function buildClassicSet(
+/** Build one classic set from the pieces in `inventory`, or null when it does not fit. */
+export function buildClassicSet(
   id: string,
   inventory: Inventory,
   table: TableSize,
@@ -179,6 +287,6 @@ function buildClassicSet(
     case 'hill-loop':
       return buildHill(inventory, table, ids, 0, id);
     default:
-      return null;
+      return SET_BUILDERS[id]?.(inventory, table, ids, id) ?? null;
   }
 }

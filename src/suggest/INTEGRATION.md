@@ -38,6 +38,12 @@ Figure-eights try a compact lobe when the large layout does not fit. If none fit
 
 Hills now prefer a flipped descending ramp and no longer need adapters. Core snap and pose already place a flipped ramp at the right height. `updatePiece` still refuses changing `flipped` on a ramp after it is placed, so the core agent should allow editing a saved descending ramp.
 
+## Classic sets
+
+`CLASSIC_SETS` in `classic.ts` lists layouts seen on common set boxes. `required` is the exact piece list, and building from those pieces alone must give a valid layout. Builders for the newer entries are in `set-motifs.ts`.
+
+`examples/classic-*.svg` shows each of those newer layouts. `tests/classic-sets.test.ts` checks them; run `npx vitest run tests/classic-sets.test.ts -u` after changing a builder.
+
 ## What a result contains
 
 Each `LayoutSuggestion` has `layout` (app `Layout`), `workspace` (v2 document), `score`, `breakdown`, `used` counts, and `features`.
