@@ -1,0 +1,2 @@
+# Files that Wrangler must not upload. See docs/DEPLOY.md.
+*.map

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:site": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && npm run build -- --base /clickety-tracks/ --outDir dist/clickety-tracks",
+    "build:site": "npm run build -- --sourcemap false",
+    "build:subfolder": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && npm run build -- --sourcemap false --base /clickety-tracks/ --outDir dist/clickety-tracks",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
