@@ -5,6 +5,7 @@ import { sampleCenterline } from '../geometry/paths';
 import { transformSegments } from '../geometry/pose';
 import { findRoute, nextHop, orientedRouteSegments } from '../layout/graph';
 import { findConnection } from '../layout/connections';
+import { fallsThrough, type OpenTest } from './gap';
 import { LEVEL_CLEARANCE_MM } from './traffic';
 import type { Layout, TrainState, WreckPose } from '../layout/types';
 import {
@@ -274,6 +275,25 @@ export function stepWreck(train: TrainState, dt: number): TrainState {
     wreckT,
     wreck,
     motion: wreckT >= 1 ? 'toppled' : train.motion,
+  };
+}
+
+/** Mark the wrecked vehicles whose middle is over an open bridge, as they fall through. */
+export function dropThroughGaps(
+  layout: Layout,
+  train: TrainState,
+  isOpen?: OpenTest,
+): TrainState {
+  const { wreck } = train;
+  if (!wreck) return train;
+  const falls = fallsThrough(layout, wreck, isOpen);
+  if (!wreck.some((pose, index) => falls[index] && !pose.fell)) return train;
+  const mark = (poses: WreckPose[]): WreckPose[] =>
+    poses.map((pose, index) => (falls[index] ? { ...pose, fell: true } : pose));
+  return {
+    ...train,
+    wreck: mark(wreck),
+    ...(train.wreckOrigin ? { wreckOrigin: mark(train.wreckOrigin) } : {}),
   };
 }
 

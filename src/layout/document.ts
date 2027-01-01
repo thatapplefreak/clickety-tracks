@@ -90,6 +90,7 @@ const pieceSchema = z.object({
   flipped: z.boolean(),
   switchState: z.enum(['main', 'diverge', 'left', 'right']).optional(),
   switchMode: z.enum(['manual', 'alternate']).optional(),
+  raised: z.boolean().optional(),
   geometry: geometrySchema.optional(),
 });
 

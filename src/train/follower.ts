@@ -7,7 +7,9 @@ import { worldZ } from '../geometry/pose';
 import { profileHeight } from '../geometry/profile';
 import { routeProfile } from '../layout/elevation';
 import { newId } from '../layout/ids';
+import { isRaised } from '../layout/lifting';
 import type { Layout, TrackSpot, TrainCar, TrainState } from '../layout/types';
+import { overGap } from './gap';
 
 export interface ConsistPose {
   kind: TrainCar['kind'];
@@ -17,6 +19,8 @@ export interface ConsistPose {
   heading: number;
   roll?: number;
   squash?: number;
+  /** Set on a wreck that fell through a raised bridge. */
+  fell?: boolean;
 }
 
 export interface PathSample {
@@ -92,10 +96,30 @@ export function createTrainsOnLayout(layout: Layout): TrainState[] {
       layout.pieces.length - 1,
       Math.floor((layout.pieces.length * i) / Math.max(1, spawnCount)),
     );
-    const train = createTrainOnLayout(layout, DEFAULT_CARS, pieceIndex, i);
+    const train = clearOfBridges(layout, pieceIndex, i);
     if (train) trains.push(train);
   }
   return trains;
+}
+
+/** Place a train on this piece, or on the next one where it is not over a raised bridge. */
+function clearOfBridges(
+  layout: Layout,
+  pieceIndex: number,
+  trainIndex: number,
+): TrainState | null {
+  const count = layout.pieces.length;
+  const place = (at: number) =>
+    createTrainOnLayout(layout, DEFAULT_CARS, at % count, trainIndex);
+  const first = place(pieceIndex);
+  if (!layout.pieces.some(isRaised)) return first;
+  for (let i = 0; i < count; i += 1) {
+    const train = place(pieceIndex + i);
+    if (!train) continue;
+    const poses = consistPoses(layout, train);
+    if (!overGap(layout, train.cars, poses).includes(true)) return train;
+  }
+  return first;
 }
 
 function pieceById(layout: Layout, pieceId: string) {
@@ -410,6 +434,7 @@ export function consistPoses(
       heading: pose.heading + pose.yaw,
       roll: pose.roll,
       squash: pose.squash,
+      ...(pose.fell ? { fell: true } : {}),
     }));
   }
   const poses: ConsistPose[] = [];
