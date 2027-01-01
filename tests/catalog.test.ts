@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listPieceTypes } from '../src/catalog/catalog';
+import { getPieceType, listPieceTypes } from '../src/catalog/catalog';
 import { matchCatalogQuery } from '../src/catalog/match';
 import { listCatalogProducts, validateProductFile } from '../src/catalog/products';
 import { validateCatalog } from '../src/catalog/validate';
@@ -33,6 +33,9 @@ describe('catalog', () => {
       'station_track',
       'engine_shed_track',
       'adapter_lionel_2in',
+      'switch_t_left',
+      'switch_t_right',
+      'crossing_curved',
     ]) {
       expect(ids).toContain(id);
     }
@@ -67,7 +70,20 @@ describe('catalog', () => {
     expect(matchCatalogQuery('5 3/4 straight').typeId).toBe('straight_5_75in');
     expect(matchCatalogQuery('Lionel 2 inch adapter').typeId).toBe('adapter_lionel_2in');
     expect(matchCatalogQuery('Maple Landmark 4 inch').productId).toBe('maple.10504');
+    expect(matchCatalogQuery('Maple Landmark 8 inch').productId).toBe('maple.10508');
+    expect(matchCatalogQuery('BRIO T-switch 33463').productId).toBe('brio.33463');
     const miss = matchCatalogQuery('purple helicopter pad');
     expect(miss.matched).toBe(false);
+  });
+
+  it('keeps T-switch and curved-crossing connectors distinct', () => {
+    const tee = getPieceType('switch_t_left');
+    expect(tee.connectors.find((item) => item.id === 'diverge')?.heading).toBeCloseTo(
+      Math.PI / 2,
+    );
+    const crossing = getPieceType('crossing_curved');
+    const a = crossing.connectors.find((item) => item.id === 'a')!;
+    const c = crossing.connectors.find((item) => item.id === 'c')!;
+    expect(Math.hypot(a.x - c.x, a.y - c.y)).toBeGreaterThan(20);
   });
 });
