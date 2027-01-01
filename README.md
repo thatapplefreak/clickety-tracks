@@ -57,7 +57,7 @@ Tools include `list_catalog`, `list_products`, `match_products`, `import_collect
 
 `import_collection` fuzzy-matches messy product names and returns unmatched rows. `attach_piece` joins by connector id, so coordinates are optional.
 
-During `npm run dev`, MCP writes to `data/workspace.json` and `data/playback.json` reach the open editor automatically. **Reload MCP file** remains available.
+During `npm run dev`, MCP writes to `data/workspace.json` and `data/playback.json` reach the open editor automatically through a file watch with an mtime poll fallback. **Reload MCP file** remains available.
 
 ## Track geometry
 

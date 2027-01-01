@@ -1,4 +1,4 @@
-import { readFileSync, watch, type FSWatcher } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -14,13 +14,23 @@ function readOptional(file: string): string | null {
   }
 }
 
+function mtimeMs(file: string): number {
+  try {
+    return statSync(file).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
 function mcpLiveBridge(): Plugin {
   let watcher: FSWatcher | undefined;
+  let poll: ReturnType<typeof setInterval> | undefined;
   return {
     name: 'mcp-live-bridge',
     apply: 'serve',
     configureServer(server) {
       const dir = dataDir();
+      mkdirSync(dir, { recursive: true });
       const workspaceFile = path.join(dir, 'workspace.json');
       const playbackFile = path.join(dir, 'playback.json');
 
@@ -51,11 +61,27 @@ function mcpLiveBridge(): Plugin {
           if (filename === 'playback.json') notify('mcp-playback');
         });
       } catch {
-        // data/ may not exist until the MCP server writes a file.
+        // Polling below still notices writes if watch is unavailable.
       }
+
+      let lastWorkspace = mtimeMs(workspaceFile);
+      let lastPlayback = mtimeMs(playbackFile);
+      poll = setInterval(() => {
+        const workspaceMtime = mtimeMs(workspaceFile);
+        const playbackMtime = mtimeMs(playbackFile);
+        if (workspaceMtime !== lastWorkspace) {
+          lastWorkspace = workspaceMtime;
+          notify('mcp-workspace');
+        }
+        if (playbackMtime !== lastPlayback) {
+          lastPlayback = playbackMtime;
+          notify('mcp-playback');
+        }
+      }, 750);
 
       server.httpServer?.once('close', () => {
         watcher?.close();
+        if (poll) clearInterval(poll);
       });
     },
   };
