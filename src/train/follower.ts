@@ -28,8 +28,10 @@ const DEFAULT_CARS: TrainCar[] = [
 export function createTrainOnLayout(
   layout: Layout,
   cars: TrainCar[] = DEFAULT_CARS,
+  pieceIndex = 0,
+  trainIndex = 0,
 ): TrainState | null {
-  const piece = layout.pieces[0];
+  const piece = layout.pieces[pieceIndex] ?? layout.pieces[0];
   if (!piece) return null;
   const type = geometryOf(piece);
   const startConnector = type.connectors[0];
@@ -38,13 +40,27 @@ export function createTrainOnLayout(
   if (!chosen) return null;
   const length = routeLength(orientedRouteSegments(piece, chosen.route, false));
   return {
-    id: layout.trains[0]?.id ?? newId('train'),
+    id: layout.trains[trainIndex]?.id ?? newId('train'),
     pieceId: piece.id,
     routeId: chosen.route.id,
-    distanceMm: chosen.reversed ? length : 0,
+    distanceMm: chosen.reversed ? length : Math.min(length * 0.35, 40),
     direction: chosen.reversed ? -1 : 1,
-    cars: layout.trains[0]?.cars ?? cars,
+    cars: layout.trains[trainIndex]?.cars ?? cars,
   };
+}
+
+export function createTrainsOnLayout(layout: Layout): TrainState[] {
+  const trains: TrainState[] = [];
+  const count = Math.max(1, layout.trains.length);
+  for (let i = 0; i < count; i += 1) {
+    const pieceIndex = Math.min(
+      layout.pieces.length - 1,
+      Math.floor((layout.pieces.length * i) / count),
+    );
+    const train = createTrainOnLayout(layout, DEFAULT_CARS, pieceIndex, i);
+    if (train) trains.push(train);
+  }
+  return trains;
 }
 
 function pieceById(layout: Layout, pieceId: string) {
@@ -161,36 +177,32 @@ export class PathHistory {
     this.samples = [];
   }
 
-  push(pose: ConsistPose, minStepMm = 2): void {
+  push(pose: ConsistPose, minStepMm = 0.4): void {
     const last = this.samples[this.samples.length - 1];
-    if (last && Math.hypot(pose.x - last.x, pose.y - last.y) < minStepMm) {
-      this.samples[this.samples.length - 1] = {
-        x: pose.x,
-        y: pose.y,
-        z: pose.z,
-        heading: pose.heading,
-      };
-      return;
-    }
+    const moved = last ? Math.hypot(pose.x - last.x, pose.y - last.y) : Infinity;
+    if (last && moved < minStepMm) return;
     this.samples.push({ x: pose.x, y: pose.y, z: pose.z, heading: pose.heading });
     if (this.samples.length > 4000) this.samples.shift();
   }
 
   seed(layout: Layout, train: TrainState): void {
     this.clear();
-    let cursor = train;
+    let cursor: TrainState = {
+      ...train,
+      direction: train.direction > 0 ? -1 : 1,
+    };
     const poses: ConsistPose[] = [];
     for (let i = 0; i < 80; i += 1) {
-      const pose = poseOnTrain(layout, cursor);
+      const pose = poseOnTrain(layout, {
+        ...cursor,
+        direction: train.direction,
+      });
       if (pose) poses.push(pose);
-      cursor = advanceTrain(
-        layout,
-        { ...cursor, direction: cursor.direction > 0 ? -1 : 1 },
-        8,
-      );
-      cursor = { ...cursor, direction: train.direction };
+      cursor = advanceTrain(layout, cursor, 8);
     }
     for (const pose of poses.reverse()) this.push(pose, 0);
+    const now = poseOnTrain(layout, train);
+    if (now) this.push(now, 0);
   }
 
   poseBehind(backMm: number): PathSample | null {

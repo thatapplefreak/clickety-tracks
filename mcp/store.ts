@@ -1,7 +1,11 @@
 import { mkdir, open, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseStored, type LoadResult, type WorkspaceStore } from '../src/persist/store';
-import { serializeWorkspace } from '../src/layout/document';
+import {
+  parseWorkspace,
+  serializeWorkspace,
+  workspaceByteLength,
+} from '../src/layout/document';
 import type { WorkspaceDocument } from '../src/layout/types';
 
 const DATA_DIR = process.env.TRAIN_TABLE_DATA_DIR ?? path.resolve('data');
@@ -31,8 +35,37 @@ export class FileWorkspaceStore implements WorkspaceStore {
   }
 
   async save(document: WorkspaceDocument): Promise<void> {
-    this.chain = this.chain.then(() => this.writeAtomic(document));
-    await this.chain;
+    const run = this.chain.then(() => this.writeAtomic(document));
+    this.chain = run.catch(() => undefined);
+    await run;
+  }
+
+  async update(
+    mutator: (
+      document: WorkspaceDocument,
+    ) => Promise<WorkspaceDocument> | WorkspaceDocument,
+  ): Promise<WorkspaceDocument> {
+    const run = this.chain.then(async () => {
+      const loaded = await this.load();
+      if (loaded.status === 'corrupt') {
+        throw new Error(
+          `Stored workspace is corrupt and was not overwritten: ${loaded.error}`,
+        );
+      }
+      const { createEmptyWorkspace } = await import('../src/commands/workspace');
+      const current =
+        loaded.status === 'ok' && loaded.document
+          ? loaded.document
+          : createEmptyWorkspace();
+      const next = await mutator(current);
+      await this.writeAtomic(next);
+      return next;
+    });
+    this.chain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   async backup(label: string): Promise<void> {
@@ -46,6 +79,7 @@ export class FileWorkspaceStore implements WorkspaceStore {
   }
 
   private async writeAtomic(document: WorkspaceDocument): Promise<void> {
+    parseWorkspace(document, workspaceByteLength(document));
     await mkdir(path.dirname(this.filePath), { recursive: true });
     const temp = `${this.filePath}.${process.pid}.tmp`;
     const handle = await open(temp, 'w');

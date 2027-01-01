@@ -17,8 +17,11 @@ export function localPoint(piece: PlacedPiece, point: Vec2): Vec2 {
   return add(rotate(mirrored, piece.rotation), vec(piece.x, piece.y));
 }
 
-export function worldZ(piece: PlacedPiece, localZ: number): number {
-  return piece.z + localZ;
+export function worldZ(piece: PlacedPiece, localZ: number, localX = 0): number {
+  // Pitch raises the far end. Connector local z already includes ramp rise, so
+  // pitch is applied only when the piece itself is pitched and local z is flat.
+  const pitched = localZ === 0 ? localX * Math.sin(piece.pitch) : 0;
+  return piece.z + localZ + pitched;
 }
 
 export function localHeading(piece: PlacedPiece, heading: number): number {
@@ -30,14 +33,17 @@ export function worldConnector(
   piece: PlacedPiece,
   connector: ConnectorDef,
 ): WorldConnector {
+  const rise = piece.geometry?.riseMm ?? 0;
+  const localZ =
+    piece.flipped && rise > 0 ? rise - (connector.z ?? 0) : (connector.z ?? 0);
   return {
     pieceId: piece.id,
     connectorId: connector.id,
     gender: connector.gender,
     position: localPoint(piece, vec(connector.x, connector.y)),
-    z: worldZ(piece, connector.z ?? 0),
+    z: worldZ(piece, localZ, connector.x),
     heading: localHeading(piece, connector.heading),
-    pitch: (connector.pitch ?? 0) + (piece.pitch ?? 0),
+    pitch: connector.pitch ?? 0,
   };
 }
 

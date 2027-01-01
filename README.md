@@ -35,10 +35,12 @@ Open the URL Vite prints (usually `http://localhost:5173`).
 3. Select a piece to drag, rotate 45°, reverse ends, flip, or delete. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour.
 4. If a loop almost meets, click **Close loop**.
 5. Pan by dragging empty space. Zoom with the wheel.
-6. **Play / Pause** and the speed slider control the train.
-7. The collection panel shows used versus owned counts.
-8. Work saves to IndexedDB, with a localStorage fallback. **Export JSON** / **Import JSON** move a workspace. Import errors appear in the status bar.
-9. **Reload MCP file** loads `data/workspace.json` while the dev server is running.
+6. **Play / Pause** and the speed slider control the trains. A new layout starts two trains; a trailing train stops if another engine is close ahead. Climbing a ramp slows the train.
+7. Click **3D view** for a view-only orbit of the same layout.
+8. Place a station, shed, or stop from **Table objects**. Placement outside the table is refused.
+9. The collection panel shows used versus owned counts.
+10. Work saves to IndexedDB, with a localStorage fallback. **Export JSON** / **Import JSON** move a workspace. Import errors appear in the status bar.
+11. **Reload MCP file** loads `data/workspace.json` while the dev server is running.
 
 Keyboard shortcuts are ignored while a quantity field is focused: `R` rotate, `F` flip, `Delete` remove, `Esc` cancel placement, Ctrl/Cmd+Z undo.
 

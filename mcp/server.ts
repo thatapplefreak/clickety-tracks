@@ -43,6 +43,21 @@ async function loadOrCreate(store: WorkspaceStore): Promise<WorkspaceDocument> {
   return created;
 }
 
+async function mutate(
+  store: WorkspaceStore,
+  mutator: (document: WorkspaceDocument) => WorkspaceDocument,
+): Promise<WorkspaceDocument> {
+  const fileStore = store as WorkspaceStore & {
+    update?: (
+      fn: (document: WorkspaceDocument) => WorkspaceDocument,
+    ) => Promise<WorkspaceDocument>;
+  };
+  if (fileStore.update) return fileStore.update(mutator);
+  const next = mutator(await loadOrCreate(store));
+  await store.save(next);
+  return next;
+}
+
 export function createServer(store: WorkspaceStore): McpServer {
   const server = new McpServer({ name: 'train-table-builder', version: '0.2.0' });
 
@@ -104,8 +119,7 @@ export function createServer(store: WorkspaceStore): McpServer {
     },
     async ({ items }) => {
       try {
-        const next = setCollectionBulk(await loadOrCreate(store), items);
-        await store.save(next);
+        const next = await mutate(store, (doc) => setCollectionBulk(doc, items));
         return text(next.collection);
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not set collection');
@@ -168,10 +182,8 @@ export function createServer(store: WorkspaceStore): McpServer {
     async ({ name }) => {
       try {
         await store.backup?.('before-create-layout');
-        const doc = await loadOrCreate(store);
         const layout = emptyLayout(name);
-        const next = replaceLayout(doc, layout);
-        await store.save(next);
+        await mutate(store, (doc) => replaceLayout(doc, layout));
         return text(layout);
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not create layout');
@@ -193,15 +205,9 @@ export function createServer(store: WorkspaceStore): McpServer {
     },
     async ({ typeId, x, y, rotation, flipped }) => {
       try {
-        const next = placePiece(
-          await loadOrCreate(store),
-          typeId,
-          x,
-          y,
-          rotation ?? 0,
-          flipped ?? false,
+        const next = await mutate(store, (doc) =>
+          placePiece(doc, typeId, x, y, rotation ?? 0, flipped ?? false),
         );
-        await store.save(next);
         return text(activeLayout(next));
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not place piece');
@@ -224,15 +230,16 @@ export function createServer(store: WorkspaceStore): McpServer {
     },
     async (args) => {
       try {
-        const next = attachPiece(
-          await loadOrCreate(store),
-          args.typeId,
-          args.targetPieceId,
-          args.targetConnectorId,
-          args.movingConnectorId,
-          args.flipped ?? false,
+        const next = await mutate(store, (doc) =>
+          attachPiece(
+            doc,
+            args.typeId,
+            args.targetPieceId,
+            args.targetConnectorId,
+            args.movingConnectorId,
+            args.flipped ?? false,
+          ),
         );
-        await store.save(next);
         return text(activeLayout(next));
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not attach piece');
@@ -250,8 +257,7 @@ export function createServer(store: WorkspaceStore): McpServer {
     async ({ pieceId }) => {
       try {
         await store.backup?.('before-remove-piece');
-        const next = deletePiece(await loadOrCreate(store), pieceId);
-        await store.save(next);
+        const next = await mutate(store, (doc) => deletePiece(doc, pieceId));
         return text(activeLayout(next));
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not remove piece');
@@ -267,8 +273,7 @@ export function createServer(store: WorkspaceStore): McpServer {
     },
     async ({ pieceId }) => {
       try {
-        const next = toggleSwitch(await loadOrCreate(store), pieceId);
-        await store.save(next);
+        const next = await mutate(store, (doc) => toggleSwitch(doc, pieceId));
         return text(activeLayout(next));
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not toggle switch');
@@ -284,8 +289,7 @@ export function createServer(store: WorkspaceStore): McpServer {
     },
     async () => {
       try {
-        const next = closeActiveLoop(await loadOrCreate(store));
-        await store.save(next);
+        const next = await mutate(store, (doc) => closeActiveLoop(doc));
         return text(activeLayout(next));
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not close loop');
@@ -336,8 +340,8 @@ export function createServer(store: WorkspaceStore): McpServer {
     },
     async ({ json }) => {
       try {
-        await store.backup?.('before-import');
         const parsed = importWorkspaceJson(json);
+        await store.backup?.('before-import');
         await store.save(parsed);
         return text({ ok: true, revision: parsed.revision });
       } catch (err) {

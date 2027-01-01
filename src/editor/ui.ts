@@ -5,6 +5,7 @@ import { clear, el } from './dom';
 
 export interface EditorDom {
   canvas: HTMLCanvasElement;
+  canvas3d: HTMLCanvasElement;
   palette: HTMLElement;
   usage: HTMLElement;
   fileInput: HTMLInputElement;
@@ -16,6 +17,7 @@ export interface EditorDom {
 
 export function mountShell(root: HTMLElement): EditorDom {
   const canvas = el('canvas');
+  const canvas3d = el('canvas', { class: 'view3d hidden' });
   const palette = el('div', { class: 'palette-grid' });
   const usage = el('table', { class: 'usage' });
   const fileInput = el('input', { type: 'file', accept: 'application/json', hidden: '' });
@@ -32,11 +34,14 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('figure8', 'Load figure-8'),
     button('ramp', 'Load ramp'),
     button('new', 'New layout'),
+    button('add-layout', 'Add layout'),
+    button('delete-layout', 'Delete layout'),
     button('close', 'Close loop'),
     button('undo', 'Undo'),
     button('export', 'Export JSON'),
     button('import', 'Import JSON'),
-    button('reload-mcp', 'Reload MCP file'),
+    ...(import.meta.env.DEV ? [button('reload-mcp', 'Reload MCP file')] : []),
+    button('view3d', '3D view'),
     fileInput,
   );
 
@@ -49,11 +54,16 @@ export function mountShell(root: HTMLElement): EditorDom {
       'Pegs join sockets only. Male-male or female-female needs an adapter.',
     ),
     palette,
+    el('h2', {}, 'Table objects'),
+    objectButton('station', 'Station'),
+    objectButton('shed', 'Engine shed'),
+    objectButton('stop', 'Stop'),
   );
 
   const stage = el('main', { class: 'stage' });
   stage.append(
     canvas,
+    canvas3d,
     el(
       'div',
       { class: 'hint' },
@@ -89,6 +99,7 @@ export function mountShell(root: HTMLElement): EditorDom {
 
   return {
     canvas,
+    canvas3d,
     palette,
     usage,
     fileInput,
@@ -101,6 +112,10 @@ export function mountShell(root: HTMLElement): EditorDom {
 
 function button(action: string, label: string): HTMLButtonElement {
   return el('button', { 'data-action': action }, label);
+}
+
+function objectButton(id: string, label: string): HTMLButtonElement {
+  return el('button', { 'data-object': id }, label);
 }
 
 export function renderPalette(

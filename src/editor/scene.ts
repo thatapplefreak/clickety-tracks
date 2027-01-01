@@ -139,16 +139,19 @@ export class TrackScene {
     selectedId: string | null,
     ghost: PlacedPiece | null,
     snapOk: boolean,
-    trainPose: Layout['pieces'] extends never
-      ? never
-      : Parameters<typeof consistPoses>[1] | null,
-    history?: PathHistory,
+    trains: {
+      train: NonNullable<Parameters<typeof consistPoses>[1]>;
+      history?: PathHistory;
+      color?: number;
+    }[],
   ): void {
     this.syncTrack(layout, selectedId);
     this.clear(this.ghostRoot);
     this.clear(this.trainRoot);
     if (ghost) this.drawPiece(this.ghostRoot, ghost, snapOk, true);
-    if (trainPose) this.drawTrain(layout, trainPose, history);
+    for (const item of trains) {
+      this.drawTrain(layout, item.train, item.history, item.color ?? 0x3d6ea8);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -183,12 +186,16 @@ export class TrackScene {
         piece.flipped,
         piece.switchState,
       ]),
+      objects: layout.objects,
+      table: layout.table,
     });
     if (key === this.lastTrackKey) return;
     this.lastTrackKey = key;
     this.clear(this.trackRoot);
     this.pieceGroups.clear();
     this.drawGrid();
+    this.drawTable(layout);
+    this.drawObjects(layout);
     const occupied = occupiedConnectors(layout.connections);
     for (const piece of layout.pieces) {
       const group = new THREE.Group();
@@ -200,6 +207,59 @@ export class TrackScene {
     for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
       this.trackRoot.add(clashMarker(pair.a.position.x, pair.a.position.y));
       this.trackRoot.add(clashMarker(pair.b.position.x, pair.b.position.y));
+    }
+  }
+
+  private drawTable(layout: Layout): void {
+    const hw = layout.table.widthMm / 2;
+    const hd = layout.table.depthMm / 2;
+    const points = [
+      -hw,
+      -hd,
+      -0.15,
+      hw,
+      -hd,
+      -0.15,
+      hw,
+      -hd,
+      -0.15,
+      hw,
+      hd,
+      -0.15,
+      hw,
+      hd,
+      -0.15,
+      -hw,
+      hd,
+      -0.15,
+      -hw,
+      hd,
+      -0.15,
+      -hw,
+      -hd,
+      -0.15,
+    ];
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    this.trackRoot.add(
+      new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0x6b5344 })),
+    );
+  }
+
+  private drawObjects(layout: Layout): void {
+    for (const object of layout.objects) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.PlaneGeometry(object.kind === 'destination' ? 36 : 70, 48),
+        new THREE.MeshBasicMaterial({
+          color: object.kind === 'destination' ? 0x3d6ea8 : 0x8b5a3c,
+        }),
+      );
+      body.position.set(object.x, object.y, 0.6);
+      body.rotation.z = object.rotation;
+      group.add(body);
+      group.add(heightLabelAt(object.x, object.y + 32, object.name));
+      this.trackRoot.add(group);
     }
   }
 
@@ -241,6 +301,9 @@ export class TrackScene {
     if (type.category === 'ramp') {
       parent.add(heightTick(piece, 'a'));
       parent.add(heightTick(piece, 'b'));
+      parent.add(heightLabel(piece, 'a', '0 mm'));
+      parent.add(heightLabel(piece, 'b', `${type.riseMm ?? 64} mm`));
+      parent.add(rampShade(piece));
     }
     if (type.switchable) {
       parent.add(makeMarker(piece.x, piece.y, 0x8b3a3a));
@@ -262,6 +325,7 @@ export class TrackScene {
     layout: Layout,
     train: NonNullable<Parameters<typeof consistPoses>[1]>,
     history?: PathHistory,
+    bodyColor = 0x3d6ea8,
   ): void {
     for (const pose of consistPoses(layout, train, history)) {
       const length = pose.kind === 'engine' ? 78 : 62;
@@ -276,7 +340,7 @@ export class TrackScene {
       const body = new THREE.Mesh(
         new THREE.ShapeGeometry(shape),
         new THREE.MeshBasicMaterial({
-          color: pose.kind === 'engine' ? 0x3d6ea8 : 0xc45c4a,
+          color: pose.kind === 'engine' ? bodyColor : 0xc45c4a,
         }),
       );
       body.position.set(pose.x, pose.y, 1.2);
@@ -308,6 +372,10 @@ export class TrackScene {
           if (Array.isArray(material)) material.forEach((item) => item.dispose());
           else material.dispose();
         }
+        if (node instanceof THREE.Sprite) {
+          node.material.map?.dispose();
+          node.material.dispose();
+        }
       });
     }
   }
@@ -315,47 +383,85 @@ export class TrackScene {
 
 function drawEnd(
   connector: ReturnType<typeof worldConnectors>[0],
-  _joined: boolean,
+  joined: boolean,
 ): THREE.Group {
   const group = new THREE.Group();
   const hx = Math.cos(connector.heading);
   const hy = Math.sin(connector.heading);
   if (connector.gender === 'male') {
-    const neck = new THREE.Mesh(
-      new THREE.PlaneGeometry(PEG_LENGTH_MM * 0.45, PEG_NECK_MM),
-      new THREE.MeshBasicMaterial({ color: PEG }),
-    );
+    const neckLen = joined ? PEG_LENGTH_MM * 0.35 : PEG_LENGTH_MM * 0.7;
+    const neck = outlinedRect(neckLen, PEG_NECK_MM + 1.5, PEG);
     neck.position.set(
-      connector.position.x + hx * (PEG_LENGTH_MM * 0.22),
-      connector.position.y + hy * (PEG_LENGTH_MM * 0.22),
-      0.45,
+      connector.position.x + hx * (neckLen * 0.45),
+      connector.position.y + hy * (neckLen * 0.45),
+      0.55,
     );
     neck.rotation.z = connector.heading;
-    const peg = new THREE.Mesh(
-      new THREE.CircleGeometry(PEG_DIAMETER_MM / 2, 18),
-      new THREE.MeshBasicMaterial({ color: PEG }),
-    );
+    const peg = outlinedCircle(PEG_DIAMETER_MM / 2 + 0.6, PEG);
+    const pegOut = joined ? 3.2 : PEG_LENGTH_MM * 0.85;
     peg.position.set(
-      connector.position.x + hx * PEG_LENGTH_MM * 0.7,
-      connector.position.y + hy * PEG_LENGTH_MM * 0.7,
-      0.5,
+      connector.position.x + hx * pegOut,
+      connector.position.y + hy * pegOut,
+      0.62,
     );
     group.add(neck, peg);
   } else {
-    const socket = new THREE.Mesh(
-      new THREE.RingGeometry(SOCKET_DIAMETER_MM / 2 - 2.2, SOCKET_DIAMETER_MM / 2, 18),
-      new THREE.MeshBasicMaterial({
-        color: SOCKET,
-        side: THREE.DoubleSide,
-      }),
+    const hole = new THREE.Mesh(
+      new THREE.CircleGeometry(SOCKET_DIAMETER_MM / 2 - 1.2, 20),
+      new THREE.MeshBasicMaterial({ color: 0x3a2a1c }),
     );
-    socket.position.set(
-      connector.position.x - hx * 4,
-      connector.position.y - hy * 4,
-      0.5,
+    const rim = new THREE.Mesh(
+      new THREE.RingGeometry(
+        SOCKET_DIAMETER_MM / 2 - 1.4,
+        SOCKET_DIAMETER_MM / 2 + 1.6,
+        20,
+      ),
+      new THREE.MeshBasicMaterial({ color: SOCKET, side: THREE.DoubleSide }),
     );
-    group.add(socket);
+    const inset = joined ? 1.5 : 5;
+    hole.position.set(
+      connector.position.x - hx * inset,
+      connector.position.y - hy * inset,
+      0.52,
+    );
+    rim.position.copy(hole.position);
+    rim.position.z = 0.58;
+    group.add(hole, rim);
   }
+  return group;
+}
+
+function outlinedCircle(radius: number, color: number): THREE.Group {
+  const group = new THREE.Group();
+  group.add(
+    new THREE.Mesh(
+      new THREE.CircleGeometry(radius + 1.1, 18),
+      new THREE.MeshBasicMaterial({ color: 0x3a2a1c }),
+    ),
+  );
+  const fill = new THREE.Mesh(
+    new THREE.CircleGeometry(radius, 18),
+    new THREE.MeshBasicMaterial({ color }),
+  );
+  fill.position.z = 0.02;
+  group.add(fill);
+  return group;
+}
+
+function outlinedRect(width: number, height: number, color: number): THREE.Group {
+  const group = new THREE.Group();
+  group.add(
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(width + 1.6, height + 1.6),
+      new THREE.MeshBasicMaterial({ color: 0x3a2a1c }),
+    ),
+  );
+  const fill = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshBasicMaterial({ color }),
+  );
+  fill.position.z = 0.02;
+  group.add(fill);
   return group;
 }
 
@@ -366,6 +472,82 @@ function clashMarker(x: number, y: number): THREE.Mesh {
   );
   mesh.position.set(x, y, 0.8);
   return mesh;
+}
+
+function rampShade(piece: PlacedPiece): THREE.Mesh {
+  const a = worldConnectors(piece, geometryOf(piece)).find(
+    (item) => item.connectorId === 'a',
+  )!;
+  const b = worldConnectors(piece, geometryOf(piece)).find(
+    (item) => item.connectorId === 'b',
+  )!;
+  const geometry = new THREE.BufferGeometry();
+  const nx = -(b.position.y - a.position.y);
+  const ny = b.position.x - a.position.x;
+  const len = Math.hypot(nx, ny) || 1;
+  const ox = (nx / len) * 16;
+  const oy = (ny / len) * 16;
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(
+      [
+        a.position.x + ox,
+        a.position.y + oy,
+        0.35,
+        a.position.x - ox,
+        a.position.y - oy,
+        0.35,
+        b.position.x + ox,
+        b.position.y + oy,
+        0.35,
+        b.position.x - ox,
+        b.position.y - oy,
+        0.35,
+      ],
+      3,
+    ),
+  );
+  geometry.setAttribute(
+    'color',
+    new THREE.Float32BufferAttribute(
+      [0.45, 0.32, 0.18, 0.45, 0.32, 0.18, 0.95, 0.82, 0.45, 0.95, 0.82, 0.45],
+      3,
+    ),
+  );
+  geometry.setIndex([0, 1, 2, 1, 3, 2]);
+  return new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55 }),
+  );
+}
+
+function heightLabel(
+  piece: PlacedPiece,
+  connectorId: string,
+  text: string,
+): THREE.Sprite {
+  const connector = worldConnectors(piece, geometryOf(piece)).find(
+    (item) => item.connectorId === connectorId,
+  )!;
+  return heightLabelAt(connector.position.x, connector.position.y + 18, text);
+}
+
+function heightLabelAt(x: number, y: number, text: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 48;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = 'rgba(43,36,28,0.78)';
+  ctx.fillRect(0, 0, 128, 48);
+  ctx.fillStyle = '#f7f1e6';
+  ctx.font = '22px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, 64, 32);
+  const texture = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
+  sprite.position.set(x, y, 1.1);
+  sprite.scale.set(36, 14, 1);
+  return sprite;
 }
 
 function heightTick(piece: PlacedPiece, connectorId: string): THREE.Mesh {

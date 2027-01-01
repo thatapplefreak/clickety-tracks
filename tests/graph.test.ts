@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { closeLoop } from '../src/layout/closeLoop';
 import { unusedConnectors } from '../src/layout/graph';
 import { chooseRoute } from '../src/layout/graph';
 import { buildFigureEightLayout, buildOvalLayout } from '../src/layout/samples';
@@ -28,7 +29,11 @@ describe('track graph and samples', () => {
 
   it('lets a hand-built figure-8 close through the close-loop action', () => {
     const layout = buildFigureEightLayout(false);
-    expect(layout.connections.length).toBeGreaterThanOrEqual(16);
+    expect(layout.connections.length).toBe(16);
+    const once = closeLoop(layout);
+    const twice = closeLoop(once.layout);
+    expect(once.closed || twice.closed).toBe(true);
+    expect(twice.layout.connections.length).toBe(18);
   });
 
   it('runs a train around the oval without leaving the rails', () => {

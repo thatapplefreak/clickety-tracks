@@ -114,6 +114,15 @@ select {
   height: 100%;
 }
 
+.stage canvas.hidden {
+  display: none;
+}
+
+.stage canvas.view3d {
+  position: absolute;
+  inset: 0;
+}
+
 .status {
   position: absolute;
   right: 12px;

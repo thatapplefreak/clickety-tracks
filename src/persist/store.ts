@@ -73,12 +73,14 @@ export class IndexedDbStore implements WorkspaceStore {
 
   async save(document: WorkspaceDocument): Promise<void> {
     const text = serializeWorkspace(document);
+    if (text.length > 1_500_000) {
+      throw new Error('Workspace is larger than the 1.5 MB save limit');
+    }
     if (typeof indexedDB === 'undefined') {
       await this.fallback.save(document);
       return;
     }
     await idbSet(text);
-    await this.fallback.save(document);
   }
 }
 
@@ -95,22 +97,30 @@ function openDb(): Promise<IDBDatabase> {
 
 async function idbGet(): Promise<string | null> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('workspace', 'readonly');
-    const request = tx.objectStore('workspace').get('current');
-    request.onsuccess = () => resolve((request.result as string | undefined) ?? null);
-    request.onerror = () => reject(request.error);
-  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('workspace', 'readonly');
+      const request = tx.objectStore('workspace').get('current');
+      request.onsuccess = () => resolve((request.result as string | undefined) ?? null);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
 }
 
 async function idbSet(value: string): Promise<void> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('workspace', 'readwrite');
-    tx.objectStore('workspace').put(value, 'current');
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('workspace', 'readwrite');
+      tx.objectStore('workspace').put(value, 'current');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
 }
 
 export class MemoryStore implements WorkspaceStore {

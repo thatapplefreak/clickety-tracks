@@ -73,6 +73,14 @@ export function attachPiece(
       `Cannot join ${movingConnector.gender} to ${targetConnector.gender}; add an adapter`,
     );
   }
+  const taken = layout.connections.some(
+    (connection) =>
+      (connection.aPieceId === targetPieceId &&
+        connection.aConnectorId === targetConnectorId) ||
+      (connection.bPieceId === targetPieceId &&
+        connection.bConnectorId === targetConnectorId),
+  );
+  if (taken) throw new CommandError('Target connector is already joined');
   const placed = {
     ...moving,
     ...poseToMate(moving, movingConnector, worldConnector(target, targetConnector)),
@@ -126,6 +134,9 @@ export function toggleSwitch(doc: WorkspaceDocument, pieceId: string): Workspace
 export function closeActiveLoop(doc: WorkspaceDocument): WorkspaceDocument {
   const layout = activeLayout(doc);
   const closed = closeLoop(layout);
+  if (!closed.closed) {
+    throw new CommandError(closed.reason ?? 'Could not close the loop');
+  }
   return replaceActiveLayout(doc, { ...closed.layout, revision: layout.revision + 1 });
 }
 
@@ -167,9 +178,12 @@ export function setCollectionBulk(
   for (const item of items) {
     if (item.productId)
       collection = setProductQuantity(collection, item.productId, item.quantity);
-    else if (item.typeId)
+    else if (item.typeId) {
+      if (!tryGetPieceType(item.typeId)) {
+        throw new CommandError(`Unknown piece type ${item.typeId}`);
+      }
       collection = setQuantity(collection, item.typeId, item.quantity);
-    else throw new CommandError('Each item needs typeId or productId');
+    } else throw new CommandError('Each item needs typeId or productId');
   }
   return { ...doc, revision: doc.revision + 1, collection };
 }
