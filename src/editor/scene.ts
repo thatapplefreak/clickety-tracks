@@ -18,6 +18,7 @@ import {
 import type { Layout, PlacedPiece } from '../layout/types';
 import { consistPoses, type PathHistory } from '../train/follower';
 import { fitView } from './fit';
+import { drawLabel } from './label';
 
 const WOOD = 0xc9955a;
 const WOOD_DARK = 0x8a6234;
@@ -652,19 +653,11 @@ function heightLabel(
 
 function heightLabelAt(x: number, y: number, text: string): THREE.Sprite {
   const canvas = document.createElement('canvas');
-  canvas.width = 192;
-  canvas.height = 48;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = 'rgba(43,36,28,0.78)';
-  ctx.fillRect(0, 0, 192, 48);
-  ctx.fillStyle = '#f7f1e6';
-  ctx.font = '22px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(text, 96, 32);
+  const size = drawLabel(canvas, text);
   const texture = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
   sprite.position.set(x, y, 1.1);
-  sprite.scale.set(48, 14, 1);
+  sprite.scale.set(size.widthMm, size.heightMm, 1);
   return sprite;
 }
 

@@ -50,8 +50,6 @@ export function validateLayout(layout: Layout, collection?: Collection): LayoutI
   }
 
   for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
-    if (gradeSeparated(pieces.get(pair.a.pieceId)!, pieces.get(pair.b.pieceId)!))
-      continue;
     issues.push({
       code: 'gender_mismatch',
       message: `Two ${pair.a.gender} ends need an adapter`,

@@ -30,6 +30,7 @@ import {
 import { drawIssueOverlay } from '../ui/overlay';
 import { createLayoutValidator } from '../ui/validation';
 import { toppledCount, wreckAlert } from '../ui/wreck-alerts';
+import { flipPiece } from './flip';
 import { ghostPose } from './ghost';
 import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
@@ -59,7 +60,7 @@ export class EditorRuntime {
   snapOk = false;
   playing = true;
   speedMmS = 90;
-  dragging: { id: string; dx: number; dy: number } | null = null;
+  dragging: { id: string; dx: number; dy: number; z: number } | null = null;
   panning: { x: number; y: number } | null = null;
   pinch: { distance: number; angle: number } | null = null;
   pinchRotated = false;
@@ -194,6 +195,22 @@ export class EditorRuntime {
     return this.layout().pieces.find((piece) => piece.id === this.selectedId) ?? null;
   }
 
+  /** Flip the selected piece. A refused ramp flip leaves the undo history alone. */
+  async flipSelected(): Promise<void> {
+    const piece = this.selectedPiece();
+    if (!piece) return;
+    let next: WorkspaceDocument;
+    try {
+      next = flipPiece(this.workspace, this.history, piece.id);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not flip piece';
+      setStatus(this.ui.status, message, 'error');
+      this.ui.toast.show(message, 'error');
+      return;
+    }
+    await this.commit(next);
+  }
+
   drawUi(): void {
     // The wreck message stays up until every train is back on the track.
     const { status } = this.ui;
@@ -261,6 +278,7 @@ export class EditorRuntime {
         this.ghost.y,
         this.ghost.rotation,
         this.ghost.flipped,
+        this.ghost.z,
       ),
     );
     this.selectedId =
