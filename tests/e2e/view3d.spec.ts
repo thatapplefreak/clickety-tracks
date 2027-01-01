@@ -1,3 +1,5 @@
+import { TRACK_WIDTH_MM } from '../../src/catalog/dimensions';
+import { worldConnectors } from '../../src/geometry/pose';
 import { expect, test } from './app';
 
 // Machines without a GPU draw 3D slowly, so these tests use a small window.
@@ -15,13 +17,26 @@ test('places scenery in 3D and fits the view to the window shape', async ({
 
   const layout = () => page.evaluate(() => window.__trainTable!.layout());
   const { pieces } = await layout();
+  // Both corners of the wood at every end. Origins alone would miss a cropped piece.
+  const ends = pieces.flatMap((piece) =>
+    worldConnectors(piece, piece.geometry).flatMap(({ position, heading, z }) =>
+      [-TRACK_WIDTH_MM / 2, TRACK_WIDTH_MM / 2].map((side) => ({
+        x: position.x - Math.sin(heading) * side,
+        y: position.y + Math.cos(heading) * side,
+        z,
+      })),
+    ),
+  );
+  expect(ends.length).toBeGreaterThanOrEqual(pieces.length * 4);
   const allInView = async (): Promise<boolean> => {
     const { x, y, width, height } = await box();
-    for (const piece of pieces) {
-      const at = await table.toScreen(piece.x, piece.y);
-      if (at.x < x || at.x > x + width || at.y < y || at.y > y + height) return false;
-    }
-    return true;
+    const points = await page.evaluate(
+      (list) => list.map((at) => window.__trainTable!.worldToScreen(at.x, at.y, at.z)),
+      ends,
+    );
+    return points.every(
+      (at) => at.x >= x && at.x <= x + width && at.y >= y && at.y <= y + height,
+    );
   };
   await expect.poll(allInView).toBe(true);
 
