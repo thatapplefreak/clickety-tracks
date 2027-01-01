@@ -147,8 +147,8 @@ test('opens a ready-made layout from the Layout menu and runs it', async ({
   await table.layoutCommand('Ready-made layouts');
   const dialog = page.getByRole('dialog', { name: 'Ready-made layouts' });
   for (const [name, count] of [
-    ['Official set layouts', 16],
-    ['Destination layouts', 12],
+    ['Official set layouts', 21],
+    ['Destination layouts', 15],
   ] as const) {
     const group = dialog.getByRole('region', { name });
     await expect(group.getByRole('article')).toHaveCount(count);

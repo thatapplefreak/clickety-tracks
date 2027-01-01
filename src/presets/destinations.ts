@@ -737,6 +737,185 @@ const PLANS: Plan[] = [
       { name: 'Goods train', cars: 1 },
     ],
   },
+  {
+    id: 'knapford-station',
+    name: 'Classic Sodor Knapford station',
+    description:
+      'Two Y switches face each other to put a track on each side of Knapford station, so two trains can call at once. Pieces to add: 1 Y switch with socket branches.',
+    piecesToAdd: [{ typeId: 'switch_y_sockets', quantity: 1 }],
+    track: (line) =>
+      line
+        .lay(
+          [
+            ['Y split', 'in'],
+            'small right',
+            '8in',
+            '8in',
+            'small right',
+            ['Y join', 'out'],
+            'left',
+            'left',
+            '4in',
+            'left',
+            'left',
+            '8in',
+            '8in',
+            '8in',
+            '4in',
+            'left',
+            'left',
+            '4in',
+            'left',
+            'left',
+          ],
+          { to: 'in.stem' },
+        )
+        .lay(['small left', '8in', '8in', 'small left'], {
+          from: 'in.right',
+          to: 'out.left',
+        }),
+    things: [
+      ['station', -60, -221],
+      ['station', 60, -221],
+      ['signal_house', -330, -90],
+      ['water_tower', 360, -70],
+      ['stop', -40, -90],
+      ['hill', 250, 60],
+      ['barn', -220, 60],
+      ['tree', -60, 120],
+      ['tree', 60, 40],
+      ['pine', 120, 180],
+      ['tree', -380, 40],
+      ['sign_crossing', -400, -300],
+      ['sign_light', 400, -300],
+      ['pine', 580, 370],
+      ['tree', -580, 370],
+    ],
+    trains: [
+      { name: 'Express', cars: 2, routing: 'alternate' },
+      { name: 'Branch train', cars: 1, routing: 'alternate' },
+    ],
+  },
+  {
+    id: 'tidmouth-sheds',
+    name: 'Classic Sodor Tidmouth sheds',
+    description:
+      'Two switches face each other, so engines can leave the loop from either side for a turntable with three sheds. Pieces to add: 1 short switch with socket branches and 3 engine shed tracks.',
+    piecesToAdd: [
+      { typeId: 'switch_right_short_sockets', quantity: 1 },
+      { typeId: 'engine_shed_track', quantity: 3 },
+    ],
+    track: (line) =>
+      line
+        .lay(
+          [
+            ['8in', 'start'],
+            ['small split left', 'west'],
+            '3in',
+            ['small join from left', 'east'],
+            '8in',
+            'left',
+            'left',
+            '8in',
+            'left',
+            'left',
+            '8in',
+            '5.75in',
+            '5.75in',
+            '8in',
+            'left',
+            'left',
+            '8in',
+            'left',
+            'left',
+          ],
+          { to: 'start.a' },
+        )
+        .lay(['two sockets', ['Y up', 'Y']], { from: 'west.diverge' })
+        .lay(['2in'], { from: 'Y.left', to: 'east.diverge' })
+        .lay([['turntable up', 'table'], 'two pegs', 'shed track'], { from: 'Y.stem' })
+        .lay(['shed track'], { from: 'table.e' })
+        .lay(['two pegs', 'shed track'], { from: 'table.w' }),
+    things: [
+      ['shed', 290, -77, 90],
+      ['shed', -340, -77, 90],
+      ['water_tower', 130, 40],
+      ['signal_house', -140, 40],
+      ['barrel_loader', -230, 130],
+      ['hill', 250, 160],
+      ['station', -230, -250],
+      ['sign_stop', 110, -170],
+      ['sign_light', -110, -170],
+      ['tree', -400, 60],
+      ['tree', 390, 60],
+      ['pine', -100, 200],
+      ['pine', 100, 200],
+      ['pine', 590, 390],
+      ['tree', -590, -390],
+    ],
+    trains: [{ name: 'Shed train', cars: 1 }],
+  },
+  {
+    id: 'quarry-line',
+    name: 'Classic Sodor quarry line',
+    description:
+      'The cargo crane loads stone on a quarry siding while trains pass on two tracks beside it, then run through the tunnel. Pieces to add: 1 switch with socket branches.',
+    piecesToAdd: [{ typeId: 'switch_right_sockets', quantity: 1 }],
+    track: (line) =>
+      line
+        .lay(
+          [
+            ['split left', 'in'],
+            '8in',
+            '5.75in',
+            '5.75in',
+            ['join from left', 'out'],
+            'left',
+            'left',
+            '4in',
+            'left',
+            'left',
+            '8in',
+            '8in',
+            '8in',
+            '4in',
+            '3in',
+            'left',
+            'left',
+            '4in',
+            'left',
+            'left',
+          ],
+          { to: 'in.stem' },
+        )
+        .lay(['right', ['split left', 'quarry'], '3in', 'right'], {
+          from: 'in.diverge',
+          to: 'out.diverge',
+        })
+        .lay(['right', 'two sockets', '8in', 'buffer'], { from: 'quarry.diverge' }),
+    tunnels: [['tunnel_straight', 0, 253]],
+    things: [
+      ['crane', 330, -17],
+      ['hill', 90, 150],
+      ['hill', -120, 150],
+      ['hill', -290, 50],
+      ['barrel_loader', 300, 155],
+      ['signal_house', 0, -194],
+      ['water_tower', -440, 60],
+      ['sign_stop', 480, -90],
+      ['sign_crossing', -470, -60],
+      ['pine', -260, 170],
+      ['pine', -400, 150],
+      ['pine', 0, 60],
+      ['tree', 400, 170],
+      ['tree', -590, 370],
+      ['pine', 590, 370],
+    ],
+    trains: [
+      { name: 'Quarry train', cars: 2, routing: 'alternate' },
+      { name: 'Stone train', cars: 1 },
+    ],
+  },
 ];
 
 function build(plan: Plan): Layout {
