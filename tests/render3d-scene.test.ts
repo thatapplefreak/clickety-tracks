@@ -70,8 +70,11 @@ describe('fitting the 3D camera', () => {
     expect(fitted(far, 1.4).distance).toBeGreaterThan(fitted(layout, 1.4).distance);
   });
 
-  it('keeps the orbit target on the table', () => {
-    const table = { widthMm: 1200, depthMm: 800 };
+  it('keeps the orbit target over the table', () => {
+    const table = new THREE.Box3(
+      new THREE.Vector3(-600, 0, -400),
+      new THREE.Vector3(600, 0, 400),
+    );
     expect(clampTarget(new THREE.Vector3(900, -50, -700), table).toArray()).toEqual([
       600, 0, -400,
     ]);
@@ -87,6 +90,8 @@ describe('3D view', () => {
     clientWidth = 1200;
     clientHeight = 800;
     readonly ownerDocument = new EventTarget();
+    setPointerCapture = vi.fn();
+    releasePointerCapture = vi.fn();
     getRootNode(): EventTarget {
       return this.ownerDocument;
     }
@@ -112,6 +117,52 @@ describe('3D view', () => {
     view.resize();
   }
 
+  /** Drag with the right mouse button, which pans, and let the view come to rest. */
+  function pan(dx: number, dy: number): void {
+    const fire = (target: EventTarget, type: string, x: number, y: number): void => {
+      const at = { clientX: x, clientY: y, pageX: x, pageY: y };
+      const pointer = { pointerId: 1, pointerType: 'mouse', button: 2 };
+      target.dispatchEvent(Object.assign(new Event(type), at, pointer));
+    };
+    fire(canvas, 'pointerdown', 600, 400);
+    fire(canvas.ownerDocument, 'pointermove', 600 + dx, 400 + dy);
+    fire(canvas.ownerDocument, 'pointerup', 600 + dx, 400 + dy);
+    settle(layout);
+  }
+
+  /** Turn the wheel until the view is as far away as it may go. */
+  function zoomOut(shown: Layout): void {
+    for (let i = 0; i < 120; i += 1) {
+      const wheel = { deltaY: 400, deltaMode: 0, clientX: 600, clientY: 400 };
+      canvas.dispatchEvent(Object.assign(new Event('wheel'), wheel));
+    }
+    settle(shown);
+  }
+
+  function settle(shown: Layout): void {
+    for (let i = 0; i < 150; i += 1) view.render(shown, []);
+  }
+
+  const withTable = (widthMm: number, depthMm: number): Layout => ({
+    ...layout,
+    table: { ...layout.table, widthMm, depthMm },
+  });
+
+  function tableCorners({ table }: Layout): THREE.Vector3[] {
+    return [-1, 1].flatMap((x) =>
+      [-1, 1].map(
+        (z) => new THREE.Vector3((x * table.widthMm) / 2, 0, (z * table.depthMm) / 2),
+      ),
+    );
+  }
+
+  /** Depth of the farthest point in front of the camera. */
+  function depthOf(points: THREE.Vector3[]): number {
+    view.camera.updateMatrixWorld(true);
+    const inverse = view.camera.matrixWorldInverse;
+    return Math.max(...points.map((point) => -point.clone().applyMatrix4(inverse).z));
+  }
+
   it('fits the layout again when the window changes shape', () => {
     const points = layoutPoints(layout);
     resizeTo(420, 800);
@@ -123,8 +174,9 @@ describe('3D view', () => {
   });
 
   it('keeps a view the user has moved, until the next fit', () => {
-    view.camera.position.x += 90;
-    view.render(layout, []);
+    const fitted = view.camera.position.clone();
+    pan(60, 0);
+    expect(view.camera.position.distanceTo(fitted)).toBeGreaterThan(20);
     const moved = view.camera.position.clone();
     resizeTo(420, 800);
     expect(view.camera.position.distanceTo(moved)).toBeLessThan(0.01);
@@ -146,6 +198,67 @@ describe('3D view', () => {
     expect(view.controls.target.x).toBeCloseTo(layout.table.widthMm / 2);
     expect(view.controls.target.y).toBeCloseTo(0);
     expect(view.camera.position.y).toBeGreaterThan(0);
+  });
+
+  it('lets the user see all of a table that grew, and takes that back on undo', () => {
+    const before = view.controls.maxDistance;
+    const large = withTable(4000, 4000);
+    view.render(large, []);
+    const fit = fitCamera(tableCorners(large), FOV, 1.5);
+    expect(view.controls.maxDistance).toBeGreaterThan(
+      fit.position.distanceTo(fit.target),
+    );
+    zoomOut(large);
+    expect(spread(view.camera, tableCorners(large))).toBeLessThan(1);
+
+    settle(layout);
+    expect(view.controls.maxDistance).toBeCloseTo(before);
+    expect(view.camera.position.distanceTo(view.controls.target)).toBeLessThan(
+      before + 1,
+    );
+  });
+
+  it('updates the limits of a moved view when the window changes shape', () => {
+    pan(60, 0);
+    resizeTo(360, 800);
+    zoomOut(layout);
+    expect(spread(view.camera, tableCorners(layout))).toBeLessThan(1);
+  });
+
+  it.each([
+    ['wide', 1200, 800],
+    ['narrow', 360, 800],
+  ])('never cuts off a large table in a %s window', (_name, width, height) => {
+    const large = withTable(4000, 4000);
+    resizeTo(width, height);
+    view.render(large, []);
+    zoomOut(large);
+    const distance = view.camera.position.distanceTo(view.controls.target);
+    expect(distance).toBeCloseTo(view.controls.maxDistance, 0);
+    expect(view.camera.far).toBeGreaterThan(depthOf(tableCorners(large)));
+
+    const fog = view.scene.fog as THREE.Fog;
+    expect(fog.near).toBeGreaterThanOrEqual(distance - 1);
+    expect(fog.far).toBeLessThanOrEqual(view.camera.far);
+    const floor = view.scene.getObjectByName('floor')!.children[0]!;
+    expect(floor.scale.x).toBeGreaterThan(view.camera.far);
+  });
+
+  it.each([
+    [900, 0],
+    [-900, 700],
+  ])('fits a layout whose centre is off the table by %i, %i', (dx, dy) => {
+    const pieces = layout.pieces.map((piece) => ({
+      ...piece,
+      x: piece.x + dx,
+      y: piece.y + dy,
+    }));
+    const away = { ...layout, id: 'away', pieces };
+    view.render(away, []);
+    expect(spread(view.camera, layoutPoints(away))).toBeLessThan(0.95);
+    const fitted = view.camera.position.clone();
+    settle(away);
+    expect(view.camera.position.distanceTo(fitted)).toBeLessThan(0.01);
   });
 
   it('colours all of a selected piece and a ghost, pegs included', () => {

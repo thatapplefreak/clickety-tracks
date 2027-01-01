@@ -22,6 +22,7 @@ vi.mock('../src/editor/scene', () => ({
 }));
 vi.mock('../src/editor/scene3d', () => ({
   TrackScene3D: class {
+    fitLayout(): void {}
     resize(): void {}
     render(): void {}
   },

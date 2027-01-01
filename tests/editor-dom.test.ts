@@ -7,6 +7,7 @@ import { quantityOf, setQuantity } from '../src/layout/collection';
 import { emptyLayout } from '../src/layout/document';
 import { makePlacedPiece } from '../src/layout/piece';
 import type { Collection } from '../src/layout/types';
+import { setTableSize } from '../src/ui/layout-ops';
 import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
 
 // WebGL is not available here. Everything else is the real editor.
@@ -20,6 +21,7 @@ vi.mock('../src/editor/scene', () => ({
 }));
 vi.mock('../src/editor/scene3d', () => ({
   TrackScene3D: class {
+    fitLayout(): void {}
     resize(): void {}
     render(): void {}
   },
@@ -84,6 +86,18 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('table size', () => {
+  it('fits both views again', async () => {
+    const flat = vi.spyOn(app.scene, 'fitLayout');
+    const deep = vi.spyOn(app.scene3d, 'fitLayout');
+    await app.commit(setTableSize(app.workspace, 3000, 2000), true);
+    for (const fit of [flat, deep]) {
+      expect(fit).toHaveBeenCalledTimes(1);
+      expect(fit.mock.calls[0]![0].table).toMatchObject({ widthMm: 3000, depthMm: 2000 });
+    }
+  });
 });
 
 describe('paste import', () => {
