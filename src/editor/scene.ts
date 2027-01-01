@@ -10,7 +10,11 @@ import {
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
 import { worldConnectors } from '../geometry/pose';
-import { localHeightAt, sampleElevatedRoute } from '../geometry/elevatedRoute';
+import {
+  localHeightAt,
+  pieceLengthMm,
+  sampleElevatedRoute,
+} from '../geometry/elevatedRoute';
 import {
   isElevated,
   levelMarks,
@@ -29,6 +33,8 @@ import { OBJECT_LIFT_MM } from './pick';
 import { consistPoses, type PathHistory } from '../train/follower';
 import { fitView } from './fit';
 import { drawLabel } from './label';
+import { drawLiftSpan } from './lift-span';
+import { deckBetween, isRaised, liftSpan } from '../layout/lifting';
 
 const WOOD = 0xc9955a;
 const WOOD_DARK = 0x8a6234;
@@ -80,6 +86,7 @@ export class TrackScene {
   readonly camera: THREE.OrthographicCamera;
   readonly scene = new THREE.Scene();
   private readonly trackRoot = new THREE.Group();
+  private readonly liftRoot = new THREE.Group();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
   private readonly pieceGroups = new Map<string, THREE.Group>();
@@ -88,6 +95,9 @@ export class TrackScene {
   private panX = 80;
   private panY = 40;
   private lastTrackKey = '';
+  private lastLiftKey = '';
+  /** How far up a lifting bridge is, 0 to 1. */
+  liftShare: (piece: PlacedPiece) => number = (piece) => (isRaised(piece) ? 1 : 0);
   /** Pixels at the bottom of the canvas that the train controls cover. */
   coveredPx: () => number = () => 0;
   /** Canvas size at the last fit. Null once the view has been panned or zoomed. */
@@ -100,7 +110,7 @@ export class TrackScene {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2 * CAMERA_Z);
     this.camera.position.set(0, 0, CAMERA_Z);
     this.ghostRoot.position.z = GHOST_LIFT;
-    this.scene.add(this.trackRoot, this.trainRoot, this.ghostRoot);
+    this.scene.add(this.trackRoot, this.liftRoot, this.trainRoot, this.ghostRoot);
     this.scene.add(new THREE.AmbientLight(0xffffff, 1));
     this.resize();
   }
@@ -204,6 +214,7 @@ export class TrackScene {
     }[],
   ): void {
     this.syncTrack(layout, selectedIds);
+    this.syncLifts(layout, selectedIds);
     this.clear(this.ghostRoot);
     this.clear(this.trainRoot);
     if (ghost) this.drawPiece(this.ghostRoot, ghost, snapOk, true);
@@ -211,6 +222,31 @@ export class TrackScene {
       this.drawTrain(layout, item.train, item.history, item.color ?? 0x3d6ea8);
     }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Spans are apart from the rest of the track, so one can move without drawing it all. */
+  private syncLifts(layout: Layout, selectedIds: readonly string[]): void {
+    const spans = layout.pieces.filter(liftSpan);
+    const key = spans
+      .map((piece) =>
+        [
+          piece.id,
+          piece.x,
+          piece.y,
+          piece.z,
+          piece.rotation,
+          selectedIds.includes(piece.id),
+          this.liftShare(piece),
+        ].join(':'),
+      )
+      .join('|');
+    if (key === this.lastLiftKey) return;
+    this.lastLiftKey = key;
+    this.clear(this.liftRoot);
+    for (const piece of spans) {
+      const span = drawLiftSpan(piece, this.liftShare(piece), selectedIds.includes(piece.id));
+      if (span) this.liftRoot.add(span);
+    }
   }
 
   private syncTrack(layout: Layout, selectedIds: readonly string[]): void {
@@ -364,8 +400,15 @@ export class TrackScene {
   ): void {
     const type = geometryOf(piece);
     const color = ghost ? (selected ? SNAP : 0xb7c7b0) : WOOD;
-    for (const route of type.routes) {
-      const points = sampleElevatedRoute(piece, route.segments, RIBBON_STEP_MM, route);
+    // The span of a lifting bridge is drawn by itself, but the preview shows it all.
+    const span = ghost ? null : liftSpan(piece);
+    const half = pieceLengthMm(piece) / 2;
+    const ribbons = span
+      ? [deckBetween(piece, -half, span.fromMm), deckBetween(piece, span.toMm, half)]
+      : type.routes.map((route) =>
+          sampleElevatedRoute(piece, route.segments, RIBBON_STEP_MM, route),
+        );
+    for (const points of ribbons) {
       parent.add(
         ribbonMesh(points, TRACK_WIDTH_MM, color, ghost ? 0.55 : 1, selected && !ghost),
       );

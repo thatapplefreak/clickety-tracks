@@ -18,12 +18,14 @@ import {
 import type { ConnectorDef, PieceCategory, RouteDef } from '../catalog/types';
 import { routeLength } from '../geometry/paths';
 import { connectorLift } from '../geometry/pose';
+import { deckBetween, liftSpan } from '../layout/lifting';
 import { makePlacedPiece } from '../layout/piece';
 import type { PlacedPiece } from '../layout/types';
 import { layoutToThree, pieceToMesh } from './coords';
 import {
   deckHeightMm,
   localHeightAt,
+  pieceLengthMm,
   sampleElevatedRoute,
   sampleLocalRoute,
   type ElevatedSample,
@@ -211,6 +213,12 @@ function drawnRoutes(piece: PlacedPiece): RouteDef[] {
 
 function localSamples(piece: PlacedPiece): ElevatedSample[][] {
   const local = localPiece(piece);
+  const span = liftSpan(local);
+  if (span) {
+    // The deck over the opening moves, so `liftSpan.ts` draws it.
+    const half = pieceLengthMm(local) / 2;
+    return [deckBetween(local, -half, span.fromMm), deckBetween(local, span.toMm, half)];
+  }
   return drawnRoutes(local)
     .map((route) => sampleLocalRoute(local, route.segments, 7, route))
     .filter((samples) => samples.length >= 2);
@@ -225,7 +233,7 @@ function buildLocalGeometry(piece: PlacedPiece): THREE.BufferGeometry {
     swept.dispose();
     return crisp;
   });
-  if (routes.length > 1) parts.push(...routes.map(grooveInlay));
+  if (drawnRoutes(piece).length > 1) parts.push(...routes.map(grooveInlay));
   return joined(parts);
 }
 

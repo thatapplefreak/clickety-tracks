@@ -80,7 +80,7 @@ export const SHORTCUTS: ShortcutRow[] = [
     id: 'switch',
     group: 'Build',
     keys: [['T']],
-    action: 'Toggle the selected switch',
+    action: 'Toggle the selected switch or lifting bridge',
     matches: plain('t'),
   },
   {
@@ -157,6 +157,10 @@ export const POINTER_HELP: { input: string; action: string }[] = [
   { input: 'Ctrl/Cmd+click a piece', action: 'Add it to the selection or take it out' },
   { input: 'Drag a table object', action: 'Move it' },
   { input: 'Double-click a switch', action: 'Toggle it' },
+  {
+    input: 'Double-click a lifting bridge',
+    action: 'Raise or lower it (one click in 3D)',
+  },
   { input: 'Drag empty table', action: 'Pan (or Shift+drag anywhere)' },
   { input: 'Wheel or pinch', action: 'Zoom' },
   { input: 'Two-finger twist', action: 'Rotate the selected piece or object' },

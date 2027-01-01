@@ -1,5 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
+import { isRaised, liftSpan } from '../layout/lifting';
 import { OBJECT_PRESETS } from '../layout/objects';
 import { trainStatus } from '../train/roster';
 import { safeRunningToggle, trainOptionControls, uncoupleButton } from './train-options';
@@ -795,6 +796,11 @@ function renderInspector(host: HTMLElement, state: ShellState): void {
     button('duplicate-piece', 'Duplicate piece'),
     button('delete', 'Delete piece', { class: 'danger' }),
   );
+  if (liftSpan(state.selected)) {
+    host.append(
+      button('toggle-bridge', isRaised(state.selected) ? 'Lower bridge' : 'Raise bridge'),
+    );
+  }
   if (state.selected.geometry.switchable) {
     host.append(
       button('toggle-switch', `Toggle switch (${state.selected.switchState ?? 'main'})`, {

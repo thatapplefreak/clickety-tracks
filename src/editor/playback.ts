@@ -3,7 +3,7 @@
 import type { Layout, TrainState, WorkspaceDocument } from '../layout/types';
 import type { SimEvent } from '../train/events';
 import { PathHistory } from '../train/follower';
-import { stepSimulation } from '../train/sim';
+import { stepSimulation, type SimOptions } from '../train/sim';
 
 export function playbackFrame(
   workspace: WorkspaceDocument,
@@ -12,6 +12,7 @@ export function playbackFrame(
   histories: PathHistory[],
   speedMmS: number,
   dt: number,
+  options: SimOptions = {},
 ): {
   workspace: WorkspaceDocument;
   trains: TrainState[];
@@ -21,7 +22,7 @@ export function playbackFrame(
     ...train,
     targetSpeedMmS: train.targetSpeedMmS ?? speedMmS,
   }));
-  const stepped = stepSimulation(layout, ready, histories, speedMmS * dt, dt);
+  const stepped = stepSimulation(layout, ready, histories, speedMmS * dt, dt, options);
   if (stepped.layout === layout) {
     return { workspace, trains: stepped.trains, events: stepped.events };
   }

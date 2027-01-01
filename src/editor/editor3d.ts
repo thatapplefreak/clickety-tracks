@@ -4,6 +4,7 @@ import { dropPiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
+import { toggleBridgeAt } from './bridge';
 import { carryPiece, dragPiece, withMovedPiece } from './drag';
 import { ghostSnapsAt, ghostTarget } from './ghost';
 import { dragObject, placeObjectAt } from './objects';
@@ -57,6 +58,9 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       const pieces = dragPiece(app.layout(), id, dragged.x, dragged.y, z);
       dragged = null;
       void app.commit(dropPiece(app.workspace, id, pieces));
+    },
+    tap: (id) => {
+      toggleBridgeAt(app, id);
     },
     snapsAt: (x, y, z) =>
       app.placingTypeId !== null &&

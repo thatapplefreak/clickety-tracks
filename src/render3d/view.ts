@@ -36,6 +36,8 @@ import {
   type PlacementPoint,
 } from './picking';
 import { objectAt } from '../layout/objects';
+import { isRaised } from '../layout/lifting';
+import { createLiftSpan, disposeLiftSpans, LiftSpans } from './liftSpan';
 import { createSceneObject, disposeSceneryModels } from './scenery';
 import { createStructure, disposeStructures } from './structures';
 import { createFloor, createTable, disposeTable, setFloorReach } from './table';
@@ -77,6 +79,8 @@ export interface TrackView3DEditor {
   beginDrag(id: string, x: number, y: number): void;
   dragTo(id: string, x: number, y: number): void;
   endDrag(): void;
+  /** A press on an item that ended without a drag. */
+  tap?(id: string): void;
   /** Whether the piece being placed would join an open connector at height `z`. */
   snapsAt(x: number, y: number, z: number): boolean;
   /** `z` is the height of the joint aimed at. Without it, the lowest one wins. */
@@ -94,6 +98,8 @@ export interface TrackView3DState {
   ghost?: PlacedPiece | null;
   snapOk?: boolean;
   events?: ViewSimEvent[];
+  /** How far up a lifting bridge is, 0 to 1. Left out, it is where the layout says. */
+  liftShare?: (piece: PlacedPiece) => number;
 }
 
 const BACKGROUND = 0xeee4d0;
@@ -113,6 +119,7 @@ export class TrackView3D {
   private readonly objectRoot = new THREE.Group();
   private readonly pickRoot = new THREE.Group();
   private readonly batchRoot = new THREE.Group();
+  private readonly liftSpans = new LiftSpans();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
   private readonly tableRoot = new THREE.Group();
@@ -127,6 +134,8 @@ export class TrackView3D {
     id: string;
     heightMm: number;
     start?: { x: number; y: number };
+    /** Another finger came down, so this is not a tap. */
+    pinched?: boolean;
   } | null = null;
   private layout: Layout | null = null;
   /** The last fit, while the user has not moved away from it. */
@@ -178,6 +187,7 @@ export class TrackView3D {
       this.tableRoot,
       this.pickRoot,
       this.batchRoot,
+      this.liftSpans.root,
       this.ghostRoot,
       this.trainRoot,
     );
@@ -279,6 +289,7 @@ export class TrackView3D {
       this.limitsKey = key;
       this.setLimits(this.frame(layout));
     }
+    if (this.liftSpans.turn(state.liftShare ?? settledShare)) this.redrawShadows();
     this.updateOrbit();
     this.syncGhost(ghost, snapOk);
     this.syncTrains(layout, trains);
@@ -299,6 +310,7 @@ export class TrackView3D {
     this.controls.dispose();
     if (this.table) disposeTable(this.table.mesh, this.table.floor);
     clearBatches(this.batchRoot);
+    this.liftSpans.clear();
     syncVehicleMeshes(this.trainRoot, []);
     for (const root of [this.tableRoot, this.pickRoot, this.ghostRoot]) root.clear();
     this.ghostMaterials.snapped.dispose();
@@ -306,6 +318,7 @@ export class TrackView3D {
     // Shared by all views. Three.js uploads them again if another view still draws.
     disposeTrackResources();
     disposeStructures();
+    disposeLiftSpans();
     disposeSceneryModels();
     disposeVehicleModels();
     disposeSharedMaterials();
@@ -379,6 +392,7 @@ export class TrackView3D {
     }
     clearBatches(this.batchRoot);
     this.batchRoot.add(...batchMeshes(decor), ...batchMeshes(this.pickRoot));
+    this.liftSpans.adopt(this.trackRoot, layout.pieces);
     this.redrawShadows();
   }
 
@@ -464,6 +478,10 @@ export class TrackView3D {
       'pointerdown',
       (event) => {
         if (event.button !== 0 || event.shiftKey) return;
+        if (this.dragging) {
+          this.dragging.pinched = true;
+          return;
+        }
         const ndc = pointerNdc(this.canvas, event.clientX, event.clientY);
         const table = hitTable(this.camera, ndc);
         if (table && editor.placeObjectAt(table.x, table.y)) {
@@ -527,10 +545,13 @@ export class TrackView3D {
       },
       { signal },
     );
-    const end = (): void => {
-      if (this.dragging) editor.endDrag();
+    const end = (event: PointerEvent): void => {
+      const pressed = this.dragging;
+      if (pressed) editor.endDrag();
       this.dragging = null;
       this.controls.enabled = true;
+      const tapped = pressed?.start && !pressed.pinched && event.type === 'pointerup';
+      if (tapped) editor.tap?.(pressed.id);
     };
     this.canvas.addEventListener('pointerup', end, { signal });
     this.canvas.addEventListener('pointercancel', end, { signal });
@@ -582,7 +603,7 @@ function layoutKey(layout: Layout, selectedIds: readonly string[]): string {
   const pieces = layout.pieces
     .map(
       (piece) =>
-        `${piece.id}:${piece.x}:${piece.y}:${piece.z}:${piece.rotation}:${piece.pitch}:${piece.flipped}:${piece.switchState ?? ''}`,
+        `${piece.id}:${piece.x}:${piece.y}:${piece.z}:${piece.rotation}:${piece.pitch}:${piece.flipped}:${piece.switchState ?? ''}:${isRaised(piece)}`,
     )
     .join('|');
   const objects = layout.objects
@@ -594,6 +615,11 @@ function layoutKey(layout: Layout, selectedIds: readonly string[]): string {
   return `${layout.id}:${layout.revision}:${layout.table.widthMm}:${layout.table.depthMm}:${selectedIds.join()}:${pieces}:${objects}`;
 }
 
+/** Where a bridge is when nothing says it is on its way. */
+function settledShare(piece: PlacedPiece): number {
+  return isRaised(piece) ? 1 : 0;
+}
+
 /** Track and structure of a piece at its place in the layout. */
 function pieceGroup(
   piece: PlacedPiece,
@@ -603,6 +629,8 @@ function pieceGroup(
   const group = createTrackMesh(piece, material);
   const structure = createStructure(piece, material);
   if (structure) group.add(structure);
+  const span = createLiftSpan(piece, material);
+  if (span) group.add(span);
   applyPieceTransform(group, piece);
   return group;
 }
