@@ -178,7 +178,7 @@ export function buildBridgeLayout(): Layout {
   pieces.push(
     makePlacedPiece('riser_64', {
       x: bridge.x,
-      y: bridge.y + 36,
+      y: bridge.y + 44,
     }),
   );
   return finish('Ramp to bridge', pieces);
@@ -188,11 +188,38 @@ export function buildOverUnderLayout(): Layout {
   const pieces: PlacedPiece[] = [];
   const lower = makePlacedPiece('straight_long', { id: 'lower', x: 0, y: 0 });
   pieces.push(lower);
-  const ramp = makePlacedPiece('ramp_ascending', { x: 0, y: 90 });
+  const ramp = makePlacedPiece('ramp_ascending', {
+    x: 0,
+    y: -216,
+    rotation: Math.PI / 2,
+  });
   pieces.push(ramp);
   const bridge = attach(pieces, 'bridge_arch', ramp, 'b', 'a');
   attach(pieces, 'ramp_ascending', bridge, 'b', 'a', true);
   return finish('Over and under', pieces);
+}
+
+export function buildTunnelLayout(): Layout {
+  const pieces: PlacedPiece[] = [];
+  const portal = makePlacedPiece('tunnel_portal', { x: 0, y: 0 });
+  pieces.push(portal);
+  const tunnel = attach(pieces, 'tunnel_straight', portal, 'b', 'a');
+  attach(pieces, 'tunnel_portal', tunnel, 'b', 'a');
+  const ramp = makePlacedPiece('ramp_ascending', {
+    x: tunnel.x,
+    y: tunnel.y - 216,
+    rotation: Math.PI / 2,
+  });
+  pieces.push(ramp);
+  const bridge = attach(pieces, 'bridge_arch', ramp, 'b', 'a');
+  attach(pieces, 'ramp_ascending', bridge, 'b', 'a', true);
+  pieces.push(
+    makePlacedPiece('riser_64', {
+      x: bridge.x + 80,
+      y: bridge.y + 40,
+    }),
+  );
+  return finish('Tunnel under bridge', pieces);
 }
 
 export function buildStarterLayout(): Layout {

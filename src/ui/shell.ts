@@ -195,6 +195,9 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('oval', 'Oval loop'),
     button('figure8', 'Figure-8'),
     button('ramp', 'Ramp rise'),
+    button('bridge', 'Ramp to bridge'),
+    button('overunder', 'Over and under'),
+    button('tunnel', 'Tunnel under bridge'),
     button('new', 'Blank table'),
   );
   const hint = el('div', { class: 'hint', 'data-hint': '' });
@@ -466,7 +469,7 @@ function renderInspector(host: HTMLElement, state: ShellState): void {
     el('p', {}, state.selected.geometry.name),
     button('rotate', 'Rotate 45°'),
     button('reverse', 'Reverse ends'),
-    button('flip', 'Flip'),
+    button('flip', state.selected.geometry.category === 'ramp' ? 'Flip ramp' : 'Flip'),
     button('delete', 'Delete'),
   );
   if (state.selected.geometry.switchable) {

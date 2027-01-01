@@ -30,7 +30,7 @@ Open the URL Vite prints (usually `http://localhost:5173`).
 
 ## Using the editor
 
-1. An empty table shows sample layouts: oval, figure-8, ramp rise, or a blank table. Replacing a layout asks for confirmation.
+1. An empty table shows sample layouts: oval, figure-8, ramp rise, ramp to bridge, over and under, tunnel under bridge, or a blank table. Replacing a layout asks for confirmation.
 2. Search or filter the piece palette, then click a piece and click the table. Thumbnails show peg and socket ends. A peg snaps only to a socket. Male-male or female-female needs an adapter.
 3. Select a piece to drag, rotate 45°, reverse ends, flip, or delete. **Flip** turns the piece over and keeps the peg on the same end. **Reverse ends** swaps which gender faces a neighbour. Double-click a switch, or press `T`, to toggle it.
 4. If a loop almost meets, click **Close loop**.

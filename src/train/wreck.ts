@@ -3,6 +3,7 @@ import { sampleCenterline } from '../geometry/paths';
 import { transformSegments } from '../geometry/pose';
 import { findRoute, nextHop, orientedRouteSegments } from '../layout/graph';
 import { findConnection } from '../layout/connections';
+import { LEVEL_CLEARANCE_MM } from './traffic';
 import type { Layout, TrainState, WreckPose } from '../layout/types';
 import {
   consistPoses,
@@ -103,7 +104,7 @@ export function detectCrash(
       const a = poseOnTrain(layout, left);
       const b = poseOnTrain(layout, right);
       if (!a || !b) continue;
-      if (Math.abs(a.z - b.z) > SAME_HEIGHT_MM) continue;
+      if (Math.abs(a.z - b.z) >= LEVEL_CLEARANCE_MM) continue;
       if (Math.hypot(a.x - b.x, a.y - b.y) <= CRASH_DISTANCE_MM) {
         return [left, right];
       }
