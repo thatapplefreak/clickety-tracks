@@ -225,6 +225,16 @@ describe('F while placing over stacked track', () => {
     pressF();
     expect(app.ghost).toMatchObject({ flipped: false, z: 64 });
   });
+
+  it('forgets the height aimed at in 3D after a switch to 2D', async () => {
+    app.setView(true);
+    await aimAt('straight_long', 218, 64);
+    expect(app.ghost).toMatchObject({ z: 64 });
+    app.setView(false);
+    pressF();
+    // The same joint a 2D pointer at this spot picks.
+    expect(app.ghost).toMatchObject({ flipped: true, z: 0 });
+  });
 });
 
 describe('status line', () => {

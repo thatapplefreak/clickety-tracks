@@ -241,6 +241,8 @@ export class EditorRuntime {
 
   setView(next3d: boolean): void {
     this.view3d = next3d;
+    // The height was aimed at in the other view.
+    this.ghostAimZ = undefined;
     this.drawUi();
     requestAnimationFrame(() => {
       if (this.view3d) {
