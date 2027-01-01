@@ -5,6 +5,7 @@ import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { IndexedDbStore } from '../persist/store';
 import { PathHistory } from '../train/follower';
 import { rerailAll } from '../train/wreck';
+import { trainStatus } from '../train/roster';
 import {
   currentLayout,
   derailMissingPieces,
@@ -35,6 +36,7 @@ import { ghostPose, type GhostTarget } from './ghost';
 import { EditorPanels } from './panels';
 import { bindToolbar } from './toolbar';
 import { bindInput } from './input';
+import { bindTrainControls } from './train-controls';
 import { createEditor3D } from './editor3d';
 
 const TRAIN_COLORS = [0x3d6ea8, 0x3d8a5a, 0xb08a3c, 0x6b5b4b, 0xa15c38, 0x3d6b62];
@@ -132,6 +134,7 @@ export class EditorRuntime {
   start(): void {
     bindToolbar(this);
     bindInput(this);
+    bindTrainControls(this);
     this.drawUi();
     this.scene.fitLayout(this.layout());
     requestAnimationFrame((now) => this.frame(now));
@@ -178,10 +181,12 @@ export class EditorRuntime {
     const spawned = spawnTrains(this.layout());
     this.trains = spawned.trains.map((item) => {
       const prior = previous.get(item.id);
+      // A speed saved since then, such as by an MCP tool, replaces the live one.
+      const kept = prior?.savedSpeedMmS === item.savedSpeedMmS ? prior : undefined;
       return {
         ...item,
-        speedMmS: prior?.speedMmS ?? item.speedMmS ?? this.speedMmS,
-        targetSpeedMmS: prior?.targetSpeedMmS ?? item.targetSpeedMmS ?? this.speedMmS,
+        speedMmS: kept?.speedMmS ?? item.speedMmS ?? this.speedMmS,
+        targetSpeedMmS: kept?.targetSpeedMmS ?? item.targetSpeedMmS ?? this.speedMmS,
         direction: prior?.direction ?? item.direction,
       };
     });
@@ -366,6 +371,11 @@ export class EditorRuntime {
       this.trains = stepped.trains;
       this.lastEvents = stepped.events;
       this.workspace = stepped.workspace;
+      if (this.lastEvents.some((event) => event.type === 'couple')) {
+        this.ui.toast.show('Trains coupled');
+        this.drawUi();
+        void this.persist();
+      }
     }
     const alert = wreckAlert(this.lastEvents);
     if (alert && alert !== this.lastWreckAlert) {
@@ -375,7 +385,7 @@ export class EditorRuntime {
     }
     this.lastWreckAlert = alert ?? '';
     // Only the labels change, so a speed slider being dragged is not replaced.
-    const motions = this.trains.map((item) => item.motion ?? 'running').join();
+    const motions = this.trains.map(trainStatus).join();
     if (motions !== this.lastMotions) {
       this.lastMotions = motions;
       this.ui.updateMotion(this.trains);
