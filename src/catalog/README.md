@@ -61,5 +61,6 @@ Adding a set to a saved collection is a command-layer write. MCP exposes `add_se
 - `products.json` — products and sets
 - `validateProductFile` — schema, known `typeId`s, https wiki URLs, no image fields
 - `dimensions.ts` — sourced millimetre geometry
+- `build.ts` — assembles the piece types from the builders in `factories/`; `tests/catalog-build-golden.test.ts` checks its output
 
 To extend the catalog, add a JSON row and run `npm test`. Do not put an ordinary piece phrase such as "curved track" in a set name or alias, because pasted lists would then match the whole set. Do not reuse a `typeId` or product `id` for a different shape.

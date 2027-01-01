@@ -16,7 +16,7 @@ Each agent works on its own feature branch off the integration branch and opens 
 
 The branches above are where each area started. Later work uses a new `feature/` or `fix/` branch for each change.
 
-The 2D renderer lives in `src/editor/scene.ts`. The 3D view lives in `src/render3d`, and `src/editor/scene3d.ts` re-exports it for the editor. Editor wiring in `src/editor/app.ts` stays with core until the UI agent takes toolbar and panel ownership.
+The 2D renderer lives in `src/editor/scene.ts`, with its marks in `src/editor/plan-marks.ts` and shared shapes in `src/editor/plan-shapes.ts`. The 3D view lives in `src/render3d`, and `src/editor/scene3d.ts` re-exports it for the editor. MCP tools live in `mcp/tools/`, one module per group, registered by `registerTools` in `mcp/server.ts`; a new tool goes in the matching module. Editor wiring in `src/editor/app.ts` stays with core until the UI agent takes toolbar and panel ownership.
 
 ## Shared core APIs
 
@@ -30,6 +30,8 @@ Other agents consume these. Treat them as the contract.
 - `TrainDef` is saved. `TrainState` is runtime-only.
 - `TrainMotion`: `running`, `stopped`, `derailing`, `crashing`, `toppled`
 - `WreckPose`: view-agnostic topple pose (`x`, `y`, `z`, `heading`, `roll`, `yaw`, `sideOffsetMm`, `squash`)
+
+Table object presets are in `src/layout/object-presets.ts`; placing and attaching objects is in `src/layout/objects.ts`.
 
 `src/layout/document.ts` parses, migrates, and serializes the v2 workspace. Saves store one catalog snapshot and rehydrate piece geometry on load.
 

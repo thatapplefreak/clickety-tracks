@@ -77,7 +77,7 @@ Joints use the same peg/socket genders and 3 mm / 5° flex as the editor. Adapte
 ## Worker
 
 `handleSuggestRequest({ id, collection, constraints })` returns `{ id, result }` or `{ id, error }`.
-`src/suggest/worker.ts` is an optional Worker entry that posts that response. The UI owns spawning the worker.
+It lives in `worker-api.ts`, which imports `suggest` from `engine.ts`. `src/suggest/worker.ts` is an optional Worker entry that posts that response. The UI owns spawning the worker.
 
 ## MCP
 
