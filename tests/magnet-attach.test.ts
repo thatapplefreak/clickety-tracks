@@ -181,6 +181,50 @@ describe('snapping the yellow water tower', () => {
     expect(findTrackSnapForObject(layout, TOWER, 0, 330)).not.toBeNull();
   });
 
+  it.each([false, true])(
+    'snaps only to the open side of a building with its own track, flipped %s',
+    (flipped) => {
+      const towerSide = flipped ? -1 : 1;
+      for (const typeId of ['dest_water_tower', 'dest_signal_house']) {
+        for (const rotation of [0, 2.3]) {
+          const host = makePlacedPiece(typeId, {
+            id: 'host',
+            x: 0,
+            y: 0,
+            rotation,
+            flipped,
+          });
+          const beside = (side: number) =>
+            withTower(
+              host,
+              -Math.sin(rotation) * 50 * side,
+              Math.cos(rotation) * 50 * side,
+            );
+          expect(towerOf(beside(towerSide))).not.toHaveProperty('attachedTo');
+          expect(towerOf(beside(-towerSide)).attachedTo).toMatchObject({ side: -1 });
+          expectFlush(beside(-towerSide));
+        }
+      }
+      // The grain loader has wood on both sides.
+      const loader = makePlacedPiece('dest_grain_mill', { x: 0, y: 0, flipped });
+      for (const y of [-50, 50]) {
+        expect(towerOf(withTower(loader, 0, y))).not.toHaveProperty('attachedTo');
+      }
+    },
+  );
+
+  it('does not reach into a building from the track joined to it', () => {
+    const building = makePlacedPiece('dest_water_tower', { x: 0, y: 0 });
+    const buildingEnd = geometryOf(building).connectors[1]!.x;
+    const next = straight({ x: buildingEnd + 108 });
+    const layout = layoutOf(building, next);
+    const half = TOWER.widthMm / 2;
+    const at = (x: number, y: number) => findTrackSnapForObject(layout, TOWER, x, y);
+    expect(at(buildingEnd + half - 10, 50)).toBeNull();
+    expect(at(buildingEnd + half + 1, 50)?.attachedTo.pieceId).toBe('host');
+    expect(at(buildingEnd + half - 10, -50)?.attachedTo.pieceId).toBe('host');
+  });
+
   it('leaves other objects and ready-made scenery where they are put', () => {
     const red = towerOf(placeObject(layoutOf(straight()), 'water_tower', 0, 50));
     expect(red).toMatchObject({ x: 0, y: 50 });
