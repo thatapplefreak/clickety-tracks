@@ -33,6 +33,11 @@ export interface PaletteRow {
   over: boolean;
 }
 
+/** Lowercase text without accents, so that "zurich" finds "Zürich". */
+export function foldText(text: string): string {
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+}
+
 export function paletteRows(
   layout: Layout,
   collection: Collection,
@@ -48,14 +53,13 @@ function rowsOf(
   query: PaletteQuery,
 ): PaletteRow[] {
   const used = usedCounts(layout);
-  const needle = query.search.trim().toLowerCase();
+  const needle = foldText(query.search.trim());
   return types
     .filter((piece) => query.category === 'all' || piece.category === query.category)
     .filter((piece) => {
       if (!needle) return true;
-      const hay =
-        `${piece.name} ${piece.shortName} ${piece.aka ?? ''} ${piece.id}`.toLowerCase();
-      return hay.includes(needle);
+      const hay = `${piece.name} ${piece.shortName} ${piece.aka ?? ''} ${piece.id}`;
+      return foldText(hay).includes(needle);
     })
     .map((piece) => {
       const owned = quantityOf(collection, piece.id);
