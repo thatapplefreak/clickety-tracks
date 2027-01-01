@@ -37,7 +37,7 @@ These are used only by the MCP server. Each has a license file.
 
 - Development tools, which are not shipped.
 - Code or data that was copied into `src/` by hand. The scan sees only npm packages.
-- The app's own license, which waits for a decision (`TODO-LEGAL LICENSE-PATH`).
+- The app's own license. The repository is public under the LGPL-3.0.
 
 ## Running it again
 

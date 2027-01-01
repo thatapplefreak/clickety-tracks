@@ -21,7 +21,7 @@ To check a build locally, run `npm run build:site`, then `npx wrangler deploy --
 
 The pages in `legal/` are static and are built into `dist/legal/`. The contact address on all of them is `legal@clicketytracks.app`.
 
-One placeholder is left, `TODO-LEGAL LICENSE-PATH` in `legal/licenses/index.html`. It waits for the owner to decide whether the repository goes public or the LGPL claim is removed. The build leaves the note out of the site. `npm test` fails if any other placeholder appears. To check that none at all is left, run `LEGAL_RELEASE=1 npx vitest run tests/legal.test.ts`.
+The repository is public under the LGPL-3.0, and the licenses page and the terms link to <https://github.com/thatapplefreak/clickety-tracks>. No `TODO-LEGAL` placeholder is left. `npm test` fails if one appears. To check that none at all is left, run `LEGAL_RELEASE=1 npx vitest run tests/legal.test.ts`.
 
 - `public/_redirects` sends `/privacy`, `/terms`, `/licenses`, `/trademarks` and `/copyright` to the pages. Cloudflare reads it, and `npx wrangler dev` does too. Vite does not.
 - `public/.well-known/security.txt` has an `Expires` date, 2027-12-31. Renew it before then.

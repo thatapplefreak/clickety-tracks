@@ -109,9 +109,9 @@ describe('legal pages in the build', () => {
 });
 
 describe('legal wording', () => {
-  // The owner's decision about the app's own license is still open. `LEGAL_RELEASE=1`
-  // allows no placeholder at all. See docs/DEPLOY.md.
-  it('has no placeholder left but LICENSE-PATH', () => {
+  // The repository is public under the LGPL-3.0, so no placeholder may remain.
+  // `LEGAL_RELEASE=1` checks the same thing. See docs/DEPLOY.md.
+  it('has no placeholder left', () => {
     const files = ['legal', 'src'].flatMap((folder) =>
       readdirSync(folder, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
@@ -122,10 +122,6 @@ describe('legal wording', () => {
         ([marker]) => `${file}: ${marker}`,
       ),
     );
-    expect(left).toEqual(
-      process.env.LEGAL_RELEASE === '1'
-        ? []
-        : [`${path.join('legal', 'licenses', 'index.html')}: TODO-LEGAL LICENSE-PATH`],
-    );
+    expect(left).toEqual([]);
   });
 });
