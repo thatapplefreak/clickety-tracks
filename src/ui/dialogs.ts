@@ -16,6 +16,39 @@ export function focusOrigin(): HTMLElement | null {
   return (parent && openers.get(parent)) ?? active;
 }
 
+/** True when a pointer event lands on the dimmed backdrop, not on the dialog's own box. */
+function onBackdrop(dialog: HTMLDialogElement, event: MouseEvent): boolean {
+  // Backdrop events target the dialog, but so do events on its own padding.
+  if (event.target !== dialog) return false;
+  const box = dialog.getBoundingClientRect();
+  return (
+    event.clientX < box.left ||
+    event.clientX > box.right ||
+    event.clientY < box.top ||
+    event.clientY > box.bottom
+  );
+}
+
+/**
+ * A press that both starts and ends on the backdrop dismisses the dialog the way Escape
+ * does: it fires `cancel`, and closes unless a handler prevents that. A drag that starts
+ * or ends inside the dialog, such as a text selection, leaves it open.
+ */
+export function dismissOnBackdrop(dialog: HTMLDialogElement): void {
+  if (dialog.hasAttribute('data-backdrop-dismiss')) return;
+  dialog.setAttribute('data-backdrop-dismiss', '');
+  let pressed = false;
+  dialog.addEventListener('pointerdown', (event) => {
+    pressed = onBackdrop(dialog, event);
+  });
+  dialog.addEventListener('click', (event) => {
+    const dismiss = pressed && onBackdrop(dialog, event);
+    pressed = false;
+    if (!dismiss || !dialog.open) return;
+    if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+  });
+}
+
 /**
  * Opens a modal dialog, focuses its `[data-autofocus]` control or else its heading, and
  * gives focus back to `opener` when it closes, unless another dialog has opened since.
@@ -35,6 +68,7 @@ export function openModal(
       target.focus();
     });
   }
+  dismissOnBackdrop(dialog);
   if (!dialog.open) dialog.showModal();
   const first =
     dialog.querySelector<HTMLElement>('[data-autofocus]') ??
@@ -81,6 +115,7 @@ export function confirmDialog(
     row.append(cancel, ok);
     dialog.append(heading, body, row);
     host.append(dialog);
+    dismissOnBackdrop(dialog);
     dialog.showModal();
     ok.focus();
   });
@@ -124,6 +159,7 @@ export function promptDialog(
     form.append(heading, field, row);
     dialog.append(form);
     host.append(dialog);
+    dismissOnBackdrop(dialog);
     dialog.showModal();
     input.focus();
     input.select();

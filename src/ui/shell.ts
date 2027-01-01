@@ -420,7 +420,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   help.append(
     modalHeader('help-title', 'Keyboard shortcuts'),
     shortcutSections(),
-    modalActions(button('close-help', 'Close', { class: 'primary' })),
+    modalActions(button('close-help', 'Done', { class: 'primary' })),
   );
   const settings = el('dialog', { class: 'modal', 'data-settings': '' });
   settings.setAttribute('aria-labelledby', 'settings-title');
@@ -557,7 +557,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     goalBox,
     button('run-suggest', 'Find layouts', { class: 'primary' }),
     suggestResults,
-    modalActions(button('close-suggest', 'Close', { class: 'primary' })),
+    modalActions(button('close-suggest', 'Done', { class: 'primary' })),
   );
 
   const setsDialog = el('dialog', { class: 'modal wide', 'data-sets': '' });

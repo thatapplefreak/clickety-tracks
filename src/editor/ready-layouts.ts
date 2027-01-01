@@ -12,7 +12,7 @@ import type { EditorRuntime } from './runtime';
 export function openReadyLayouts(app: EditorRuntime): void {
   const dialog = el('dialog', { class: 'modal wide', 'data-ready-layouts': '' });
   dialog.setAttribute('aria-labelledby', 'ready-layouts-title');
-  const close = el('button', { type: 'button', class: 'primary' }, 'Close');
+  const close = el('button', { type: 'button', class: 'primary' }, 'Done');
   const actions = el('div', { class: 'modal-actions' });
   actions.append(close);
   close.addEventListener('click', () => dialog.close());
