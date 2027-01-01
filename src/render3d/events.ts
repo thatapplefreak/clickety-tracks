@@ -1,4 +1,5 @@
 import type { WreckPose } from '../layout/types';
+import { TOPPLED_ROLL_RAD } from '../train/wreck';
 
 export interface ViewImpactPose {
   x: number;
@@ -67,16 +68,18 @@ export function rememberImpacts(
   return next;
 }
 
-/** Faster impacts tip a little harder, without leaving the core wreck pose. */
+/** Faster impacts tip a little sooner. */
 export function impactRollScale(speedMmS: number): number {
   if (speedMmS <= 0) return 1;
   return Math.min(1.12, Math.max(0.82, 0.82 + speedMmS / 400));
 }
 
+/** Impact speed changes how fast a vehicle tips, never how far: it always ends flat. */
 export function applyImpactToRoll(
   roll: number,
   memory: ImpactMemory | undefined,
 ): number {
   if (!memory) return roll;
-  return Math.min(Math.PI / 2, roll * impactRollScale(memory.speedMmS));
+  const tip = Math.min(1, Math.max(0, roll / TOPPLED_ROLL_RAD));
+  return (Math.PI / 2) * tip ** (1 / impactRollScale(memory.speedMmS));
 }

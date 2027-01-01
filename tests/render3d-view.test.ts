@@ -7,7 +7,12 @@ import { makePlacedPiece } from '../src/layout/piece';
 import { buildBridgeLayout, buildOverUnderLayout } from '../src/layout/samples';
 import { layoutToThree } from '../src/render3d/coords';
 import { sampleElevatedRoute } from '../src/render3d/elevation';
-import { hitPiece, hitPlane, placementPoint } from '../src/render3d/picking';
+import {
+  hitPiece,
+  hitPlane,
+  hitWreckedVehicle,
+  placementPoint,
+} from '../src/render3d/picking';
 import {
   createSupports,
   createTrackMesh,
@@ -15,6 +20,9 @@ import {
   sharedTrackGeometry,
   trackBodyMaterial,
 } from '../src/render3d/trackMesh';
+import { syncVehicleMeshes, type VehicleMeshSpec } from '../src/render3d/trainMesh';
+import { vehiclePitches } from '../src/render3d/vehiclePitch';
+import { createTrainOnLayout, PathHistory } from '../src/train/follower';
 
 function cameraAt(x: number, y: number, z: number): THREE.PerspectiveCamera {
   const camera = new THREE.PerspectiveCamera(46, 1, 2, 12000);
@@ -67,6 +75,47 @@ describe('3D pointer picking', () => {
     const place = placementPoint(camera, ndcOf(camera, 120, -150, 0), elevatedTrack())!;
     expect(place.x).toBeCloseTo(120);
     expect(place.y).toBeCloseTo(-150);
+  });
+
+  it('reports the simulation position of a clicked wreck only', () => {
+    const root = new THREE.Group();
+    const [mesh] = syncVehicleMeshes(root, [{ trainId: 'a', kind: 'engine', color: 1 }]);
+    root.updateMatrixWorld(true);
+    const ndc = ndcOf(camera, 0, 0, 20);
+    mesh!.userData.wreckAt = { x: 5, y: -40 };
+    expect(hitWreckedVehicle(camera, ndc, root)).toEqual({ x: 5, y: -40 });
+    mesh!.userData.wreckAt = null;
+    expect(hitWreckedVehicle(camera, ndc, root)).toBeNull();
+  });
+});
+
+describe('vehicle mesh sync', () => {
+  const specs: VehicleMeshSpec[] = [
+    { trainId: 'a', kind: 'engine', color: 1 },
+    { trainId: 'a', kind: 'car', color: 2 },
+    { trainId: 'b', kind: 'engine', color: 3 },
+  ];
+
+  it('replaces a mismatch in place and keeps later meshes', () => {
+    const root = new THREE.Group();
+    const before = [...syncVehicleMeshes(root, specs)];
+    const after = syncVehicleMeshes(root, [
+      { ...specs[0]!, color: 9 },
+      ...specs.slice(1),
+    ]);
+    expect(after[0]).not.toBe(before[0]);
+    expect(after.slice(1)).toEqual(before.slice(1));
+    expect(root.children).toEqual(after);
+    expect(root.children.every((child) => child.parent === root)).toBe(true);
+    expect(before[0]!.parent).toBeNull();
+  });
+
+  it('drops surplus meshes', () => {
+    const root = new THREE.Group();
+    const before = [...syncVehicleMeshes(root, specs)];
+    syncVehicleMeshes(root, specs.slice(0, 1));
+    expect(root.children).toEqual([before[0]]);
+    expect(before[2]!.parent).toBeNull();
   });
 });
 
@@ -163,5 +212,16 @@ describe('ramps and two-level samples', () => {
     expect(tops[0]).toBeGreaterThan(tops[1]!);
     expect(tops[1]).toBeGreaterThan(64);
     expect(tops[0]).toBeLessThan(64 + RAMP_RISE_MM);
+  });
+
+  it('pitches each vehicle by the track under it', () => {
+    const layout = buildBridgeLayout();
+    const train = createTrainOnLayout(layout, undefined, 1)!;
+    train.distanceMm = 90;
+    const history = new PathHistory();
+    history.seed(layout, train);
+    const [engine, , lastCar] = vehiclePitches(layout, train, history);
+    expect(engine).toBeCloseTo(0);
+    expect(lastCar).toBeCloseTo(Math.atan2(64, 216), 1);
   });
 });

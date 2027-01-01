@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { TRACK_HEIGHT_MM } from '../catalog/dimensions';
 import type { ConsistPose } from '../train/follower';
-import { consistCenterHeight, layoutToThree, poseToMesh } from './coords';
+import type { Layout } from '../layout/types';
+import { consistCenterHeight, poseToMesh } from './coords';
 import { CAR_RED, GREY_FRONT, woodMaterial } from './materials';
+import { toppledVehiclePose } from './topplePose';
+import { VEHICLE_SIZE } from './vehicleSize';
 
-const ENGINE_LENGTH = 78;
-const CAR_LENGTH = 62;
-const BODY_WIDTH = 32;
+const ENGINE_LENGTH = VEHICLE_SIZE.engine.lengthMm;
+const CAR_LENGTH = VEHICLE_SIZE.car.lengthMm;
+const BODY_WIDTH = VEHICLE_SIZE.engine.widthMm;
 const ENGINE_HEIGHT = 28;
 const CAR_HEIGHT = 22;
 
@@ -68,36 +71,67 @@ export function createCarMesh(color = CAR_RED): THREE.Group {
   return group;
 }
 
+/** Place an upright vehicle on the rails. */
 export function applyConsistPose(group: THREE.Group, pose: TrainMeshPose): void {
   const mesh = poseToMesh({
     x: pose.x,
     y: pose.y,
-    z: 0,
+    z: pose.z,
     heading: pose.heading,
     pitch: pose.pitch ?? 0,
-    roll: pose.roll ?? 0,
   });
-  const height = pose.kind === 'engine' ? ENGINE_HEIGHT : CAR_HEIGHT;
-  const roll = pose.roll ?? 0;
-  const squash = pose.squash ?? 1;
-  const tip = Math.min(1, Math.abs(roll) / (Math.PI / 2));
-  const clearMm = 18 * tip;
-  const sideX = Math.cos(pose.heading + Math.PI / 2) * clearMm;
-  const sideY = Math.sin(pose.heading + Math.PI / 2) * clearMm;
-  const cleared = layoutToThree(pose.x + sideX, pose.y + sideY, 0);
+  const height = VEHICLE_SIZE[pose.kind].heightMm;
+  const width = VEHICLE_SIZE[pose.kind].widthMm;
   group.position.set(
-    cleared.x,
-    consistCenterHeight(pose.z + TRACK_HEIGHT_MM, height, BODY_WIDTH, roll) -
-      height / 2 -
-      4,
-    cleared.z,
+    mesh.position.x,
+    consistCenterHeight(pose.z + TRACK_HEIGHT_MM, height, width, 0) - height / 2 - 4,
+    mesh.position.z,
   );
-  group.rotation.order = 'YXZ';
-  group.rotation.y = mesh.yaw;
-  group.rotation.x = mesh.roll;
-  group.rotation.z = mesh.pitch;
-  // Keep the wooden body readable while it rolls. Core squash is for the 2D view.
-  group.scale.set(1, Math.max(0.92, squash), 1);
+  group.rotation.set(0, mesh.yaw, mesh.pitch, 'YXZ');
+}
+
+/** Place a derailing, crashing, or toppled vehicle beside or on top of its track. */
+export function applyToppledPose(
+  group: THREE.Group,
+  pose: ConsistPose,
+  layout: Layout,
+): void {
+  const toppled = toppledVehiclePose(layout, pose);
+  group.position.copy(toppled.position);
+  group.quaternion.copy(toppled.quaternion);
+}
+
+export interface VehicleMeshSpec {
+  trainId: string;
+  kind: ConsistPose['kind'];
+  color: number;
+}
+
+/**
+ * Make `root` hold one mesh per spec, in the same order. Matching meshes are kept;
+ * a mismatch is replaced in place, so later vehicles keep their own meshes.
+ */
+export function syncVehicleMeshes(
+  root: THREE.Group,
+  specs: VehicleMeshSpec[],
+): THREE.Group[] {
+  const previous = root.children as THREE.Group[];
+  const next = specs.map((spec, index) => {
+    const stamp = `${spec.trainId}:${spec.kind}:${spec.color}`;
+    const existing = previous[index];
+    if (existing?.userData.stamp === stamp) return existing;
+    const mesh =
+      spec.kind === 'engine' ? createEngineMesh(spec.color) : createCarMesh(spec.color);
+    mesh.userData.stamp = stamp;
+    return mesh;
+  });
+  const kept = new Set<THREE.Object3D>(next);
+  for (const child of previous) {
+    if (!kept.has(child)) child.parent = null;
+  }
+  for (const child of next) child.parent = root;
+  root.children = next;
+  return next;
 }
 
 export function consistLength(kind: ConsistPose['kind']): number {
