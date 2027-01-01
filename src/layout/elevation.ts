@@ -36,3 +36,29 @@ export function isSupported(layout: Layout, piece: PlacedPiece): boolean {
   if (category === 'riser' || category === 'bridge' || category === 'ramp') return true;
   return supportingRisers(layout, piece).length > 0;
 }
+
+export function isDescendingRamp(piece: PlacedPiece): boolean {
+  return geometryOf(piece).category === 'ramp' && piece.flipped;
+}
+
+export interface LevelMark {
+  pieceId: string;
+  heightMm: number;
+  elevated: boolean;
+  supported: boolean;
+  riserIds: string[];
+}
+
+/** Per-piece height and riser support for the 2D level helper. */
+export function levelMarks(layout: Layout): LevelMark[] {
+  return layout.pieces.map((piece) => {
+    const risers = supportingRisers(layout, piece);
+    return {
+      pieceId: piece.id,
+      heightMm: pieceHeightMm(piece),
+      elevated: isElevated(piece),
+      supported: isSupported(layout, piece),
+      riserIds: risers.map((riser) => riser.id),
+    };
+  });
+}

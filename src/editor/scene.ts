@@ -9,7 +9,7 @@ import {
 } from '../catalog/dimensions';
 import { sampleCenterline } from '../geometry/paths';
 import { transformSegments, worldConnectors } from '../geometry/pose';
-import { pieceHeightMm, supportingRisers } from '../layout/elevation';
+import { levelMarks, pieceHeightMm, supportingRisers } from '../layout/elevation';
 import {
   connectorKey,
   nearbyLikeGenderPairs,
@@ -182,6 +182,7 @@ export class TrackScene {
           piece.x +
           piece.y * 3 +
           piece.rotation * 10 +
+          piece.z * 5 +
           (piece.flipped ? 1 : 0)) %
         1_000_000_007;
     }
@@ -203,6 +204,7 @@ export class TrackScene {
     }
     this.drawJoinedJoints(layout);
     this.drawSupports(layout);
+    this.drawLevelHelper(layout);
     for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
       this.trackRoot.add(clashMarker(pair.a.position.x, pair.a.position.y));
       this.trackRoot.add(clashMarker(pair.b.position.x, pair.b.position.y));
@@ -314,9 +316,15 @@ export class TrackScene {
     if (type.category === 'ramp') {
       parent.add(heightTick(piece, 'a'));
       parent.add(heightTick(piece, 'b'));
-      parent.add(heightLabel(piece, 'a', '0 mm'));
-      parent.add(heightLabel(piece, 'b', `${type.riseMm ?? 64} mm`));
+      for (const connector of worldConnectors(piece, type)) {
+        parent.add(
+          heightLabel(piece, connector.connectorId, `${Math.round(connector.z)} mm`),
+        );
+      }
       parent.add(rampShade(piece));
+    }
+    if (type.category === 'tunnel') {
+      parent.add(tunnelMark(piece));
     }
     if (type.switchable) {
       parent.add(makeMarker(piece.x, piece.y, 0x8b3a3a));
@@ -331,6 +339,27 @@ export class TrackScene {
     for (const connector of worldConnectors(piece, geometryOf(piece))) {
       if (occupied.has(connectorKey(piece.id, connector.connectorId))) continue;
       parent.add(drawEnd(connector, false));
+    }
+  }
+
+  private drawLevelHelper(layout: Layout): void {
+    const marks = levelMarks(layout);
+    if (!marks.some((mark) => mark.elevated)) return;
+    const levels = [...new Set(marks.map((mark) => Math.round(mark.heightMm)))].sort(
+      (a, b) => a - b,
+    );
+    this.trackRoot.add(
+      heightLabelAt(
+        layout.table.widthMm / 2 - 70,
+        -layout.table.depthMm / 2 + 24,
+        levels.map((level) => `${level}`).join(' / ') + ' mm',
+      ),
+    );
+    for (const mark of marks) {
+      if (mark.supported) continue;
+      const piece = layout.pieces.find((item) => item.id === mark.pieceId);
+      if (!piece) continue;
+      this.trackRoot.add(clashMarker(piece.x, piece.y));
     }
   }
 
@@ -508,7 +537,11 @@ function drawJoinedJoint(
   neck.position.set(jointX - hx * 14, jointY - hy * 14, 0.88);
   neck.rotation.z = male.heading;
   const socket = new THREE.Mesh(
-    new THREE.RingGeometry(SOCKET_DIAMETER_MM / 2 + 1.2, SOCKET_DIAMETER_MM / 2 + 5.2, 24),
+    new THREE.RingGeometry(
+      SOCKET_DIAMETER_MM / 2 + 1.2,
+      SOCKET_DIAMETER_MM / 2 + 5.2,
+      24,
+    ),
     new THREE.MeshBasicMaterial({ color: SOCKET, side: THREE.DoubleSide }),
   );
   socket.position.set(jointX, jointY, 0.82);
@@ -564,6 +597,15 @@ function clashMarker(x: number, y: number): THREE.Mesh {
   );
   mesh.position.set(x, y, 0.8);
   return mesh;
+}
+
+function tunnelMark(piece: PlacedPiece): THREE.Group {
+  const group = new THREE.Group();
+  const body = outlinedRect(28, TRACK_WIDTH_MM + 10, 0x5c5348);
+  body.position.set(piece.x, piece.y, 0.55);
+  body.rotation.z = piece.rotation;
+  group.add(body);
+  return group;
 }
 
 function rampShade(piece: PlacedPiece): THREE.Mesh {
@@ -626,19 +668,19 @@ function heightLabel(
 
 function heightLabelAt(x: number, y: number, text: string): THREE.Sprite {
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
+  canvas.width = 192;
   canvas.height = 48;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = 'rgba(43,36,28,0.78)';
-  ctx.fillRect(0, 0, 128, 48);
+  ctx.fillRect(0, 0, 192, 48);
   ctx.fillStyle = '#f7f1e6';
   ctx.font = '22px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(text, 64, 32);
+  ctx.fillText(text, 96, 32);
   const texture = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
   sprite.position.set(x, y, 1.1);
-  sprite.scale.set(36, 14, 1);
+  sprite.scale.set(48, 14, 1);
   return sprite;
 }
 

@@ -137,7 +137,9 @@ export class TrackScene3D {
 
 function trackMesh(piece: Layout['pieces'][0]): THREE.Group {
   const group = new THREE.Group();
-  const rise = geometryOf(piece).riseMm ?? 0;
+  const ends = worldConnectors(piece, geometryOf(piece));
+  const z0 = ends[0]?.z ?? piece.z;
+  const z1 = ends[ends.length - 1]?.z ?? piece.z;
   for (const route of geometryOf(piece).routes) {
     const points = sampleCenterline(transformSegments(piece, route.segments), 10);
     for (let i = 0; i < points.length - 1; i += 1) {
@@ -147,7 +149,7 @@ function trackMesh(piece: Layout['pieces'][0]): THREE.Group {
       const dy = b.y - a.y;
       const len = Math.hypot(dx, dy) || 1;
       const t = points.length <= 1 ? 0 : i / (points.length - 1);
-      const z = piece.z + rise * t;
+      const z = z0 + (z1 - z0) * t;
       const segment = new THREE.Mesh(
         new THREE.BoxGeometry(len + 1, TRACK_HEIGHT_MM, TRACK_WIDTH_MM),
         new THREE.MeshLambertMaterial({ color: 0xc9955a }),
