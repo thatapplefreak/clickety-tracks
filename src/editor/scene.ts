@@ -15,6 +15,7 @@ import {
   pieceHeightMm,
   supportingRisers,
 } from '../layout/elevation';
+import { tunnelsOverTrack } from '../layout/cover';
 import { objectsBackToFront, presetOf } from '../layout/objects';
 import {
   connectorKey,
@@ -220,7 +221,9 @@ export class TrackScene {
     this.drawJoinedJoints(layout);
     this.drawSupports(layout);
     this.drawLevelHelper(layout);
+    const covers = tunnelsOverTrack(layout);
     for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
+      if (covers.has(pair.a.pieceId) || covers.has(pair.b.pieceId)) continue;
       this.trackRoot.add(clashMarker(pair.a.position.x, pair.a.position.y));
       this.trackRoot.add(clashMarker(pair.b.position.x, pair.b.position.y));
     }

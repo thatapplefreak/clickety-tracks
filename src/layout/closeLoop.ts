@@ -61,7 +61,7 @@ export function closeLoop(layout: Layout): {
     const t = (index + 1) / chain.length;
     return { ...piece, x: piece.x + dx * t, y: piece.y + dy * t };
   });
-  const connections = rebuildConnections(pieces);
+  const connections = rebuildConnections(pieces, layout.connections);
   const joined = connections.some(
     (connection) =>
       endsMatch(connection, best!.a, best!.b) || endsMatch(connection, best!.b, best!.a),
