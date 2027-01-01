@@ -21,6 +21,7 @@ import {
   replaceLayout,
   setActiveLayout,
   setCollectionBulk,
+  setSwitch,
   toggleSwitch,
   upsertCollectionProduct,
   validateWorkspace,
@@ -539,6 +540,86 @@ export function createServer(
         return text(activeLayout(next));
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not remove piece');
+      }
+    },
+  );
+
+  server.registerTool(
+    'set_switch',
+    {
+      title: 'Set switch',
+      description:
+        'Set a switch or turntable to an explicit state: main/diverge for curved switches and the 4-way turntable, left/right for a Y switch.',
+      inputSchema: z.object({
+        pieceId: z.string(),
+        state: z.enum(['main', 'diverge', 'left', 'right']),
+      }),
+      annotations: { idempotentHint: true },
+    },
+    async ({ pieceId, state }) => {
+      try {
+        const next = await mutate(store, (doc) => setSwitch(doc, pieceId, state));
+        const piece = activeLayout(next).pieces.find((item) => item.id === pieceId);
+        return text({ pieceId, switchState: piece?.switchState });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not set switch');
+      }
+    },
+  );
+
+  server.registerTool(
+    'attach_chain',
+    {
+      title: 'Attach chain',
+      description:
+        'Attach a sequence of pieces by connector, starting from an open connector or the first unused connector on the active layout. No coordinates are required.',
+      inputSchema: z.object({
+        typeIds: z.array(z.string()).min(1).max(40),
+        targetPieceId: z.string().optional(),
+        targetConnectorId: z.string().optional(),
+      }),
+    },
+    async ({ typeIds, targetPieceId, targetConnectorId }) => {
+      try {
+        const next = await mutate(store, (doc) => {
+          let current = doc;
+          let pieceId = targetPieceId;
+          let connectorId = targetConnectorId;
+          if (!pieceId || !connectorId) {
+            const open = unusedConnectors(activeLayout(current))[0];
+            if (!open) throw new Error('No open connector to start the chain');
+            pieceId = open.pieceId;
+            connectorId = open.connectorId;
+          }
+          for (const typeId of typeIds) {
+            const layout = activeLayout(current);
+            const target = layout.pieces.find((piece) => piece.id === pieceId);
+            if (!target) throw new Error('Target piece not found');
+            const targetConnector = geometryOf(target).connectors.find(
+              (connector) => connector.id === connectorId,
+            );
+            if (!targetConnector) throw new Error('Unknown connector');
+            current = attachPiece(
+              current,
+              typeId,
+              pieceId,
+              connectorId,
+              inferMovingConnector(typeId, targetConnector.gender),
+            );
+            const placed = activeLayout(current).pieces.at(-1);
+            if (!placed) throw new Error('Attach failed');
+            const open = unusedConnectors(activeLayout(current)).find(
+              (item) => item.pieceId === placed.id,
+            );
+            if (!open) break;
+            pieceId = placed.id;
+            connectorId = open.connectorId;
+          }
+          return current;
+        });
+        return text(activeLayout(next));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not attach chain');
       }
     },
   );

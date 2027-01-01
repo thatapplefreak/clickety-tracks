@@ -224,6 +224,55 @@ describe('MCP tools', () => {
     });
   });
 
+  it('sets switches and attaches a connector chain', async () => {
+    await withClient(async (client) => {
+      await client.callTool({
+        name: 'create_layout',
+        arguments: { name: 'Chain' },
+      });
+      const placed = parseTool(
+        await client.callTool({
+          name: 'place_piece',
+          arguments: { typeId: 'straight_medium' },
+        }),
+      );
+      const firstId = (placed.data.pieces as { id: string }[])[0]?.id;
+      const chain = parseTool(
+        await client.callTool({
+          name: 'attach_chain',
+          arguments: {
+            typeIds: ['straight_short', 'switch_left'],
+            targetPieceId: firstId,
+            targetConnectorId: 'b',
+          },
+        }),
+      );
+      expect(chain.isError).toBe(false);
+      expect((chain.data.pieces as unknown[]).length).toBe(3);
+      const switchId = (chain.data.pieces as { id: string; typeId: string }[]).find(
+        (piece) => piece.typeId === 'switch_left',
+      )?.id;
+      const set = parseTool(
+        await client.callTool({
+          name: 'set_switch',
+          arguments: { pieceId: switchId, state: 'diverge' },
+        }),
+      );
+      expect(set.data.switchState).toBe('diverge');
+      const matched = parseTool(
+        await client.callTool({
+          name: 'match_products',
+          arguments: { queries: [{ query: 'BRIO 33342' }] },
+        }),
+      );
+      expect(matched.isError).toBe(false);
+      const open = parseTool(
+        await client.callTool({ name: 'list_open_connectors', arguments: {} }),
+      );
+      expect(Array.isArray(open.data.open)).toBe(true);
+    });
+  });
+
   it('rejects oversized import_collection payloads', async () => {
     await withClient(async (client) => {
       const result = await client.callTool({
