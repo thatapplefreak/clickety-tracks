@@ -26,7 +26,7 @@ import { findSnap } from '../src/layout/snap';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../src/layout/types';
 import { validateLayout } from '../src/layout/validate';
 import { pieceSamples } from '../src/suggest/validate';
-import { localHeightAt, pitchAt } from '../src/render3d/elevation';
+import { localHeightAt, pitchAt } from '../src/geometry/elevatedRoute';
 import { advanceTrain, createTrainOnLayout, poseOnTrain } from '../src/train/follower';
 import { atOpenEnd } from '../src/train/wreck';
 import { overuseWarnings, paletteRows } from '../src/ui/palette-model';

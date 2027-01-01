@@ -35,6 +35,13 @@ import {
   validateWorkspace,
 } from '../src/commands/workspace';
 import { usageRows } from '../src/layout/collection';
+import {
+  coversTrack,
+  moveObject,
+  presetOf,
+  removeObject,
+  setObjectRotation,
+} from '../src/layout/objects';
 import { activeLayout, emptyLayout, replaceActiveLayout } from '../src/layout/document';
 import { unusedConnectors } from '../src/layout/graph';
 import { validateLayout } from '../src/layout/validate';
@@ -106,6 +113,29 @@ function runningOptions(layout: Layout) {
       speed: speedName(train.speedMmS ?? 90) ?? 'custom',
       routing: train.routing ?? 'set',
     })),
+  };
+}
+
+/** An angle in degrees from 0 up to 360, to 0.01. Rounding comes first, as it can reach 360. */
+function reportedDegrees(radians: number): number {
+  return (Math.round((radians * 18_000) / Math.PI) / 100) % 360;
+}
+
+/** A table object as the object tools report it. */
+function objectRow(layout: Layout, objectId: string) {
+  const object = layout.objects.find((item) => item.id === objectId);
+  if (!object) throw new Error('Object not found');
+  const { widthMm, depthMm } = presetOf(object);
+  return {
+    id: object.id,
+    name: object.name,
+    kind: object.kind,
+    x: object.x,
+    y: object.y,
+    rotationDeg: reportedDegrees(object.rotation),
+    widthMm,
+    depthMm,
+    coversTrack: coversTrack(layout, object),
   };
 }
 
@@ -508,7 +538,7 @@ export function createServer(
     {
       title: 'Place piece',
       description:
-        'Place a piece. x and y are optional: omit them to drop the first piece at the table origin, or to snap near 0,0. Prefer attach_piece once a layout has open connectors.',
+        'Place a piece. x and y are optional: omit them to drop the first piece at the table origin, or to snap near 0,0. Prefer attach_piece once a layout has open connectors. Open ends that then meet within joint play are joined too, so the last piece closes a loop.',
       inputSchema: z.object({
         typeId: z.string(),
         x: z.number().finite().optional(),
@@ -534,7 +564,7 @@ export function createServer(
     {
       title: 'Attach piece',
       description:
-        'Attach a new piece to a specific open connector. Male only joins female. movingConnectorId is optional: the first opposite-gender connector is used, or the one at the same height on a short hill ramp. A hill needs an end ramp at each end: ramp_hill_end is male at both ends, and ramp_hill_end_female joins a male end of flat track. No coordinates are required.',
+        'Attach a new piece to a specific open connector. Male only joins female. movingConnectorId is optional: the first opposite-gender connector is used, or the one at the same height on a short hill ramp. A hill needs an end ramp at each end: ramp_hill_end is male at both ends, and ramp_hill_end_female joins a male end of flat track. No coordinates are required. Other open ends that then meet are joined too.',
       inputSchema: z.object({
         typeId: z.string(),
         targetPieceId: z.string(),
@@ -592,6 +622,112 @@ export function createServer(
         return text(activeLayout(next));
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not remove piece');
+      }
+    },
+  );
+
+  server.registerTool(
+    'list_objects',
+    {
+      title: 'List table objects',
+      description:
+        'List the buildings, stops, signs, trees, and hills on the active layout, or a named layout id. x and y are the middle in millimetres from the table centre. coversTrack is true when an object stands on track.',
+      inputSchema: z.object({ layoutId: z.string().optional() }),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async ({ layoutId }) => {
+      try {
+        const doc = await loadOrCreate(store);
+        const layout = layoutId
+          ? doc.layouts.find((item) => item.id === layoutId)
+          : activeLayout(doc);
+        if (!layout) return error('Layout not found');
+        return text({
+          layoutId: layout.id,
+          table: layout.table,
+          objects: layout.objects.map((object) => objectRow(layout, object.id)),
+        });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not list objects');
+      }
+    },
+  );
+
+  server.registerTool(
+    'move_object',
+    {
+      title: 'Move table object',
+      description:
+        'Move a table object on the active layout so that its middle is at x, y, in millimetres from the table centre. A point off the table is refused. Ids come from list_objects.',
+      inputSchema: z.object({
+        objectId: z.string(),
+        x: z.number(),
+        y: z.number(),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ objectId, x, y }) => {
+      try {
+        const next = await mutate(store, (doc) =>
+          replaceActiveLayout(doc, moveObject(activeLayout(doc), objectId, x, y)),
+        );
+        return text(objectRow(activeLayout(next), objectId));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not move object');
+      }
+    },
+  );
+
+  server.registerTool(
+    'rotate_object',
+    {
+      title: 'Rotate table object',
+      description:
+        'Turn a table object on the active layout to an angle in degrees, counter-clockwise. The angle is absolute, not added to the current one.',
+      inputSchema: z.object({
+        objectId: z.string(),
+        rotationDeg: z.number().min(-360).max(360),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ objectId, rotationDeg }) => {
+      try {
+        const rotation = (rotationDeg * Math.PI) / 180;
+        const next = await mutate(store, (doc) =>
+          replaceActiveLayout(
+            doc,
+            setObjectRotation(activeLayout(doc), objectId, rotation),
+          ),
+        );
+        return text(objectRow(activeLayout(next), objectId));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not rotate object');
+      }
+    },
+  );
+
+  server.registerTool(
+    'remove_object',
+    {
+      title: 'Remove table object',
+      description: 'Remove a table object from the active layout.',
+      inputSchema: z.object({ objectId: z.string() }),
+      annotations: { destructiveHint: true },
+    },
+    async ({ objectId }) => {
+      try {
+        const loaded = await store.load();
+        if (loaded.status === 'ok') await store.backup?.('before-remove-object');
+        const next = await mutate(store, (doc) =>
+          replaceActiveLayout(doc, removeObject(activeLayout(doc), objectId)),
+        );
+        const layout = activeLayout(next);
+        return text({
+          removed: objectId,
+          objects: layout.objects.map((object) => objectRow(layout, object.id)),
+        });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not remove object');
       }
     },
   );
@@ -703,7 +839,8 @@ export function createServer(
     'close_loop',
     {
       title: 'Close loop',
-      description: 'Close a nearly meeting loop using recorded joint flex.',
+      description:
+        'Close a nearly meeting loop using joint flex. Placing and attaching pieces already does this, so it is rarely needed.',
       inputSchema: z.object({}),
     },
     async () => {

@@ -261,14 +261,19 @@ export function objectHeightMm(object: SceneObject): number {
 }
 
 /** Toy model of a table object at its place in the layout. */
-export function createSceneObject(object: SceneObject): THREE.Group {
+export function createSceneObject(
+  object: SceneObject,
+  material: THREE.Material = paintMaterial,
+): THREE.Group {
   const preset = presetOf(object);
   const group = new THREE.Group();
   group.name = preset.id;
   const at = layoutToThree(object.x, object.y, object.z);
   group.position.set(at.x, at.y, at.z);
   group.rotation.y = object.rotation;
-  const body = new THREE.Mesh(modelOf(preset.id), paintMaterial);
+  const body = new THREE.Mesh(modelOf(preset.id), material);
+  // Only the model answers to picking, not the shade around it.
+  body.userData.objectId = object.id;
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body, createContactShade(preset.widthMm * 1.3, preset.depthMm * 1.35));

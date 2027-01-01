@@ -5,7 +5,7 @@ import type { Layout } from '../layout/types';
 import type { ConsistPose } from '../train/follower';
 import { TOPPLED_ROLL_RAD } from '../train/wreck';
 import { headingToYaw, layoutToThree } from './coords';
-import { sampleElevatedRoute, type ElevatedSample } from './elevation';
+import { sampleElevatedRoute, type ElevatedSample } from '../geometry/elevatedRoute';
 import { VEHICLE_SIZE } from './vehicleSize';
 
 /**

@@ -14,7 +14,7 @@ export {
   pitchAt,
   sampleElevatedRoute,
   sampleLocalRoute,
-} from './elevation';
+} from '../geometry/elevatedRoute';
 export {
   applyImpactToRoll,
   impactRollScale,

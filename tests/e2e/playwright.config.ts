@@ -10,12 +10,13 @@ const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: '.',
   outputDir: path.join(repoRoot, 'test-results'),
-  timeout: 30_000,
+  // GitHub runners have no GPU and are slower than a dev machine.
+  timeout: process.env.CI ? 60_000 : 30_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
   workers: 2,
   forbidOnly: Boolean(process.env.CI),
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: {
     baseURL,
@@ -44,7 +45,10 @@ export default defineConfig({
       // Keep a developer's MCP workspace file from being pushed into the page.
       TRAIN_TABLE_DATA_DIR: path.join(repoRoot, 'node_modules/.cache/e2e-data'),
       // Two servers must not share one dependency cache.
-      TRAIN_TABLE_VITE_CACHE_DIR: path.join(repoRoot, 'node_modules/.cache/e2e-vite'),
+      TRAIN_TABLE_VITE_CACHE_DIR: path.join(
+        repoRoot,
+        `node_modules/.cache/e2e-vite-${port}`,
+      ),
     },
   },
 });

@@ -1,5 +1,4 @@
 import {
-  closeActiveLoop,
   deletePiece,
   replaceLayout,
   setCollectionQuantity,
@@ -33,6 +32,11 @@ import { togglePanel } from '../ui/prefs';
 import { isNarrow, setStatus } from '../ui/shell';
 import { showTrainSpeed } from '../ui/train-options';
 import type { PieceCategory } from '../catalog/types';
+import {
+  deleteSelectedObject,
+  duplicateSelectedObject,
+  rotateSelectedObject,
+} from './objects';
 import { ROTATE_STEP, type EditorRuntime } from './runtime';
 
 export function bindToolbar(app: EditorRuntime): void {
@@ -121,9 +125,6 @@ export function bindToolbar(app: EditorRuntime): void {
           }),
           true,
         );
-      } else if (action === 'close') {
-        app.pushUndo();
-        await app.commit(closeActiveLoop(app.workspace));
       } else if (action === 'undo') {
         await app.applyUndo();
       } else if (action === 'redo') {
@@ -187,7 +188,10 @@ export function bindToolbar(app: EditorRuntime): void {
       } else if (action === 'show-welcome') {
         app.root.querySelector<HTMLDialogElement>('[data-settings]')?.close();
         app.showWelcome();
+      } else if (action === 'duplicate-object') {
+        duplicateSelectedObject(app);
       } else if (action === 'rotate' && app.selectedId) {
+        if (rotateSelectedObject(app, ROTATE_STEP)) return;
         app.pushUndo();
         const piece = app.layout().pieces.find((item) => item.id === app.selectedId)!;
         await app.commit(
@@ -206,6 +210,7 @@ export function bindToolbar(app: EditorRuntime): void {
       } else if (action === 'flip') {
         await app.flipSelected();
       } else if (action === 'delete' && app.selectedId) {
+        if (deleteSelectedObject(app)) return;
         app.pushUndo();
         await app.commit(deletePiece(app.workspace, app.selectedId));
       } else if (action === 'toggle-switch' && app.selectedId) {
@@ -230,13 +235,13 @@ export function bindToolbar(app: EditorRuntime): void {
         app.persistPrefs();
         app.drawUi();
         app.scene.resize();
-        app.scene3d.resize();
+        app.scene3d?.resize();
       } else if (action === 'toggle-right') {
         app.prefs = togglePanel(app.prefs, 'right', isNarrow());
         app.persistPrefs();
         app.drawUi();
         app.scene.resize();
-        app.scene3d.resize();
+        app.scene3d?.resize();
       } else if (action === 'open-collection') {
         app.ui.collectionDialog.showModal();
         app.drawUi();

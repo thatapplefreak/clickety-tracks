@@ -9,7 +9,7 @@ import {
 import { geometryOf, underpassOf } from '../catalog/geometry';
 import { routeLength } from '../geometry/paths';
 import type { PlacedPiece } from '../layout/types';
-import { localHeightAt } from './elevation';
+import { localHeightAt } from '../geometry/elevatedRoute';
 import { paintMaterial } from './materials';
 import {
   ball,

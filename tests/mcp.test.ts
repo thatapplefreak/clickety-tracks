@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { createServer } from '../mcp/server';
 import { MemoryPlaybackStore } from '../mcp/playback';
 import { MemoryStore } from '../src/persist/store';
-import { createWorkspace } from '../src/layout/document';
+import { createWorkspace, emptyLayout } from '../src/layout/document';
+import { OBJECT_PRESETS, placeObject } from '../src/layout/objects';
 import { buildOvalLayout } from '../src/layout/samples';
 import { defaultCollection } from '../src/layout/collection';
 
@@ -230,6 +231,23 @@ describe('MCP tools', () => {
     });
   });
 
+  it('joins both ends of the piece that completes a loop', async () => {
+    await withClient(async (client) => {
+      const call = async (name: string, args: Record<string, unknown>) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+      await call('create_layout', { name: 'Loop' });
+      await call('place_piece', { typeId: 'straight_long' });
+      const turn = Array.from({ length: 4 }, () => 'curve_large');
+      await call('attach_chain', { typeIds: [...turn, 'straight_long', ...turn] });
+      const open = await call('list_open_connectors', {});
+      expect(open.data.open).toEqual([]);
+      const layout = await call('get_layout', {});
+      expect(layout.data.connections).toHaveLength(10);
+      // Older scripts still finish by asking for this.
+      expect((await call('close_loop', {})).isError).toBe(false);
+    });
+  });
+
   it('sets switches and attaches a connector chain', async () => {
     await withClient(async (client) => {
       await client.callTool({
@@ -423,6 +441,98 @@ describe('MCP tools', () => {
         const tool = tools.find((item) => item.name === name);
         expect(tool?.annotations?.idempotentHint).toBe(false);
       }
+    });
+  });
+
+  it('lists, moves, turns, and removes table objects', async () => {
+    await withClient(async (client, store) => {
+      const layout = { ...buildOvalLayout(), objects: [] };
+      const placed = placeObject(placeObject(layout, 'station', 0, 0), 'tree', 90, 20);
+      await store.save(createWorkspace(placed, defaultCollection()));
+      const [station, tree] = placed.objects.map((item) => item.id);
+      const call = async (name: string, args: Record<string, unknown> = {}) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+
+      const listed = (await call('list_objects')).data;
+      expect(listed.objects).toMatchObject([
+        { id: station, name: 'Station', x: 0, y: 0, rotationDeg: 0, coversTrack: false },
+        { id: tree, name: 'Tree', widthMm: 46 },
+      ]);
+      expect((await call('list_objects', { layoutId: 'gone' })).isError).toBe(true);
+
+      const moved = await call('move_object', { objectId: station, x: 0, y: 202 });
+      expect(moved.data).toMatchObject({ id: station, y: 202, coversTrack: true });
+      const turned = await call('rotate_object', { objectId: station, rotationDeg: -90 });
+      expect(turned.data).toMatchObject({ rotationDeg: 270, y: 202 });
+      for (const [set, reported] of [
+        [22.5, 22.5],
+        [359.7, 359.7],
+        [359.999, 0],
+        [360, 0],
+        [-0.25, 359.75],
+      ]) {
+        const { data } = await call('rotate_object', {
+          objectId: station,
+          rotationDeg: set,
+        });
+        expect(data.rotationDeg, `${set}`).toBe(reported);
+      }
+      for (const [name, args] of [
+        ['move_object', { objectId: station, x: 9000, y: 0 }],
+        ['move_object', { objectId: 'gone', x: 0, y: 0 }],
+        ['rotate_object', { objectId: 'gone', rotationDeg: 0 }],
+        ['remove_object', { objectId: 'gone' }],
+      ] as const) {
+        expect((await call(name, args)).isError, name).toBe(true);
+      }
+
+      const removed = await call('remove_object', { objectId: station });
+      expect(removed.data).toMatchObject({ removed: station, objects: [{ id: tree }] });
+      const saved = (await store.load()).document!.layouts[0]!;
+      expect(saved.objects.map((item) => item.id)).toEqual([tree]);
+      expect(saved.pieces).toHaveLength(layout.pieces.length);
+    });
+  });
+
+  it('edits every kind of table object', async () => {
+    await withClient(async (client, store) => {
+      const placed = OBJECT_PRESETS.reduce(
+        (layout, preset) => placeObject(layout, preset.id, 0, 0),
+        emptyLayout('Objects'),
+      );
+      await store.save(createWorkspace(placed, defaultCollection()));
+      const call = async (name: string, args: Record<string, unknown> = {}) =>
+        parseTool(await client.callTool({ name, arguments: args })).data;
+      const { objects } = await call('list_objects');
+      expect(objects).toMatchObject(
+        OBJECT_PRESETS.map(({ name, widthMm, depthMm }) => ({ name, widthMm, depthMm })),
+      );
+      for (const { id: objectId, name } of placed.objects) {
+        await call('move_object', { objectId, x: 50, y: -40 });
+        const turned = await call('rotate_object', { objectId, rotationDeg: 90 });
+        expect(turned).toMatchObject({ name, x: 50, y: -40, rotationDeg: 90 });
+        expect(await call('remove_object', { objectId })).toMatchObject({
+          removed: objectId,
+        });
+      }
+      expect((await call('list_objects')).objects).toEqual([]);
+    });
+  });
+
+  it('says which object tools change or remove something', async () => {
+    await withClient(async (client) => {
+      const { tools } = await client.listTools();
+      const hints = (name: string) =>
+        tools.find((item) => item.name === name)?.annotations;
+      expect(hints('list_objects')).toMatchObject({ readOnlyHint: true });
+      for (const name of ['move_object', 'rotate_object']) {
+        expect(hints(name)).toMatchObject({
+          destructiveHint: false,
+          idempotentHint: true,
+        });
+      }
+      expect(hints('remove_object')).toMatchObject({ destructiveHint: true });
+      expect(hints('remove_object')?.readOnlyHint).not.toBe(true);
     });
   });
 

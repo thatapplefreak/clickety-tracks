@@ -172,8 +172,6 @@ export const SNAP_HEADING_RAD = (14 * Math.PI) / 180;
 export const FLEX_DISTANCE_MM = 3;
 export const FLEX_HEADING_RAD = (5 * Math.PI) / 180;
 export const FLEX_HEIGHT_MM = 2;
-/** Search radius used by Close loop when a chain almost meets. */
-export const CLOSE_LOOP_SEARCH_MM = 28;
 
 /** After a snap, connectors closer than this are treated as joined. */
 export const JOIN_DISTANCE_MM = FLEX_DISTANCE_MM;

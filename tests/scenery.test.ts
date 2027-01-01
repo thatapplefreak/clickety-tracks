@@ -6,7 +6,7 @@ import { OBJECT_PRESETS, placeObject, presetOf } from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
 import type { PlacedPiece } from '../src/layout/types';
 import { batchMeshes, clearBatches } from '../src/render3d/batch';
-import { deckHeightMm, pieceLengthMm } from '../src/render3d/elevation';
+import { deckHeightMm, pieceLengthMm } from '../src/geometry/elevatedRoute';
 import { paintMaterial } from '../src/render3d/materials';
 import { createSceneObject, objectHeightMm } from '../src/render3d/scenery';
 import { createStructure } from '../src/render3d/structures';

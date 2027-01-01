@@ -15,7 +15,7 @@ import {
   localHeightAt,
   pitchAt,
   sampleElevatedRoute,
-} from '../src/render3d/elevation';
+} from '../src/geometry/elevatedRoute';
 import {
   applyImpactToRoll,
   impactRollScale,

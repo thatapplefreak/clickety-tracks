@@ -2,6 +2,7 @@ import { geometryOf } from '../catalog/geometry';
 import { worldConnectors } from '../geometry/pose';
 import { quantityOf, usedCounts } from './collection';
 import { gendersMate, nearbyLikeGenderPairs } from './connections';
+import { tunnelsOverTrack } from './cover';
 import { isSupported, gradeSeparated, pieceHeightMm } from './elevation';
 import { unusedConnectors } from './graph';
 import { insideTable } from './objects';
@@ -34,9 +35,11 @@ export function validateLayout(layout: Layout, collection?: Collection): LayoutI
   const issues: LayoutIssue[] = [];
   const pieces = new Map(layout.pieces.map((piece) => [piece.id, piece]));
 
+  const covers = tunnelsOverTrack(layout);
+
   for (const open of unusedConnectors(layout)) {
     const piece = pieces.get(open.pieceId);
-    if (!piece) continue;
+    if (!piece || covers.has(piece.id)) continue;
     if (geometryOf(piece).category === 'buffer') continue;
     const connector = worldConnectors(piece, geometryOf(piece)).find(
       (item) => item.connectorId === open.connectorId,
@@ -54,6 +57,7 @@ export function validateLayout(layout: Layout, collection?: Collection): LayoutI
   }
 
   for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
+    if (covers.has(pair.a.pieceId) || covers.has(pair.b.pieceId)) continue;
     issues.push({
       code: 'gender_mismatch',
       message: `Two ${pair.a.gender} ends need an adapter`,
@@ -92,6 +96,8 @@ export function validateLayout(layout: Layout, collection?: Collection): LayoutI
     for (let j = i + 1; j < layout.pieces.length; j += 1) {
       const a = layout.pieces[i]!;
       const b = layout.pieces[j]!;
+      // A tunnel goes over track, but two tunnels in one place still overlap.
+      if (covers.has(a.id) !== covers.has(b.id)) continue;
       const stacked =
         !gradeSeparated(a, b) && Math.hypot(a.x - b.x, a.y - b.y) < STACKED_MM;
       if (!stacked && !runsThroughWood(a, b)) continue;
