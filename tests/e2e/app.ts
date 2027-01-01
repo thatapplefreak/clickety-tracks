@@ -31,7 +31,7 @@ export class TrainTable {
   }
 
   async clearTable(): Promise<void> {
-    await this.page.getByRole('button', { name: 'Clear', exact: true }).first().click();
+    await this.page.getByRole('button', { name: 'Clear table', exact: true }).click();
     await this.page
       .getByRole('dialog', { name: 'Clear table' })
       .getByRole('button', { name: 'Clear', exact: true })

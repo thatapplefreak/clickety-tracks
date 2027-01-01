@@ -64,14 +64,14 @@ test('runs the train when playing and holds it when paused', async ({ page, tabl
   expect((await table.train()).motion).toBe('running');
 });
 
-test('derails the train when the piece under it is removed', async ({ table }) => {
+test('derails the train when the piece under it is removed', async ({ page, table }) => {
   await table.pause();
   const before = await table.train();
   const start = activeLayout((await table.exportWorkspace()).workspace);
   const under = start.pieces.find((piece) => piece.id === before.pieceId)!;
   // Click the middle of the piece: the train itself may be right at a joint.
   await table.clickTable(under.x, under.y);
-  await table.inspector.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete piece', exact: true }).click();
 
   await expect(table.motionLabels.first()).toHaveText('derailing');
   const layout = activeLayout((await table.exportWorkspace()).workspace);
