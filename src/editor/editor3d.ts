@@ -77,6 +77,8 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
         app.trains[wreckHit] = restored;
         app.histories[wreckHit] = new PathHistory();
         app.histories[wreckHit]!.seed(app.layout(), restored);
+        app.lastWreckAlert = '';
+        app.drawUi();
       }
       return true;
     },

@@ -47,6 +47,8 @@ export interface EditorDom {
   layoutSelect: HTMLSelectElement;
   searchInput: HTMLInputElement;
   render: (state: ShellState) => void;
+  /** Refresh only the motion labels and wreck badge, for changes between renders. */
+  updateMotion: (trains: TrainState[]) => void;
   toast: ToastHost;
   confirm: (title: string, message: string, confirmLabel?: string) => Promise<boolean>;
   prompt: (title: string, label: string, value: string) => Promise<string | null>;
@@ -444,12 +446,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     renderUsage(usage, state);
     renderProducts(productList, state);
     renderIssues(issuesBox, state);
-    const toppled = toppledCount(state.trains);
-    wreckBadge.classList.toggle('hidden', toppled === 0);
-    wreckBadge.textContent =
-      toppled === 1
-        ? '1 train is off the track. Click it to re-rail.'
-        : `${toppled} trains are off the track. Click one, or use Re-rail All.`;
+    renderWreckBadge(wreckBadge, state.trains);
     overlay.classList.toggle('hidden', state.view3d);
     playButton.textContent = state.playing ? 'Pause' : 'Play';
     playButton.setAttribute('aria-pressed', state.playing ? 'true' : 'false');
@@ -502,6 +499,15 @@ export function mountShell(root: HTMLElement): EditorDom {
     }
   }
 
+  function updateMotion(trains: TrainState[]): void {
+    const labels = trainsBox.querySelectorAll<HTMLElement>('[data-train-motion]');
+    for (const label of labels) {
+      const train = trains.find((item) => item.id === label.dataset.trainMotion);
+      label.textContent = train?.motion ?? 'running';
+    }
+    renderWreckBadge(wreckBadge, trains);
+  }
+
   return {
     canvas,
     overlay,
@@ -518,6 +524,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     layoutSelect,
     searchInput,
     render,
+    updateMotion,
     toast,
     confirm: (title, message, confirmLabel) =>
       confirmDialog(shell, title, message, confirmLabel),
@@ -648,7 +655,11 @@ function renderTrains(host: HTMLElement, state: ShellState): void {
     );
     item.append(
       el('strong', {}, def.name),
-      el('span', { class: 'muted', 'data-testid': 'train-motion' }, motion),
+      el(
+        'span',
+        { class: 'muted', 'data-testid': 'train-motion', 'data-train-motion': def.id },
+        motion,
+      ),
       slider,
       reverse,
       remove,
@@ -656,6 +667,17 @@ function renderTrains(host: HTMLElement, state: ShellState): void {
     list.append(item);
   }
   host.append(list);
+}
+
+function renderWreckBadge(badge: HTMLElement, trains: TrainState[]): void {
+  const toppled = toppledCount(trains);
+  badge.classList.toggle('hidden', toppled === 0);
+  const text =
+    toppled === 1
+      ? '1 train is off the track. Click it to re-rail.'
+      : `${toppled} trains are off the track. Click one, or use Re-rail All.`;
+  // Screen readers announce every write to a status region, even the same text.
+  if (badge.textContent !== text) badge.textContent = text;
 }
 
 function renderUsage(host: HTMLElement, state: ShellState): void {

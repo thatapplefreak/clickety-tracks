@@ -132,6 +132,17 @@ describe('suggestions', () => {
   });
 });
 
+/** Load a single straight, which a train soon runs off. */
+async function loadDeadEnd(): Promise<void> {
+  await app.commit(
+    replaceLayout(app.workspace, {
+      ...emptyLayout('Dead end'),
+      pieces: [makePlacedPiece('straight_long', { x: 0, y: 0 })],
+    }),
+    true,
+  );
+}
+
 describe('button names', () => {
   it('names each clear and delete button for what it removes', () => {
     const names = [...app.root.querySelectorAll('button')]
@@ -149,6 +160,31 @@ describe('train panel', () => {
       app.layout().trains.map(() => 'running'),
     );
   });
+
+  it('follows a wreck without redrawing the whole UI', async () => {
+    await loadDeadEnd();
+    runFrames(1);
+    const label = find('[data-testid="train-motion"]');
+    const slider = find('[data-train-speed]');
+    const badge = find('[data-wreck-badge]');
+    // Any wreck message already up, so that showing one cannot cause the update.
+    app.lastWreckAlert = 'A train derailed. Click it to put it back on the track.';
+    const render = vi.spyOn(app.ui, 'render');
+    const update = vi.spyOn(app.ui, 'updateMotion');
+    const seen = [label.textContent];
+    for (let i = 0; i < 120; i += 1) {
+      const before = app.lastWreckAlert;
+      runFrames(1);
+      app.lastWreckAlert = before;
+      expect(label.textContent).toBe(app.trains[0]!.motion ?? 'running');
+      if (label.textContent !== seen.at(-1)) seen.push(label.textContent);
+    }
+    expect(seen).toEqual(['running', 'derailing', 'toppled']);
+    expect(badge.classList.contains('hidden')).toBe(false);
+    expect(render).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(slider.isConnected).toBe(true);
+  });
 });
 
 describe('status line', () => {
@@ -157,13 +193,7 @@ describe('status line', () => {
   };
 
   async function wreck(): Promise<void> {
-    await app.commit(
-      replaceLayout(app.workspace, {
-        ...emptyLayout('Dead end'),
-        pieces: [makePlacedPiece('straight_long', { x: 0, y: 0 })],
-      }),
-      true,
-    );
+    await loadDeadEnd();
     runFrames(80);
   }
 
