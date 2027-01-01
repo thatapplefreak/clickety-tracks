@@ -2,7 +2,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "clickety-tracks",
-  "compatibility_date": "2027-01-01",
+  "compatibility_date": "2026-12-31",
   "assets": {
     "directory": "./dist",
     "not_found_handling": "404-page",
