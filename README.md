@@ -20,19 +20,21 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`).
 
-| Script               | What it does                               |
-| -------------------- | ------------------------------------------ |
-| `npm run dev`        | Start the editor                           |
-| `npm run build`      | Typecheck and build the static app         |
-| `npm run build:site` | Build the hosted site, without source maps |
-| `npm run preview`    | Preview the production build               |
-| `npm test`           | Run unit tests                             |
-| `npm run test:e2e`   | Run browser tests (see below)              |
-| `npm run typecheck`  | Typecheck only                             |
-| `npm run lint`       | ESLint                                     |
-| `npm run format`     | Prettier                                   |
-| `npm run mcp`        | Start the local stdio MCP server           |
-| `npm run mcp:http`   | Start the local HTTP MCP server            |
+| Script                 | What it does                               |
+| ---------------------- | ------------------------------------------ |
+| `npm run dev`          | Start the editor                           |
+| `npm run build`        | Typecheck and build the static app         |
+| `npm run build:site`   | Build the hosted site, without source maps |
+| `npm run preview`      | Preview the production build               |
+| `npm test`             | Run unit tests                             |
+| `npm run test:watch`   | Run unit tests in watch mode               |
+| `npm run test:e2e`     | Run browser tests (see below)              |
+| `npm run typecheck`    | Typecheck only                             |
+| `npm run lint`         | ESLint                                     |
+| `npm run format`       | Prettier                                   |
+| `npm run format:check` | Check formatting with Prettier             |
+| `npm run mcp`          | Start the local stdio MCP server           |
+| `npm run mcp:http`     | Start the local HTTP MCP server            |
 
 The browser tests need Chromium. Install it once with `npx playwright install chromium`. They start their own server, so `npm run dev` can stay open. Run them with `E2E_WIDE_TEXT=1` too after a layout change: it checks that wide system fonts fit. CI runs both.
 
