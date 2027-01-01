@@ -15,6 +15,7 @@ import {
 } from '../layout/connections';
 import { isSupported, routeProfile } from '../layout/elevation';
 import { unusedConnectors } from '../layout/graph';
+import { runsThroughWood } from '../layout/underpass';
 import type { Layout, PlacedPiece } from '../layout/types';
 import { exceedsInventory, usedCounts } from './inventory';
 import type { Inventory, LayoutIssue } from './types';
@@ -164,6 +165,7 @@ function overlapIssues(layout: Layout): LayoutIssue[] {
       const b = samples[j]!;
       const pairKey = [a.piece.id, b.piece.id].sort().join('|');
       const joined = connected.has(pairKey);
+      if (!joined && runsThroughWood(a.piece, b.piece)) return [overlapOf(a, b)];
       for (const pa of a.points) {
         for (const pb of b.points) {
           if (Math.abs(pa.z - pb.z) >= GRADE_CLEAR_MM) continue;
@@ -171,17 +173,19 @@ function overlapIssues(layout: Layout): LayoutIssue[] {
           if (dist >= OVERLAP_MM) continue;
           if (joined && nearJoint(pa, a.joints, JOINT_CLEAR_MM)) continue;
           if (joined && nearJoint(pb, b.joints, JOINT_CLEAR_MM)) continue;
-          return [
-            {
-              code: 'overlap',
-              message: `${a.piece.typeId} overlaps ${b.piece.typeId}`,
-            },
-          ];
+          return [overlapOf(a, b)];
         }
       }
     }
   }
   return [];
+}
+
+function overlapOf(a: { piece: PlacedPiece }, b: { piece: PlacedPiece }): LayoutIssue {
+  return {
+    code: 'overlap',
+    message: `${a.piece.typeId} overlaps ${b.piece.typeId}`,
+  };
 }
 
 function connectedPairs(layout: Layout): Set<string> {

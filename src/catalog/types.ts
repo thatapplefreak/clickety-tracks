@@ -71,6 +71,12 @@ export interface RouteDef {
   via: 'through' | 'main' | 'diverge' | 'left' | 'right';
 }
 
+/** Gap in the solid foot of a raised piece, along local X, that lower track fits through. */
+export interface Underpass {
+  fromMm: number;
+  toMm: number;
+}
+
 export interface PieceType {
   id: string;
   name: string;
@@ -88,6 +94,11 @@ export interface PieceType {
   riseMm?: number;
   /** Height of a hill's middle above the line between its ends, millimetres. */
   peakMm?: number;
+  /**
+   * Opening for track under a piece that is solid down to its foot, or null when it has
+   * none a train fits through. Left out for pieces that are open underneath.
+   */
+  underpass?: Underpass | null;
 }
 
 export interface BrandMapping {

@@ -1,4 +1,10 @@
-import type { ConnectorDef, PathSeg, PieceCategory, RouteDef } from '../catalog/types';
+import type {
+  ConnectorDef,
+  PathSeg,
+  PieceCategory,
+  RouteDef,
+  Underpass,
+} from '../catalog/types';
 
 export type SwitchState = 'main' | 'diverge' | 'left' | 'right';
 export type SwitchMode = 'manual' | 'alternate';
@@ -14,6 +20,7 @@ export interface PieceGeometry {
   defaultSwitch?: SwitchState;
   riseMm?: number;
   peakMm?: number;
+  underpass?: Underpass | null;
 }
 
 export interface Pose3 {
