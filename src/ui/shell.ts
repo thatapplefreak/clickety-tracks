@@ -189,6 +189,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   const layoutTools = el('div', { class: 'tool-group layout-tools' });
   const layoutItems = [
     button('add-layout', 'New'),
+    button('open-ready-layouts', 'Ready-made layouts'),
     button('rename-layout', 'Rename'),
     button('dup-layout', 'Duplicate'),
     button('import', 'Import'),
@@ -197,7 +198,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('delete-layout', 'Delete layout', { class: 'danger' }),
   ];
   if (import.meta.env.DEV) {
-    layoutItems.splice(5, 0, button('reload-mcp', 'Reload MCP'));
+    layoutItems.splice(-2, 0, button('reload-mcp', 'Reload MCP'));
   }
   layoutTools.append(layoutSelect, menu('layout-menu', 'Layout', 'chevron', layoutItems));
   const editTools = el('div', { class: 'tool-group' });
@@ -287,6 +288,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('bridge', 'Ramp to bridge'),
     button('overunder', 'Over and under'),
     button('tunnel', 'Tunnel under bridge'),
+    button('open-ready-layouts', 'More layouts'),
   );
   const hint = el('div', { class: 'hint', 'data-hint': '' });
   const dock = el('div', { class: 'train-dock', 'aria-label': 'Train controls' });

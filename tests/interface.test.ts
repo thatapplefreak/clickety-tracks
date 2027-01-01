@@ -6,6 +6,7 @@ import { nextTrainName } from '../src/editor/toolbar';
 import { EditorRuntime } from '../src/editor/runtime';
 import { quantityOf } from '../src/layout/collection';
 import { makePlacedPiece } from '../src/layout/piece';
+import { DESTINATION_LAYOUTS } from '../src/presets/destinations';
 import { DEFAULT_PREFS, loadPrefs, savePrefs } from '../src/ui/prefs';
 import { SHORTCUTS, shortcutFor } from '../src/ui/shortcuts';
 
@@ -228,6 +229,29 @@ describe('editor', () => {
       'Added Curve Four-Pack',
     );
     expect(app.history.canUndo).toBe(true);
+  });
+
+  it('opens a ready-made layout as a new one and keeps the others', async () => {
+    const before = app.workspace.layouts.length;
+    const old = app.layout().id;
+    const dialogIn = () =>
+      app.root.querySelector<HTMLDialogElement>('[data-ready-layouts]');
+    click('open-ready-layouts');
+    await vi.waitFor(() => expect(dialogIn()?.open).toBe(true));
+    expect(dialogIn()!.querySelectorAll('[data-ready-layout]')).toHaveLength(
+      DESTINATION_LAYOUTS.length,
+    );
+    const card = find('[data-ready-layout="engine-shed-yard"]');
+    expect(card.textContent).toContain('Pieces to add: 2 engine shed tracks.');
+    expect(card.querySelector('.suggest-preview svg')).not.toBeNull();
+    card.querySelector('button')!.click();
+    await vi.waitFor(() =>
+      expect(app.layout().name).toBe('Classic Sodor engine shed yard'),
+    );
+    expect(dialogIn()).toBeNull();
+    expect(app.workspace.layouts).toHaveLength(before + 1);
+    expect(app.workspace.layouts.some((layout) => layout.id === old)).toBe(true);
+    expect(app.trains).toHaveLength(1);
   });
 
   it('shows the unconfirmed reason in a collection search and after a paste', () => {

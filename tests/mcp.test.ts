@@ -582,6 +582,28 @@ describe('MCP tools', () => {
     });
   });
 
+  it('lists the ready-made layouts and loads one that passes its checks', async () => {
+    await withClient(async (client) => {
+      const call = async (name: string, args: Record<string, unknown> = {}) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+      const listed = await call('list_ready_layouts');
+      const rows = listed.data.layouts as { id: string; piecesToAdd: unknown[] }[];
+      expect(rows.map((row) => row.id)).toContain('logging-line');
+      expect(rows.find((row) => row.id === 'engine-shed-yard')!.piecesToAdd).toEqual([
+        { typeId: 'engine_shed_track', quantity: 2 },
+      ]);
+
+      const loaded = await call('load_ready_layout', { id: 'logging-line' });
+      expect(loaded.isError).toBe(false);
+      const layout = loaded.data.layout as { name: string; objects: { name: string }[] };
+      expect(layout.name).toBe('Classic Sodor logging line');
+      expect(layout.objects.map((object) => object.name)).toContain('Sawmill');
+
+      const unknown = await call('load_ready_layout', { id: 'nowhere' });
+      expect(unknown.isError).toBe(true);
+    });
+  });
+
   it('rejects oversized import_collection payloads', async () => {
     await withClient(async (client) => {
       const result = await client.callTool({

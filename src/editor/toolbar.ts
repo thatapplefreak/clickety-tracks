@@ -84,6 +84,9 @@ export function bindToolbar(app: EditorRuntime): void {
         await app.loadSample(buildOverUnderLayout, 'over and under');
       } else if (action === 'tunnel') {
         await app.loadSample(buildTunnelLayout, 'tunnel under bridge');
+      } else if (action === 'open-ready-layouts') {
+        const { openReadyLayouts } = await import('./ready-layouts');
+        openReadyLayouts(app);
       } else if (action === 'add-layout') {
         app.pushUndo();
         await app.commit(addLayout(app.workspace), true);
