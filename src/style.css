@@ -449,10 +449,17 @@ input[type='checkbox'] {
   padding: 4px 12px;
 }
 
-.seg button[aria-pressed='true'],
-.object-row button[aria-pressed='true'] {
+.seg button[aria-pressed='true'] {
   background: #f7f1e6;
   color: #2b241c;
+}
+
+/* Table objects sit on the light panel, so the chosen one takes the accent. */
+.object-row button[aria-pressed='true'],
+.object-row button[aria-pressed='true']:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .menu {
@@ -618,6 +625,37 @@ input[type='checkbox'] {
 
 /* Palette ---------------------------------------------------------------- */
 
+/* Search, category chips and Owned only stay in view while the pieces scroll. */
+.palette-controls {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -14px;
+  padding: 8px 14px 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.palette-controls .check {
+  font-size: 0.875rem;
+}
+
+.palette-legend {
+  margin: 8px 0;
+  font-size: 0.8125rem;
+}
+
+.palette-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.palette-empty p {
+  margin: 0;
+}
+
 .filters {
   margin: 8px 0;
 }
@@ -641,6 +679,11 @@ input[type='checkbox'] {
 }
 
 .piece-card {
+  /* Separate layers, so a card can be chosen, over-used and hovered at once. */
+  --card-flag: 0 0 transparent;
+  --card-ring: 0 0 transparent;
+  --card-lift: 0 0 transparent;
+
   display: grid;
   grid-template-columns: 84px minmax(0, 1fr);
   gap: 10px;
@@ -650,21 +693,39 @@ input[type='checkbox'] {
   background: var(--card);
   text-align: left;
   white-space: normal;
+  box-shadow: var(--card-flag), var(--card-ring), var(--card-lift);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
 }
 
-.piece-card:hover {
+.piece-card:hover,
+.piece-card:focus-visible {
+  --card-lift: 0 2px 6px rgb(0 0 0 / 14%);
+
   border-color: var(--field-line);
   background: var(--card);
+  transform: translateY(-1px);
+}
+
+.piece-card:active {
+  --card-lift: 0 0 transparent;
+
+  transform: none;
 }
 
 .piece-card.active,
 .piece-card.active:hover {
+  --card-ring: inset 0 0 0 2px var(--accent);
+
   border-color: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
+/* Drawn over the ring, so a chosen card that is over-used shows both. */
 .piece-card.over {
-  box-shadow: inset 3px 0 0 var(--danger);
+  --card-flag: inset 4px 0 0 var(--danger);
 }
 
 .piece-thumb {
@@ -1525,20 +1586,30 @@ kbd {
     flex-wrap: nowrap;
     overflow-x: auto;
     padding: 3px;
+    scrollbar-width: thin;
   }
 
   .filters .chip {
     flex: none;
   }
 
+  .palette-legend {
+    display: none;
+  }
+
   .palette-grid {
     display: flex;
     overflow-x: auto;
     padding: 3px 3px 8px;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 3px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--field-line) transparent;
   }
 
   .piece-card {
     flex: 0 0 264px;
+    scroll-snap-align: start;
   }
 
   /* At the top of the table, in the space above the train controls and the panels. */
@@ -1658,6 +1729,16 @@ kbd {
   .seg button,
   .status button {
     min-height: 40px;
+  }
+
+  /* Pieces filters are tapped often, so give them full-size targets. */
+  .palette .chip,
+  .palette .check {
+    min-height: 44px;
+  }
+
+  .palette .chip {
+    padding-inline: 14px;
   }
 }
 

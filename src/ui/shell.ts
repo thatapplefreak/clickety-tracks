@@ -257,9 +257,10 @@ export function mountShell(root: HTMLElement): EditorDom {
     id: 'palette-panel',
     'aria-label': 'Piece palette',
   });
+  // A plain group: each chip is its own Tab stop, so there is no arrow-key toolbar.
   const filters = el('div', {
     class: 'filters',
-    role: 'toolbar',
+    role: 'group',
     'aria-label': 'Piece filters',
   });
   for (const category of PALETTE_CATEGORIES) {
@@ -286,6 +287,9 @@ export function mountShell(root: HTMLElement): EditorDom {
       el('button', { type: 'button', 'data-object': preset.id }, preset.name),
     );
   }
+  // Search and filters stay at the top of the panel while the pieces scroll.
+  const paletteControls = el('div', { class: 'palette-controls' });
+  paletteControls.append(searchInput, filters, ownedOnly);
   left.append(
     el('h2', {}, 'Pieces'),
     el(
@@ -293,9 +297,12 @@ export function mountShell(root: HTMLElement): EditorDom {
       { class: 'muted' },
       'A peg joins a socket. Same-gender ends need an adapter.',
     ),
-    searchInput,
-    filters,
-    ownedOnly,
+    paletteControls,
+    el(
+      'p',
+      { class: 'muted palette-legend' },
+      'Each card shows used / owned. Red means more are used than you own.',
+    ),
     palette,
     el('h2', {}, 'Table objects'),
     objects,
