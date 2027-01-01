@@ -494,6 +494,58 @@ describe('MCP tools', () => {
     });
   });
 
+  it('places table objects', async () => {
+    await withClient(async (client, store) => {
+      const layout = { ...buildOvalLayout(), objects: [] };
+      await store.save(createWorkspace(layout, defaultCollection()));
+      const call = async (args: Record<string, unknown>) =>
+        parseTool(await client.callTool({ name: 'place_object', arguments: args }));
+      const saved = async () => (await store.load()).document!.layouts[0]!;
+
+      const barn = await call({ model: 'barn', x: 10, y: -20, rotationDeg: -90 });
+      expect(barn.data).toMatchObject({
+        name: 'Barn',
+        kind: 'building',
+        x: 10,
+        y: -20,
+        rotationDeg: 270,
+        coversTrack: false,
+      });
+      const tree = await call({ model: 'tree', x: 0, y: 202 });
+      expect(tree.data).toMatchObject({
+        name: 'Tree',
+        rotationDeg: 0,
+        coversTrack: true,
+      });
+      expect((await saved()).objects.map((item) => item.id)).toEqual([
+        barn.data.id,
+        tree.data.id,
+      ]);
+
+      const before = await saved();
+      expect((await call({ model: 'barn', x: 9000, y: 0 })).data.error).toMatch(
+        /outside the table/,
+      );
+      for (const args of [
+        { model: 'castle', x: 0, y: 0 },
+        { model: 'barn', x: 0 },
+        { model: 'barn', x: 0, y: 0, rotationDeg: 400 },
+      ]) {
+        const result = await client.callTool({ name: 'place_object', arguments: args });
+        expect(result.isError, JSON.stringify(args)).toBe(true);
+      }
+      expect(await saved()).toEqual(before);
+      expect(before.pieces).toEqual(layout.pieces);
+
+      const { tools } = await client.listTools();
+      const tool = tools.find((item) => item.name === 'place_object');
+      expect(tool?.annotations).toMatchObject({
+        destructiveHint: false,
+        idempotentHint: false,
+      });
+    });
+  });
+
   it('edits every kind of table object', async () => {
     await withClient(async (client, store) => {
       const placed = OBJECT_PRESETS.reduce(

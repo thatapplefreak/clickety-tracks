@@ -38,6 +38,8 @@ import { usageRows } from '../src/layout/collection';
 import {
   coversTrack,
   moveObject,
+  OBJECT_PRESETS,
+  placeObject,
   presetOf,
   removeObject,
   setObjectRotation,
@@ -655,6 +657,36 @@ export function createServer(
         });
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not list objects');
+      }
+    },
+  );
+
+  server.registerTool(
+    'place_object',
+    {
+      title: 'Place table object',
+      description:
+        'Place a building, stop, sign, tree, or hill on the active layout with its middle at x, y, in millimetres from the table centre. rotationDeg is counter-clockwise and defaults to 0. A point off the table is refused. Standing on track is allowed and reported as coversTrack. Objects are not part of the collection. Returns the new object with its id.',
+      inputSchema: z.object({
+        model: z.enum(OBJECT_PRESETS.map((preset) => preset.id)),
+        x: z.number(),
+        y: z.number(),
+        rotationDeg: z.number().min(-360).max(360).optional(),
+      }),
+      annotations: { destructiveHint: false, idempotentHint: false },
+    },
+    async ({ model, x, y, rotationDeg }) => {
+      try {
+        const rotation = ((rotationDeg ?? 0) * Math.PI) / 180;
+        const next = await mutate(store, (doc) => {
+          const placed = placeObject(activeLayout(doc), model, x, y);
+          const { id } = placed.objects.at(-1)!;
+          return replaceActiveLayout(doc, setObjectRotation(placed, id, rotation));
+        });
+        const layout = activeLayout(next);
+        return text(objectRow(layout, layout.objects.at(-1)!.id));
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not place object');
       }
     },
   );
