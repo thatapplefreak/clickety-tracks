@@ -20,6 +20,7 @@ import { legalLine, legalLink } from './legal';
 import { menu } from './menu';
 import { visiblePanels, type UiPrefs } from './prefs';
 import { watchRoom } from './room';
+import { shortfallWarning } from './shortfall';
 import { POINTER_HELP, SHORTCUTS } from './shortcuts';
 import { pieceThumb } from './thumbs';
 import { ToastHost } from './toasts';
@@ -150,6 +151,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     'aria-label': 'Train speed',
   });
   const status = el('div', { class: 'status', role: 'status', 'aria-live': 'polite' });
+  const drawShortfall = shortfallWarning(status);
   const layoutSelect = el('select', {
     'data-layouts': '',
     'aria-label': 'Active layout',
@@ -648,10 +650,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     if (warnings.length === 0) {
       if (status.dataset.kind === 'overuse') clearStatus(status);
     } else if (!['warn', 'waiting'].includes(status.dataset.kind ?? '')) {
-      const list = warnings.map(
-        (row) => `${row.piece.shortName} ${row.used}/${row.owned}`,
-      );
-      setStatus(status, `Using more than you own: ${list.join(', ')}`, 'overuse');
+      drawShortfall(warnings);
     }
   }
 
