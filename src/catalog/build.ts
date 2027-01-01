@@ -9,6 +9,7 @@ import {
   CROSSING_45_ARM_MM,
   CROSSING_ARM_MM,
   CROSSING_H1_ARM_MM,
+  CURVED_CROSSING_RADIUS_MM,
   CURVE_ANGLE_RAD,
   CURVE_HALF_ANGLE_RAD,
   CURVE_IKEA_HALF_CENTERLINE_RADIUS_MM,
@@ -41,6 +42,8 @@ import {
   STRAIGHT_SHORT_MM,
   SWITCH_SHORT_STRAIGHT_MM,
   SWITCH_STRAIGHT_MM,
+  T_SWITCH_CENTERLINE_RADIUS_MM,
+  T_SWITCH_LENGTH_MM,
   TURNTABLE_SIZE_MM,
 } from './dimensions';
 import type { ConnectorDef, PathSeg, PieceType, RouteDef } from './types';
@@ -244,6 +247,148 @@ function makeCurvedSwitch(
     routes: [mainRoute, divergeRoute],
     switchable: true,
     defaultSwitch: 'main',
+  };
+}
+
+/**
+ * T-switch: 216 mm straight with a 90° curve. Source: woodenrailway.info
+ * track T, inner radius about 88 mm.
+ */
+function makeTSwitch(side: 'left' | 'right'): PieceType {
+  const length = T_SWITCH_LENGTH_MM;
+  const half = length / 2;
+  const radius = T_SWITCH_CENTERLINE_RADIUS_MM;
+  const sign = side === 'left' ? 1 : -1;
+  const sweep = side === 'left' ? Math.PI / 2 : -Math.PI / 2;
+  const stemX = -half;
+  const arcCx = stemX;
+  const arcCy = sign * radius;
+  const startAngle = side === 'left' ? -Math.PI / 2 : Math.PI / 2;
+  const endAngle = startAngle + sweep;
+  const curveEnd = {
+    x: arcCx + Math.cos(endAngle) * radius,
+    y: arcCy + Math.sin(endAngle) * radius,
+  };
+  const curveEndHeading =
+    side === 'left' ? endAngle + Math.PI / 2 : endAngle - Math.PI / 2;
+
+  return {
+    id: side === 'left' ? 'switch_t_left' : 'switch_t_right',
+    name: side === 'left' ? 'Left T-switch' : 'Right T-switch',
+    shortName: side === 'left' ? 'T left' : 'T right',
+    aka: '216 mm / 90°',
+    category: 'switch',
+    connectors: [
+      connectorEnd('stem', stemX, 0, Math.PI, 'female'),
+      connectorEnd('main', half, 0, 0, 'male'),
+      connectorEnd('diverge', curveEnd.x, curveEnd.y, curveEndHeading, 'male'),
+    ],
+    routes: [
+      {
+        id: 'main',
+        from: 'stem',
+        to: 'main',
+        via: 'main',
+        segments: [{ kind: 'line', x1: stemX, y1: 0, x2: half, y2: 0 }],
+      },
+      {
+        id: 'diverge',
+        from: 'stem',
+        to: 'diverge',
+        via: 'diverge',
+        segments: [
+          {
+            kind: 'arc',
+            cx: arcCx,
+            cy: arcCy,
+            radius,
+            startAngle,
+            sweep,
+          },
+        ],
+      },
+    ],
+    switchable: true,
+    defaultSwitch: 'main',
+  };
+}
+
+/**
+ * Curved crossing: two large 45° curves joined in the middle.
+ * Source: woodenrailway.info track H3.
+ */
+function makeCurvedCrossing(): PieceType {
+  const radius = CURVED_CROSSING_RADIUS_MM;
+  const sweep = CURVE_ANGLE_RAD;
+  // Centre each 45° arc so the two large curves cross at the origin.
+  const leftStart = -Math.PI / 2 - sweep / 2;
+  const leftEnd = leftStart + sweep;
+  const rightStart = Math.PI / 2 + sweep / 2;
+  const rightEnd = rightStart - sweep;
+  const leftA = {
+    x: Math.cos(leftStart) * radius,
+    y: radius + Math.sin(leftStart) * radius,
+  };
+  const leftB = {
+    x: Math.cos(leftEnd) * radius,
+    y: radius + Math.sin(leftEnd) * radius,
+  };
+  const rightA = {
+    x: Math.cos(rightStart) * radius,
+    y: -radius + Math.sin(rightStart) * radius,
+  };
+  const rightB = {
+    x: Math.cos(rightEnd) * radius,
+    y: -radius + Math.sin(rightEnd) * radius,
+  };
+
+  return {
+    id: 'crossing_curved',
+    name: 'Curved crossing',
+    shortName: 'Curve cross',
+    aka: 'two large curves',
+    category: 'crossing',
+    connectors: [
+      connectorEnd('a', leftA.x, leftA.y, leftStart + Math.PI / 2 + Math.PI, 'female'),
+      connectorEnd('b', leftB.x, leftB.y, leftEnd + Math.PI / 2, 'male'),
+      connectorEnd('c', rightA.x, rightA.y, rightStart - Math.PI / 2 + Math.PI, 'male'),
+      connectorEnd('d', rightB.x, rightB.y, rightEnd - Math.PI / 2, 'female'),
+    ],
+    routes: [
+      {
+        id: 'left',
+        from: 'a',
+        to: 'b',
+        via: 'through',
+        segments: [
+          {
+            kind: 'arc',
+            cx: 0,
+            cy: radius,
+            radius,
+            startAngle: leftStart,
+            sweep,
+          },
+        ],
+      },
+      {
+        id: 'right',
+        from: 'c',
+        to: 'd',
+        via: 'through',
+        segments: [
+          {
+            kind: 'arc',
+            cx: 0,
+            cy: -radius,
+            radius,
+            startAngle: rightStart,
+            sweep: -sweep,
+          },
+        ],
+      },
+    ],
+    switchable: false,
   };
 }
 
@@ -699,6 +844,8 @@ export function buildPieceTypes(): PieceType[] {
       radius: CURVE_SMALL_CENTERLINE_RADIUS_MM,
     }),
     makeYSwitch(),
+    makeTSwitch('left'),
+    makeTSwitch('right'),
     makeCrossing('crossing', '4-way crossing (108 mm)', 'Crossing', CROSSING_ARM_MM),
     makeCrossing(
       'crossing_116',
@@ -707,6 +854,7 @@ export function buildPieceTypes(): PieceType[] {
       CROSSING_H1_ARM_MM,
     ),
     makeCrossing45(),
+    makeCurvedCrossing(),
     makeStraight(
       'bridge_tied_arch',
       'Tied-arch bridge deck',

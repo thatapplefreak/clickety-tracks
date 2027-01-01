@@ -16,7 +16,9 @@
  *    straight plus a short curve. Y switch O/P is two short curves. Crossing H
  *    is 108 mm; H1 is 116 mm; H2 criss-cross is 144 mm at 45°. Ascending track
  *    is 216 mm and rises 64 mm. Buffer stops R/S are 40 mm. End ramps U/V are
- *    54 mm. Male peg ~11.5 mm on a ~7 mm neck; female hole ~15–17 mm.
+ *    54 mm. T-switch T is a 216 mm straight with ~88 mm inner-radius 90°
+ *    curves. Curved crossing H3 is two large curves joined in the middle.
+ *    Male peg ~11.5 mm on a ~7 mm neck; female hole ~15–17 mm.
  *
  * 2. Track math, bridge spans (woodenrailway.info/track/track-math):
  *    tied-arch / draw 144 mm, arch / girder 216 mm, double suspension 324 mm,
@@ -111,6 +113,12 @@ export const CURVE_IKEA_HALF_CENTERLINE_RADIUS_MM = 200;
 
 export const SWITCH_STRAIGHT_MM = STRAIGHT_MEDIUM_MM;
 export const SWITCH_SHORT_STRAIGHT_MM = STRAIGHT_SHORT_MM;
+/** T-switch straight is a long D piece; curves are within 2 mm of E1. */
+export const T_SWITCH_LENGTH_MM = STRAIGHT_LONG_MM;
+export const T_SWITCH_INNER_RADIUS_MM = 88;
+export const T_SWITCH_CENTERLINE_RADIUS_MM =
+  T_SWITCH_INNER_RADIUS_MM + TRACK_WIDTH_MM / 2;
+export const CURVED_CROSSING_RADIUS_MM = CURVE_LARGE_CENTERLINE_RADIUS_MM;
 export const CROSSING_ARM_MM = STRAIGHT_SHORT_MM;
 export const CROSSING_H1_ARM_MM = 116;
 export const CROSSING_45_ARM_MM = STRAIGHT_MEDIUM_MM;
@@ -182,5 +190,13 @@ export const DIMENSION_SOURCES = [
   {
     title: 'Maple Landmark 4 inch straight overall size',
     url: 'https://www.maplelandmark.com/products/track-4-straight',
+  },
+  {
+    title: 'Maple Landmark 2 inch straight overall size',
+    url: 'https://nametrains.maplelandmark.com/products/track-2-straight',
+  },
+  {
+    title: 'Maple Landmark 8 inch straight overall size',
+    url: 'https://www.maplelandmark.com/products/track-8-straight',
   },
 ] as const;
