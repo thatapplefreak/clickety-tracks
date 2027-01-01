@@ -12,7 +12,7 @@ import {
 import { rebuildConnections } from '../layout/connections';
 import { newId } from '../layout/ids';
 import { makePlacedPiece } from '../layout/piece';
-import { readable } from './readable';
+import { pasteError } from './readable';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
 import { validateLayout, type LayoutIssue } from '../layout/validate';
 
@@ -24,27 +24,29 @@ const isObject = (value: unknown): value is Json =>
 /** The JSON in a chat answer, which may be in a code block with text around it. */
 function readJson(text: string): unknown {
   if (text.length > MAX_IMPORT_BYTES) {
-    throw new Error(`The text is longer than ${MAX_IMPORT_BYTES} characters`);
+    throw new Error(`The text is longer than ${MAX_IMPORT_BYTES} characters.`);
   }
   const source = (/```\w*\s*\n([^]*?)```/.exec(text)?.[1] ?? text).trim();
-  if (!source) throw new Error('Paste the layout JSON first');
+  if (!source) throw new Error('Paste a layout first.');
   try {
     return JSON.parse(source) as unknown;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : 'could not be read';
-    throw new Error(`This is not valid JSON: ${reason}`, { cause: error });
+    throw new Error('Check that you copied the entire layout, including the braces.', {
+      cause: error,
+    });
   }
 }
 
 /** Fill in what a hand-written piece may leave out. The schema checks the rest. */
 function fillPiece(raw: unknown, index: number): unknown {
-  if (!isObject(raw)) throw new Error(`pieces[${index}] must be an object`);
+  const piece = `Piece ${index + 1}`;
+  if (!isObject(raw)) throw new Error(`${piece} needs a track type and position.`);
   const { typeId } = raw;
-  if (typeof typeId !== 'string') throw new Error(`pieces[${index}] needs a typeId`);
+  if (typeof typeId !== 'string') throw new Error(`${piece} needs a track type.`);
   // A saved piece of a type that is gone can bring its own geometry.
   if (!tryGetPieceType(typeId)) {
     if (raw.geometry) return raw;
-    throw new Error(`pieces[${index}] has an unknown typeId "${typeId}"`);
+    throw new Error(`${piece} has an unknown track type "${typeId}".`);
   }
   return {
     ...makePlacedPiece(typeId, { x: 0, y: 0 }),
@@ -56,7 +58,7 @@ function fillPiece(raw: unknown, index: number): unknown {
 
 function fillLayout(raw: Json, table: Layout['table']): Json {
   if (!Array.isArray(raw.pieces)) {
-    throw new Error('The layout needs a "pieces" list');
+    throw new Error('The layout needs a list of pieces.');
   }
   return {
     ...emptyLayout('Pasted layout'),
@@ -73,7 +75,7 @@ function fillLayout(raw: Json, table: Layout['table']): Json {
  */
 export function parseLayoutText(text: string, table: Layout['table']): Layout {
   const raw = readJson(text);
-  if (!isObject(raw)) throw new Error('The JSON must be a layout object');
+  if (!isObject(raw)) throw new Error('Paste a complete layout or workspace.');
   try {
     if ('format' in raw || 'layouts' in raw)
       return fresh(activeLayout(parseWorkspace(raw)));
@@ -90,7 +92,7 @@ export function parseLayoutText(text: string, table: Layout['table']): Layout {
       connections: rebuildConnections(layout.pieces, layout.connections),
     });
   } catch (error) {
-    throw readable(error);
+    throw pasteError(error, 'layouts' in raw);
   }
 }
 
@@ -127,7 +129,7 @@ export function importLayoutText(
   const layout = parseLayoutText(text, activeLayout(doc).table);
   if (doc.layouts.length >= MAX_LAYOUTS) {
     throw new Error(
-      `A workspace can hold at most ${MAX_LAYOUTS} layouts. Delete one first`,
+      `A workspace can hold at most ${MAX_LAYOUTS} layouts. Delete one first.`,
     );
   }
   return {
