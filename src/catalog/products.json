@@ -1103,7 +1103,8 @@
           "productId": "thomas.lc99210"
         }
       ],
-      "notes": "Track only."
+      "unconfirmed": true,
+      "notes": "Track only. The wiki does not give the switch hand; both are mapped to the left switch."
     },
     {
       "id": "thomas.lc99502",
@@ -1376,7 +1377,8 @@
           "productId": "thomas.lc99214"
         }
       ],
-      "notes": "Track only. Omits the arched bridge, stone tunnel, station and sheds. Two of the bumpers have pegs; all three are mapped to the standard buffer stop."
+      "unconfirmed": true,
+      "notes": "Track only. The wiki does not give the switch hand; all four are mapped to the left switch. Omits the arched bridge, stone tunnel, station and sheds. Two of the bumpers have pegs; all three are mapped to the standard buffer stop."
     },
     {
       "id": "thomas.lc99511",
@@ -1423,7 +1425,9 @@
           "typeId": "buffer_stop",
           "quantity": 1
         }
-      ]
+      ],
+      "unconfirmed": true,
+      "notes": "The wiki does not give the switch hand; it is mapped to the short left switch."
     },
     {
       "id": "thomas.lc99512",
@@ -2546,7 +2550,7 @@
       "maker": "Melissa & Doug",
       "name": "Straight Six-Pack, 2 inch, Male Ends",
       "itemNumber": "693",
-      "wikiUrl": "https://www.ebay.com/str/antiqueintrigue",
+      "wikiUrl": "https://www.4kidsbooks.net/buy/md0693/2-straight-track-male-6-pack",
       "pieces": [
         {
           "typeId": "adapter_male_male_2in",
@@ -2554,7 +2558,7 @@
         }
       ],
       "unconfirmed": true,
-      "notes": "Contents read from a search extract of the listing, not the full page. Listed as 2 inch male; read as a peg on both ends."
+      "notes": "The listing says six 2 inch straights with male connections; read as a peg on both ends."
     },
     {
       "id": "melissa.707",
@@ -2584,6 +2588,7 @@
           "quantity": 4
         }
       ],
+      "unconfirmed": true,
       "notes": "Hape gives no radius; mapped to the large curve."
     },
     {
