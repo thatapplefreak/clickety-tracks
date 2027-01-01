@@ -1,6 +1,12 @@
 import { buildPieceTypes } from './build';
 import { loadProductFile } from './products';
-import type { BrandMapping, Catalog, CatalogProduct, PieceType } from './types';
+import type {
+  BrandMapping,
+  Catalog,
+  CatalogProduct,
+  CatalogSet,
+  PieceType,
+} from './types';
 
 function brandMappingsFrom(products: CatalogProduct[]): BrandMapping[] {
   return products.map((product) => {
@@ -14,7 +20,9 @@ function brandMappingsFrom(products: CatalogProduct[]): BrandMapping[] {
   });
 }
 
-const products = loadProductFile().products;
+const productFile = loadProductFile();
+const products = productFile.products;
+const sets = productFile.sets;
 
 /**
  * Data-driven catalog of generic 40 mm wooden track types plus a product
@@ -28,6 +36,7 @@ export const CATALOG: Catalog = {
   pieceTypes: buildPieceTypes(),
   brandMappings: brandMappingsFrom(products),
   products,
+  sets,
 };
 
 const byId = new Map(CATALOG.pieceTypes.map((piece) => [piece.id, piece]));
@@ -50,4 +59,8 @@ export function listPieceTypes(): PieceType[] {
 
 export function listCatalogProducts(): CatalogProduct[] {
   return CATALOG.products;
+}
+
+export function listCatalogSets(): CatalogSet[] {
+  return CATALOG.sets;
 }

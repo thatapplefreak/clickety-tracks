@@ -6,5 +6,6 @@ coverage/
 .DS_Store
 data/*.json
 !data/.gitkeep
+.wrangler/
 playwright-report/
 test-results/
