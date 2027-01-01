@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 /** Tiny 2D helpers. Layout space is millimetres, x right, y up. */
 
 export interface Vec2 {

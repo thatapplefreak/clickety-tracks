@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { tryGetPieceType } from '../catalog/catalog';
 import type { Collection } from '../layout/types';
 import type { CollectionInput, Inventory } from './types';

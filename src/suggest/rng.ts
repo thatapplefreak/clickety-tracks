@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 /** Deterministic mulberry32 generator. Same seed always yields the same sequence. */
 export function createRng(seed: number): () => number {
   let state = seed >>> 0;

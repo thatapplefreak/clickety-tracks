@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { deletePiece, dropPiece, toggleSwitch, updatePiece } from '../commands/workspace';
 import { replaceActiveLayout } from '../layout/document';
 import { PathHistory } from '../train/follower';

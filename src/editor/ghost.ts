@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { makePlacedPiece } from '../layout/piece';
 import { applySnap, findSnap, overlapWarning, type SnapCandidate } from '../layout/snap';
 import type { Layout, PlacedPiece } from '../layout/types';

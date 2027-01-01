@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { geometryOf } from '../catalog/geometry';
 import { worldConnector } from '../geometry/pose';
 import type { PlacedPiece, TableSize } from '../layout/types';

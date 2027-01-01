@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import type { Layout, TrainState, WorkspaceDocument } from '../layout/types';
 import type { SimEvent } from '../train/events';
 import { PathHistory } from '../train/follower';

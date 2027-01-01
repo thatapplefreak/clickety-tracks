@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { SNAP_DISTANCE_MM, SNAP_HEADING_RAD } from '../catalog/dimensions';
 import { geometryOf } from '../catalog/geometry';
 import type { ConnectorDef } from '../catalog/types';

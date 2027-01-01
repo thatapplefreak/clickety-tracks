@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 const NS = 'http://www.w3.org/2000/svg';
 
 const PATHS = {

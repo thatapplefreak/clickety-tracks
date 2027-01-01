@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { geometryFromTypeId, geometryOf } from '../catalog/geometry';
 import { getPieceType } from '../catalog/catalog';
 import { newId } from './ids';

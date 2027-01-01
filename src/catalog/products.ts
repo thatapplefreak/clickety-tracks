@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { buildPieceTypes } from './build';
 import raw from './products.json';
 import type { CatalogProduct, CatalogSet } from './types';

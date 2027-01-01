@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import type { ConnectorDef, PathSeg, PieceType } from '../catalog/types';
 import type { PlacedPiece } from '../layout/types';
 import { add, rotate, vec, wrapAngle, type Vec2 } from './vec';

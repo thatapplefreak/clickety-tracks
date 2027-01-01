@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { geometryOf } from '../catalog/geometry';
 import { sampleCenterline } from '../geometry/paths';
 import { transformSegments } from '../geometry/pose';

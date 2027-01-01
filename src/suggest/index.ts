@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { CATALOG_REVISION } from '../catalog/geometry';
 import type { Collection, Layout, TableSize, WorkspaceDocument } from '../layout/types';
 import type { BuilderIds } from './builder';

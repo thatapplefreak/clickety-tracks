@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { newId } from '../layout/ids';
 import type { Layout, TrackSpot, TrainDef, TrainState } from '../layout/types';
 import {

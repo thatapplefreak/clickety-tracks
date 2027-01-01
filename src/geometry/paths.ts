@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import type { ArcPath, LinePath, PathSeg } from '../catalog/types';
 import { headingOf, vec, type Vec2 } from './vec';
 

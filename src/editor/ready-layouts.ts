@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 import { replaceLayout } from '../commands/workspace';
 import { READY_GROUPS, READY_LAYOUTS, type ReadyLayout } from '../presets/ready';
 import { officialLine } from '../ui/shell';

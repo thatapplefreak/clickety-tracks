@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 /**
  * Side profile of a piece: its height along a route, millimetres. Real ascending track
  * is a smooth S, level at both ends, and a hill is a smooth bump. Trains, the 3D wood,

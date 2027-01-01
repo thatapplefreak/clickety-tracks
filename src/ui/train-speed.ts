@@ -1,3 +1,5 @@
+// Copyright (c) 2026-2027 Byron Zaharako
+// SPDX-License-Identifier: LGPL-3.0-only
 export const MIN_TRAIN_SPEED = 20;
 export const MAX_TRAIN_SPEED = 240;
 export const DEFAULT_TRAIN_SPEED = 90;
