@@ -9,6 +9,10 @@ export interface GhostTarget {
   z?: number;
 }
 
+export function ghostTarget(x: number, y: number, z?: number): GhostTarget {
+  return z === undefined ? { x, y } : { x, y, z };
+}
+
 function snapGhost(
   layout: Layout,
   typeId: string,
