@@ -6,6 +6,8 @@ import { TRACK_HEIGHT_MM } from '../catalog/dimensions';
 import { consistPoses, type PathHistory } from '../train/follower';
 import type { Layout, PlacedPiece, TrainState } from '../layout/types';
 import { isDrag } from '../ui/gestures';
+import type { ThemeName } from '../ui/prefs';
+import { activeTheme } from '../ui/theme';
 import { batchMeshes, clearBatches } from './batch';
 import {
   clampTarget,
@@ -103,7 +105,11 @@ export interface TrackView3DState {
   sawmills?: SawmillRuns;
 }
 
-const BACKGROUND = 0xeee4d0;
+/** The sky and fog behind the table, matched to the 2D stage of each theme. */
+export const SCENE_BACKGROUNDS: Record<ThemeName, number> = {
+  warm: 0xeee4d0,
+  dusk: 0x1e1915,
+};
 
 /**
  * Interactive Three.js view of the millimetre layout.
@@ -159,7 +165,6 @@ export class TrackView3D {
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor(BACKGROUND, 1);
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -180,7 +185,14 @@ export class TrackView3D {
       MIDDLE: THREE.MOUSE.DOLLY,
       RIGHT: THREE.MOUSE.PAN,
     };
-    this.scene.fog = new THREE.Fog(BACKGROUND, 3000, 9000);
+    this.scene.fog = new THREE.Fog(SCENE_BACKGROUNDS.warm, 3000, 9000);
+    this.setTheme(activeTheme());
+    // Follows the page theme, so a switch in the settings shows at once.
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+      const themeWatch = new MutationObserver(() => this.setTheme(activeTheme()));
+      themeWatch.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+      this.listeners.signal.addEventListener('abort', () => themeWatch.disconnect());
+    }
     // Hidden meshes still answer to the raycaster.
     this.pickRoot.add(this.trackRoot, this.objectRoot);
     this.pickRoot.visible = false;
@@ -220,6 +232,18 @@ export class TrackView3D {
     if (!this.layout) return;
     if (untouched) this.fitLayout(this.layout);
     else this.setLimits(this.frame(this.layout));
+  }
+
+  /** Color the background and fog for a theme. */
+  setTheme(theme: ThemeName): void {
+    const color = SCENE_BACKGROUNDS[theme];
+    this.renderer.setClearColor(color, 1);
+    (this.scene.fog as THREE.Fog).color.setHex(color);
+  }
+
+  /** The background color now in use. */
+  backgroundColor(): number {
+    return (this.scene.fog as THREE.Fog).color.getHex();
   }
 
   fitLayout(layout: Layout): void {
