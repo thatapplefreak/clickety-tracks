@@ -24,12 +24,13 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
     beginDrag: (id, x, y) => {
       const piece = app.layout().pieces.find((item) => item.id === id);
       if (!piece) return;
-      app.pushUndo();
       dragged = null;
       app.dragging = { id, dx: piece.x - x, dy: piece.y - y, z: piece.z };
     },
     dragTo: (id, x, y) => {
       if (!app.dragging || app.dragging.id !== id) return;
+      // A click that only selects a piece must not leave an undo that does nothing.
+      if (!dragged) app.pushUndo();
       dragged = { x: x + app.dragging.dx, y: y + app.dragging.dy };
       app.workspace = replaceActiveLayout(app.workspace, {
         ...app.layout(),
@@ -39,11 +40,12 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
     endDrag: () => {
       if (!app.dragging) return;
       const { id, z } = app.dragging;
-      const layout = app.layout();
+      app.dragging = null;
       // A click without a move must not drop an unsupported piece.
-      const pieces = dragged
-        ? dragPiece(layout, id, dragged.x, dragged.y, z)
-        : layout.pieces;
+      if (!dragged) return;
+      const layout = app.layout();
+      const pieces = dragPiece(layout, id, dragged.x, dragged.y, z);
+      dragged = null;
       void app.commit(
         replaceActiveLayout(app.workspace, {
           ...layout,
@@ -51,8 +53,6 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
           connections: rebuildConnections(pieces),
         }),
       );
-      app.dragging = null;
-      dragged = null;
     },
     snapsAt: (x, y, z) =>
       app.placingTypeId !== null &&

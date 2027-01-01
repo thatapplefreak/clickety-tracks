@@ -5,7 +5,7 @@ import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { isPressable, isTypingTarget } from './dom';
 import { shortcutFor, type ShortcutId } from '../ui/shortcuts';
-import { pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
+import { isDrag, pinchRotateDelta, pinchSample, pinchZoomFactor } from '../ui/gestures';
 import { snapRotation } from '../ui/train-speed';
 import { dragPiece } from './drag';
 import { ghostTarget } from './ghost';
@@ -77,6 +77,8 @@ export function bindInput(app: EditorRuntime): void {
     x: event.clientX,
     y: event.clientY,
   });
+  /** Where the press that may become a drag began. */
+  let pressedAt = { x: 0, y: 0 };
 
   app.ui.canvas.addEventListener('pointerdown', (event) => {
     app.ui.canvas.setPointerCapture(event.pointerId);
@@ -120,6 +122,7 @@ export function bindInput(app: EditorRuntime): void {
         void app.commit(toggleSwitch(app.workspace, hit.id));
         return;
       }
+      pressedAt = canvasPoint(event);
       app.dragging = { id: hit.id, dx: hit.x - world.x, dy: hit.y - world.y, z: hit.z };
       app.drawUi();
     } else {
@@ -174,6 +177,7 @@ export function bindInput(app: EditorRuntime): void {
     }
     if (!app.dragging) return;
     if (!app.dragging.moved) {
+      if (!isDrag(pressedAt, canvasPoint(event))) return;
       // A click that only selects a piece must not leave an undo that does nothing.
       app.pushUndo();
       app.dragging.moved = true;

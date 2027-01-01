@@ -255,6 +255,26 @@ describe('editor', () => {
     expect(app.history.canUndo).toBe(true);
   });
 
+  it('takes pointer jitter on a piece as a tap', () => {
+    const { canvas } = app.ui;
+    canvas.setPointerCapture = () => undefined;
+    const pointer = (type: string, x: number, y: number) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true }),
+      );
+    const before = structuredClone(app.layout().pieces);
+    pointer('pointerdown', 100, 100);
+    pointer('pointermove', 102, 102);
+    pointer('pointermove', 98, 101);
+    pointer('pointerup', 98, 101);
+    expect(app.layout().pieces).toEqual(before);
+    expect(app.history.canUndo).toBe(false);
+    pointer('pointerdown', 100, 100);
+    pointer('pointermove', 100, 104);
+    pointer('pointerup', 100, 104);
+    expect(app.history.canUndo).toBe(true);
+  });
+
   it('keeps a dismissed card away on the next visit', async () => {
     savePrefs({ ...DEFAULT_PREFS, dismissedOnboarding: true });
     const root = document.createElement('div');
