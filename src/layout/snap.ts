@@ -13,6 +13,9 @@ import { gradeSeparated } from './elevation';
 import { runsThroughWood } from './underpass';
 import type { Connection, PlacedPiece } from './types';
 
+/** Rounding allowance when checking that track is not below the table. */
+const TABLE_EPSILON_MM = 1e-6;
+
 export interface SnapCandidate {
   movingConnectorId: string;
   target: WorldConnector;
@@ -55,6 +58,11 @@ export function poseToMate(
   };
 }
 
+/** True when the foot of a piece would be under the table, as for a hill on flat track. */
+export function sinksBelowTable(piece: PlacedPiece): boolean {
+  return piece.z < -TABLE_EPSILON_MM;
+}
+
 export function findSnap(
   moving: PlacedPiece,
   placed: PlacedPiece[],
@@ -85,12 +93,14 @@ export function findSnap(
       );
       if (headingError > SNAP_HEADING_RAD) continue;
 
+      const pose = poseToMate(moving, movingDef, target);
+      if (sinksBelowTable({ ...moving, ...pose })) continue;
       const score = dist + headingError * 20 + Math.abs(movingWorld.z - target.z);
       if (!best || score < best.score) {
         best = {
           movingConnectorId: movingDef.id,
           target,
-          pose: poseToMate(moving, movingDef, target),
+          pose,
           score,
         };
       }

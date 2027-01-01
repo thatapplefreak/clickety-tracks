@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { HILL_RISE_MM, TRACK_HEIGHT_MM } from '../src/catalog/dimensions';
+import { TRACK_HEIGHT_MM } from '../src/catalog/dimensions';
 import { emptyLayout } from '../src/layout/document';
 import { OBJECT_PRESETS, placeObject, presetOf } from '../src/layout/objects';
 import { makePlacedPiece } from '../src/layout/piece';
 import type { PlacedPiece } from '../src/layout/types';
 import { batchMeshes, clearBatches } from '../src/render3d/batch';
+import { deckHeightMm, pieceLengthMm } from '../src/render3d/elevation';
 import { paintMaterial } from '../src/render3d/materials';
 import { createSceneObject, objectHeightMm } from '../src/render3d/scenery';
 import { createStructure } from '../src/render3d/structures';
-import { createSupports } from '../src/render3d/trackMesh';
+import { createSupports, sharedTrackGeometry } from '../src/render3d/trackMesh';
 import { grainAt } from '../src/render3d/woodTexture';
 
 describe('table objects', () => {
@@ -132,15 +133,28 @@ describe('solid hills and raised bridges', () => {
     expect(openAcross(typeId, 90, 20)).toBe(false);
   });
 
-  it('puts the hill on the table and its wood up to the track', () => {
-    const box = new THREE.Box3().setFromObject(
-      createStructure(makePlacedPiece('ramp_hill'))!,
-    );
-    expect(box.min.y).toBeCloseTo(0);
-    expect(box.max.y).toBeGreaterThan(HILL_RISE_MM);
-    expect(box.max.y).toBeLessThan(HILL_RISE_MM + TRACK_HEIGHT_MM);
-    expect(createSupports(makePlacedPiece('ramp_hill'))).toBeNull();
-  });
+  it.each(['ramp_hill_arch', 'ramp_hill_end'])(
+    'cuts the ends of %s straight down',
+    (id) => {
+      const wood = sharedTrackGeometry(makePlacedPiece(id)).boundingBox!;
+      const half = pieceLengthMm(makePlacedPiece(id)) / 2;
+      expect(wood.min.x).toBeCloseTo(-half);
+      expect(wood.max.x).toBeCloseTo(half);
+    },
+  );
+
+  it.each(['ramp_hill_arch', 'ramp_hill_end', 'ramp_hill_end_female', 'ramp_hill'])(
+    'puts %s on the table and its wood up to the track',
+    (typeId) => {
+      const piece = makePlacedPiece(typeId);
+      const top = deckHeightMm(piece);
+      const box = new THREE.Box3().setFromObject(createStructure(piece)!);
+      expect(box.min.y).toBeCloseTo(0);
+      expect(box.max.y).toBeGreaterThan(top);
+      expect(box.max.y).toBeLessThan(top + TRACK_HEIGHT_MM);
+      expect(createSupports(piece)).toBeNull();
+    },
+  );
 });
 
 describe('instanced drawing', () => {

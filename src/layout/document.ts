@@ -71,6 +71,7 @@ const geometrySchema = z.object({
   defaultSwitch: z.enum(['main', 'diverge', 'left', 'right']).optional(),
   riseMm: finite.optional(),
   peakMm: finite.optional(),
+  steepJoint: z.boolean().optional(),
   underpass: z.object({ fromMm: finite, toMm: finite }).nullable().optional(),
 });
 

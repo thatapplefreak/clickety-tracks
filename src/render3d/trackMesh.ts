@@ -3,7 +3,7 @@ import {
   mergeGeometries,
   toCreasedNormals,
 } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { geometryOf } from '../catalog/geometry';
+import { geometryOf, underpassOf } from '../catalog/geometry';
 import {
   PEG_DIAMETER_MM,
   PEG_NECK_MM,
@@ -148,6 +148,11 @@ function heightInside(piece: PlacedPiece, connector: ConnectorDef, inMm: number)
   return localHeightAt(piece, route.from === connector.id ? share : 1 - share, route);
 }
 
+/** Climb of the track as it leaves through an end, as a slope. */
+function climbOut(piece: PlacedPiece, connector: ConnectorDef): number {
+  return connectorLift(piece, connector) - heightInside(piece, connector, 1);
+}
+
 function addEnd(
   group: THREE.Group,
   piece: PlacedPiece,
@@ -157,12 +162,14 @@ function addEnd(
   const heading = piece.flipped ? -connector.heading : connector.heading;
   const y = piece.flipped ? -connector.y : connector.y;
   const z = connectorLift(piece, connector) + TRACK_HEIGHT_MM / 2;
+  // Only a hill ramp is still climbing at its end. Its peg follows the slope.
+  const slope = geometryOf(piece).steepJoint ? climbOut(piece, connector) : 0;
   const add = (geometry: THREE.BufferGeometry, out: number): THREE.Mesh => {
     const mesh = new THREE.Mesh(geometry, material);
     const at = layoutToThree(
       connector.x + Math.cos(heading) * out,
       y + Math.sin(heading) * out,
-      z,
+      z + slope * out,
     );
     mesh.position.set(at.x, at.y, at.z);
     mesh.rotation.order = 'YXZ';
@@ -173,8 +180,14 @@ function addEnd(
   };
   if (connector.gender === 'male') {
     const { peg } = finishOf(piece);
-    add(neckGeometry(peg), PEG_ORIGIN_MM).castShadow = true;
-    add(pegGeometry(peg), PEG_CENTRE_MM).castShadow = true;
+    for (const [shape, out] of [
+      [neckGeometry(peg), PEG_ORIGIN_MM],
+      [pegGeometry(peg), PEG_CENTRE_MM],
+    ] as const) {
+      const mesh = add(shape, out);
+      mesh.castShadow = true;
+      mesh.rotation.z = Math.atan(slope);
+    }
     return;
   }
   // The hole leans with the wood above it, which starts to climb at once on a ramp.
@@ -233,8 +246,8 @@ export function trackBodyMaterial(): THREE.MeshStandardMaterial {
 /** Soft shade on the table along a piece that lies flat on it, or null. */
 export function createContact(piece: PlacedPiece): THREE.Mesh | null {
   if (Math.abs(piece.z) > 1 || piece.pitch !== 0) return null;
-  // A hill is solid down to the table, so it has the same shade as flat track.
-  const solid = geometryOf(piece).peakMm !== undefined;
+  // A hill or end ramp is solid down to the table, so it is shaded like flat track.
+  const solid = geometryOf(piece).peakMm !== undefined || underpassOf(piece) === null;
   if (!solid && deckHeightMm(piece) > 1) return null;
   const geometry = geometryCache.get(`contact:${cacheKey(piece)}`, () =>
     joined(
@@ -305,9 +318,7 @@ function pierPlaces(category: PieceCategory, lengthMm: number): number[] {
 
 /** Risers, hills, end ramps, and the lifting bridge stand on a foot of their own. */
 function standsOnOwnFoot(piece: PlacedPiece): boolean {
-  const { peakMm, connectors, riseMm } = geometryOf(piece);
-  if (riseMm !== undefined) return riseMm <= TRACK_HEIGHT_MM;
-  return peakMm !== undefined || (connectors[0]?.z ?? 0) > 0;
+  return underpassOf(piece) !== undefined;
 }
 
 /**

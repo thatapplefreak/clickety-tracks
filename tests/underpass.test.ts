@@ -42,8 +42,10 @@ const BLOCKED = [true, true, true];
 
 describe('track under solid pieces', () => {
   it.each([
-    ['the middle of a hill', 'ramp_hill', 0, BLOCKED],
-    ['the side of a hill', 'ramp_hill', 60, BLOCKED],
+    ['the middle of a hill', 'ramp_hill_arch', 0, BLOCKED],
+    ['an end ramp of a hill', 'ramp_hill_end', 0, BLOCKED],
+    ['the middle of an old hill', 'ramp_hill', 0, BLOCKED],
+    ['the side of a hill', 'ramp_hill_arch', 60, BLOCKED],
     ['the middle of the stone bridge', 'bridge_stone', 0, CLEAR],
     ['the foot of the stone bridge', 'bridge_stone', 60, BLOCKED],
     ['the middle of the lifting bridge', 'bridge_lifting', 0, BLOCKED],

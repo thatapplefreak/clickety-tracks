@@ -21,7 +21,8 @@ export function routeProfile(piece: PlacedPiece, route: RouteDef): SideProfile {
   const to = lift(route.to);
   // A dead end has no connector, so its track stays level.
   const startMm = from ?? to ?? 0;
-  return { startMm, endMm: to ?? startMm, peakMm: geometry.peakMm ?? 0 };
+  const profile = { startMm, endMm: to ?? startMm, peakMm: geometry.peakMm ?? 0 };
+  return geometry.steepJoint ? { ...profile, steepJoint: true } : profile;
 }
 
 /** Deck height in the middle of the piece. */

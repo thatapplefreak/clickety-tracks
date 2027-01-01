@@ -279,6 +279,72 @@ describe('MCP tools', () => {
     });
   });
 
+  it('builds a hill and the new bridges, and refuses a hill on flat track', async () => {
+    await withClient(async (client) => {
+      type Placed = { id: string; typeId: string; z: number };
+      const call = async (name: string, args: Record<string, unknown> = {}) =>
+        parseTool(await client.callTool({ name, arguments: args }));
+      const last = (data: Record<string, unknown>) => (data.pieces as Placed[]).at(-1)!;
+
+      await call('create_layout', { name: 'Hill' });
+      const flat = last((await call('place_piece', { typeId: 'straight_long' })).data);
+      const sunk = await call('attach_piece', {
+        typeId: 'ramp_hill_arch',
+        targetPieceId: flat.id,
+        targetConnectorId: 'b',
+      });
+      expect(sunk.isError).toBe(true);
+      expect(sunk.data.error).toContain('below the table');
+
+      const chain = await call('attach_chain', {
+        typeIds: [
+          'ramp_hill_end_female',
+          'ramp_hill_arch',
+          'ramp_hill_end',
+          'straight_long',
+          'bridge_stone',
+        ],
+        targetPieceId: flat.id,
+        targetConnectorId: 'b',
+      });
+      expect(chain.isError).toBe(false);
+      for (const piece of chain.data.pieces as Placed[]) expect(piece.z).toBeCloseTo(0);
+      expect(chain.data.connections).toHaveLength(5);
+
+      for (const typeId of ['bridge_lifting', 'bridge_stone', 'ramp_hill_arch']) {
+        await call('create_layout', { name: typeId });
+        const placed = last((await call('place_piece', { typeId })).data);
+        expect(placed).toMatchObject({ typeId, z: 0 });
+        const joiner = {
+          bridge_lifting: 'ramp_ascending',
+          bridge_stone: 'straight_long',
+          ramp_hill_arch: 'ramp_hill_end',
+        }[typeId];
+        const joined = await call('attach_piece', {
+          typeId: joiner,
+          targetPieceId: placed.id,
+          targetConnectorId: 'a',
+        });
+        expect(joined.isError).toBe(false);
+        expect(last(joined.data).z).toBeCloseTo(0);
+        expect(joined.data.connections).toHaveLength(1);
+        await call('place_piece', { typeId: 'straight_long', rotation: Math.PI / 2 });
+        const { issues } = (await call('validate_layout')).data as {
+          issues: { code: string }[];
+        };
+        // Only the stone bridge has its opening in the middle.
+        expect(issues.some((issue) => issue.code === 'overlap')).toBe(
+          typeId !== 'bridge_stone',
+        );
+      }
+
+      const ramps = (await call('list_catalog', { category: 'ramp' })).data;
+      const ids = (ramps.pieceTypes as { id: string }[]).map((type) => type.id);
+      expect(ids).toContain('ramp_hill_arch');
+      expect(ids).not.toContain('ramp_hill');
+    });
+  });
+
   it('adds pasted generic pieces without counting branded ones twice', async () => {
     await withClient(async (client) => {
       await client.callTool({
