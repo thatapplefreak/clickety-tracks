@@ -9,6 +9,7 @@ import type {
   UnlockSuggestion,
 } from '../suggest';
 import { getCatalogSet } from '../catalog/api';
+import { openModal } from '../ui/dialogs';
 import {
   addCatalogSet,
   addGenericPieces,
@@ -41,20 +42,20 @@ export class EditorPanels {
     this.goals = { ...this.goals, [key]: value };
   }
 
-  openSuggest(): void {
+  openSuggest(opener?: HTMLElement | null): void {
     const { suggestDialog } = this.app.ui;
     const width = suggestDialog.querySelector<HTMLInputElement>('[data-suggest-width]');
     const depth = suggestDialog.querySelector<HTMLInputElement>('[data-suggest-depth]');
     const { table } = this.app.layout();
     if (width) width.value = String(table.widthMm);
     if (depth) depth.value = String(table.depthMm);
-    suggestDialog.showModal();
+    openModal(suggestDialog, opener);
   }
 
-  openSets(): void {
+  openSets(opener?: HTMLElement | null): void {
     const { setsDialog } = this.app.ui;
     setsDialog.querySelector('[data-set-report]')!.textContent = '';
-    setsDialog.showModal();
+    openModal(setsDialog, opener);
     this.app.drawUi();
   }
 
@@ -270,8 +271,15 @@ function suggestionCard(
   const card = document.createElement('article');
   card.className = 'suggest-card';
   card.dataset.suggestion = suggestion.id;
-  const title = document.createElement('strong');
-  title.textContent = `${suggestion.name} · ${suggestion.score.toFixed(2)}`;
+  const title = document.createElement('div');
+  title.className = 'suggest-card-title';
+  const name = document.createElement('strong');
+  name.textContent = suggestion.name;
+  const score = document.createElement('span');
+  score.className = 'suggest-score';
+  score.title = 'Score';
+  score.textContent = suggestion.score.toFixed(2);
+  title.append(name, score);
   const preview = document.createElement('div');
   preview.className = 'suggest-preview';
   preview.innerHTML = previewSvg(suggestion.layout);

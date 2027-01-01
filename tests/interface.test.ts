@@ -163,6 +163,17 @@ describe('theme contrast', () => {
     expect(css).not.toContain('#eee4d2;\n}');
   });
 
+  it('keeps the chosen ring on an over-used piece card', () => {
+    expect(css).toMatch(
+      /\.piece-card \{[^}]*box-shadow: var\(--card-flag\), var\(--card-ring\)/,
+    );
+    expect(css).toMatch(/\.piece-card\.over \{\s*--card-flag:[^}]*\}/);
+    expect(css).not.toMatch(/\.piece-card\.over \{[^}]*\bbox-shadow:/);
+    expect(css).toMatch(
+      /\.object-row button\[aria-pressed='true'\][^{]*\{[^}]*background: var\(--accent\);[^}]*color: var\(--accent-ink\);/,
+    );
+  });
+
   it('styles links with the accent and clear hover and focus', () => {
     expect(css).toMatch(
       /\na \{[^}]*color: var\(--accent\);[^}]*text-decoration-line: underline;/,
@@ -318,6 +329,31 @@ describe('editor', () => {
     expect(help.open).toBe(false);
     key('Delete');
     expect(app.layout().pieces).toHaveLength(pieces - 1);
+  });
+
+  it('explains an empty Owned only palette and clears its filters', () => {
+    const filters = find('.filters');
+    expect(filters.getAttribute('role')).toBe('group');
+    expect(filters.getAttribute('aria-label')).toBe('Piece filters');
+    expect(find('.palette-controls').contains(app.ui.searchInput)).toBe(true);
+    const owned = find<HTMLInputElement>('[data-owned-only]');
+    owned.checked = true;
+    owned.dispatchEvent(new Event('change', { bubbles: true }));
+    app.ui.searchInput.value = 'no such piece anywhere';
+    app.ui.searchInput.dispatchEvent(new Event('input'));
+    const palette = find('[data-palette]');
+    expect(palette.querySelector('[data-type]')).toBeNull();
+    expect(palette.textContent).toContain('No owned pieces match.');
+    click('clear-palette-filters');
+    expect(app.ui.getPaletteQuery()).toEqual({
+      search: '',
+      category: 'all',
+      ownedOnly: false,
+    });
+    expect(app.ui.searchInput.value).toBe('');
+    expect(owned.checked).toBe(false);
+    expect(palette.querySelectorAll('[data-type]').length).toBeGreaterThan(0);
+    expect(document.activeElement).toBe(app.ui.searchInput);
   });
 
   it('leaves Space to a focused button', () => {

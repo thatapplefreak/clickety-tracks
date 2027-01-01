@@ -51,6 +51,8 @@ export function showTrainSpeed(
 ): void {
   const slider = root.querySelector<HTMLInputElement>(`[data-train-speed="${trainId}"]`);
   if (slider) slider.value = String(speedMmS);
+  const readout = root.querySelector(`[data-train-speed-value="${trainId}"]`);
+  if (readout) readout.textContent = `${speedMmS} mm/s`;
   const pace = root.querySelector<HTMLSelectElement>(`[data-train-pace="${trainId}"]`);
   if (!pace) return;
   const value = speedName(speedMmS) ?? 'custom';
