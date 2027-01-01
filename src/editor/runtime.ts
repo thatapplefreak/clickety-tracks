@@ -259,6 +259,7 @@ export class EditorRuntime {
         this.ghost.y,
         this.ghost.rotation,
         this.ghost.flipped,
+        this.ghost.z,
       ),
     );
     this.selectedId =

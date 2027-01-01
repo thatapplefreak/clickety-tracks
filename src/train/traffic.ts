@@ -2,6 +2,11 @@ import { poseOnTrain } from './follower';
 import type { Layout, TrainState } from '../layout/types';
 
 const STOP_DISTANCE_MM = 96;
+/**
+ * Trains this far apart in height are on separate levels. A ramp climbs about 28 mm
+ * over the stop distance, so trains following each other on a ramp stay below it.
+ */
+export const LEVEL_CLEARANCE_MM = 40;
 
 /** Slow a train that is climbing, and stop it if another engine is too close ahead. */
 export function trafficDelta(
@@ -17,6 +22,7 @@ export function trafficDelta(
     if (other.id === train.id) continue;
     const otherPose = poseOnTrain(layout, other);
     if (!otherPose) continue;
+    if (Math.abs(otherPose.z - pose.z) >= LEVEL_CLEARANCE_MM) continue;
     const dx = otherPose.x - pose.x;
     const dy = otherPose.y - pose.y;
     const ahead = dx * Math.cos(pose.heading) + dy * Math.sin(pose.heading);
