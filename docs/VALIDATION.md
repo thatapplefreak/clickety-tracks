@@ -56,6 +56,7 @@ Ramps, bridges, and risers count as self-supporting. Other elevated pieces need 
 - `isElevated(piece)` height above 8 mm
 - `gradeSeparated(a, b)` height difference at least 8 mm
 - `supportingRisers(layout, piece)` nearby risers at the same height
+- `restsOnRiser(piece, others)` a riser deck is directly under the piece; a dragged piece that is not snapped drops to the table without one
 - `isSupported(layout, piece)`
 - `levelMarks(layout)` one row per piece: `pieceId`, `heightMm`, `elevated`, `supported`, `riserIds`
 - `isDescendingRamp(piece)` true when a ramp is flipped
