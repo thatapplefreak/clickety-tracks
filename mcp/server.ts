@@ -52,6 +52,7 @@ import {
   type WorldConnector,
 } from '../src/geometry/pose';
 import { makePlacedPiece } from '../src/layout/piece';
+import { DESTINATION_LAYOUTS } from '../src/presets/destinations';
 import { handleSuggestRequest } from '../src/suggest';
 import { uncoupleDef } from '../src/train/couple';
 import { setSafeRunning, setTrainOptions, speedName } from '../src/train/roster';
@@ -1265,6 +1266,47 @@ export function createServer(
         });
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not load suggestion');
+      }
+    },
+  );
+
+  server.registerTool(
+    'list_ready_layouts',
+    {
+      title: 'List ready-made layouts',
+      description:
+        'List layouts built around classic destinations, with any pieces to add. Load one with load_ready_layout.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    () =>
+      text({
+        layouts: DESTINATION_LAYOUTS.map(({ id, name, description, piecesToAdd }) => ({
+          id,
+          name,
+          description,
+          piecesToAdd,
+        })),
+      }),
+  );
+
+  server.registerTool(
+    'load_ready_layout',
+    {
+      title: 'Load ready-made layout',
+      description:
+        'Add a ready-made layout to the workspace and make it the active one. Other layouts stay.',
+      inputSchema: z.object({ id: z.string().min(1).max(80) }),
+      annotations: { idempotentHint: false },
+    },
+    async ({ id }) => {
+      try {
+        const ready = DESTINATION_LAYOUTS.find((item) => item.id === id);
+        if (!ready) return error(`Unknown ready-made layout ${id}`);
+        const next = await mutate(store, (doc) => replaceLayout(doc, ready.build()));
+        return text({ id, layout: activeLayout(next) });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not load the layout');
       }
     },
   );
