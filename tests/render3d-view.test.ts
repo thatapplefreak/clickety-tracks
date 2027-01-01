@@ -10,7 +10,7 @@ import type { Layout, PlacedPiece } from '../src/layout/types';
 import { makePlacedPiece } from '../src/layout/piece';
 import { buildBridgeLayout, buildOverUnderLayout } from '../src/layout/samples';
 import { layoutToThree } from '../src/render3d/coords';
-import { sampleElevatedRoute } from '../src/render3d/elevation';
+import { sampleElevatedRoute } from '../src/geometry/elevatedRoute';
 import {
   hitPiece,
   hitPlane,

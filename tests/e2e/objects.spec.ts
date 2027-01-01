@@ -36,8 +36,7 @@ test('selects, moves, turns, copies and deletes an object in 2D and 3D', async (
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await now()).x).toBe(station.x);
 
-  await page.getByRole('button', { name: '3D', exact: true }).click();
-  await expect(table.canvas3d).toBeVisible();
+  await table.open3d();
   // Wait for a frame, which fits the camera to the layout.
   await expect
     .poll(async () => {

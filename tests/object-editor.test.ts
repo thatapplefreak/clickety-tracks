@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { replaceLayout } from '../src/commands/workspace';
+import { placePiece, replaceLayout } from '../src/commands/workspace';
 import { EditorRuntime } from '../src/editor/runtime';
 import { emptyLayout } from '../src/layout/document';
 import { placeObject } from '../src/layout/objects';
@@ -244,6 +244,31 @@ describe('a table object in the editor', () => {
     expect(app.selectedId).toBe(objects().at(-1)!.id);
     press('Escape');
     expect(tree.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('leaves joints alone when it is dropped on them', async () => {
+    await app.commit(placePiece(app.workspace, 'straight_long', 216, 0));
+    const { pieces, connections } = app.layout();
+    expect(connections).toHaveLength(1);
+    pointer('pointerdown', 0, 40);
+    pointer('pointermove', 60, 40);
+    pointer('pointermove', 108, 10);
+    pointer('pointerup', 108, 10);
+    expect(objects()[0]).toMatchObject({ x: 108, y: 0 });
+    expect(app.layout().pieces).toEqual(pieces);
+    expect(app.layout().connections).toEqual(connections);
+  });
+
+  it('joins a dragged piece when the drag becomes a zoom', async () => {
+    await app.commit(placePiece(app.workspace, 'straight_long', 500, 300));
+    expect(app.layout().connections).toHaveLength(0);
+    pointer('pointerdown', 500, 300, 1);
+    pointer('pointermove', 220, 3, 1);
+    pointer('pointerdown', 400, 3, 2);
+    pointer('pointermove', 460, 3, 2);
+    pointer('pointerup', 460, 3, 2);
+    pointer('pointerup', 220, 3, 1);
+    expect(app.layout().connections).toHaveLength(1);
   });
 
   it('leaves Ctrl+D to the browser', () => {

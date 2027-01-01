@@ -15,7 +15,7 @@ import {
 import type { SimEvent } from '../train/events';
 import { playbackFrame } from './playback';
 import { TrackScene } from './scene';
-import { TrackScene3D } from './scene3d';
+import type { TrackScene3D } from './scene3d';
 import type { TrainState } from '../layout/types';
 import { createFirstRunWorkspace } from '../ui/first-run';
 import { EditorHistory } from '../ui/history';
@@ -52,7 +52,8 @@ export class EditorRuntime {
   readonly store: IndexedDbStore;
   readonly ui: EditorDom;
   readonly scene: TrackScene;
-  readonly scene3d: TrackScene3D;
+  /** Null until the 3D view is first opened, as its code is loaded then. */
+  scene3d: TrackScene3D | null = null;
   readonly history = new EditorHistory();
   readonly panels = new EditorPanels(this);
   readonly pointers = new Map<number, { x: number; y: number }>();
@@ -86,6 +87,7 @@ export class EditorRuntime {
   private lastFrame = performance.now();
   private lastMotions = '';
   private allWaitingS = 0;
+  private loading3d = false;
 
   private constructor(
     root: HTMLElement,
@@ -101,7 +103,6 @@ export class EditorRuntime {
     this.ui = mountShell(root);
     this.scene = new TrackScene(this.ui.canvas);
     this.scene.coveredPx = () => this.ui.dock.offsetHeight + 12;
-    this.scene3d = new TrackScene3D(this.ui.canvas3d, createEditor3D(this));
     this.prefs = loadPrefs();
     applyTheme(this.prefs.theme, this.prefs.reducedMotion);
     this.selectedId = activeLayout(workspace).pieces[0]?.id ?? null;
@@ -283,7 +284,7 @@ export class EditorRuntime {
     await this.persist();
     if (refit) {
       this.scene.fitLayout(this.layout());
-      this.scene3d.fitLayout(this.layout());
+      this.scene3d?.fitLayout(this.layout());
     }
   }
 
@@ -291,13 +292,36 @@ export class EditorRuntime {
     this.view3d = next3d;
     // The height was aimed at in the other view.
     this.ghostAimZ = undefined;
+    if (next3d && !this.scene3d) void this.load3d();
     this.drawUi();
     requestAnimationFrame(() => {
       if (this.view3d) {
-        this.scene3d.resize();
-        this.scene3d.fitLayout(this.layout());
+        this.scene3d?.resize();
+        this.scene3d?.fitLayout(this.layout());
       } else this.scene.refitOnResize(this.layout());
     });
+  }
+
+  /** Load the 3D view's code. If that fails, go back to 2D and say why. */
+  private async load3d(): Promise<void> {
+    if (this.loading3d) return;
+    this.loading3d = true;
+    try {
+      const { TrackScene3D } = await import('./scene3d');
+      const scene = new TrackScene3D(this.ui.canvas3d, createEditor3D(this));
+      scene.resize();
+      scene.fitLayout(this.layout());
+      this.scene3d = scene;
+    } catch (error) {
+      console.warn('The 3D view did not load', error);
+      const message = 'Could not open the 3D view. Check your connection and try again.';
+      setStatus(this.ui.status, message, 'error');
+      this.ui.toast.show(message, 'error');
+      if (this.view3d) this.setView(false);
+    } finally {
+      this.loading3d = false;
+      this.drawUi();
+    }
   }
 
   async loadSample(builder: () => Layout, label: string): Promise<void> {
@@ -387,6 +411,7 @@ export class EditorRuntime {
       placingTypeId: this.placingTypeId,
       placingObjectId: this.placingObjectId,
       view3d: this.view3d,
+      loading3d: this.loading3d,
       playing: this.playing,
       speedMmS: this.speedMmS,
       trains: this.trains,
@@ -452,7 +477,7 @@ export class EditorRuntime {
       return entry;
     });
     if (this.view3d) {
-      this.scene3d.render(this.layout(), drawn, {
+      this.scene3d?.render(this.layout(), drawn, {
         selectedId: this.selectedId,
         ghost: this.ghost,
         snapOk: this.snapOk,

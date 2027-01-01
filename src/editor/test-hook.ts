@@ -49,6 +49,7 @@ export function createTestHook(app: EditorRuntime): TrainTableHook {
         const point = worldToScreen(app.scene, canvas, x, y);
         return { x: rect.left + point.x, y: rect.top + point.y };
       }
+      if (!app.scene3d) throw new Error('The 3D view is still loading');
       const at = layoutToThree(x, y, z);
       const ndc = new THREE.Vector3(at.x, at.y, at.z).project(app.scene3d.camera);
       return {

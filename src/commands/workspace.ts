@@ -1,6 +1,6 @@
 import { tryGetPieceType } from '../catalog/catalog';
 import { setProductQuantity, setQuantity, upsertProduct } from '../layout/collection';
-import { closeLoop } from '../layout/closeLoop';
+import { autoConnect, closeLoop } from '../layout/closeLoop';
 import {
   findConnection,
   rebuildConnections,
@@ -13,6 +13,7 @@ import {
   parseWorkspace,
   replaceActiveLayout,
 } from '../layout/document';
+import { isClosedLoop } from '../layout/graph';
 import { newId } from '../layout/ids';
 import { makePlacedPiece } from '../layout/piece';
 import { geometryOf } from '../catalog/geometry';
@@ -25,6 +26,9 @@ export class CommandError extends Error {}
 /** Rounding allowance when checking that track is not below the table. */
 const TABLE_EPSILON_MM = 1e-6;
 
+/** Changing any of these moves a piece's ends. */
+const POSE_KEYS = ['x', 'y', 'z', 'rotation', 'pitch', 'flipped'] as const;
+
 function touch(layout: Layout, pieces: PlacedPiece[]): Layout {
   return {
     ...layout,
@@ -32,6 +36,11 @@ function touch(layout: Layout, pieces: PlacedPiece[]): Layout {
     pieces,
     connections: rebuildConnections(pieces, layout.connections),
   };
+}
+
+/** `touch` after placing or moving a piece, which may bring open ends together. */
+function settle(layout: Layout, pieces: PlacedPiece[], pieceId: string): Layout {
+  return autoConnect({ ...layout, revision: layout.revision + 1, pieces }, pieceId);
 }
 
 export function createEmptyWorkspace(): WorkspaceDocument {
@@ -52,7 +61,7 @@ export function placePiece(
   const piece = makePlacedPiece(typeId, { x, y, z, rotation, flipped });
   const snap = findSnap(piece, layout.pieces, layout.connections);
   const placed = snap ? applySnap(piece, snap) : piece;
-  return replaceActiveLayout(doc, touch(layout, [...layout.pieces, placed]));
+  return replaceActiveLayout(doc, settle(layout, [...layout.pieces, placed], placed.id));
 }
 
 export function attachPiece(
@@ -93,7 +102,7 @@ export function attachPiece(
     ...moving,
     ...poseToMate(moving, movingConnector, worldConnector(target, targetConnector)),
   };
-  return replaceActiveLayout(doc, touch(layout, [...layout.pieces, placed]));
+  return replaceActiveLayout(doc, settle(layout, [...layout.pieces, placed], placed.id));
 }
 
 export function deletePiece(doc: WorkspaceDocument, pieceId: string): WorkspaceDocument {
@@ -122,13 +131,27 @@ export function updatePiece(
   const updated = flipsRamp
     ? flippedRamp(layout, current, patch)
     : current && { ...current, ...patch };
+  const pieces = layout.pieces.map((piece) =>
+    piece.id === pieceId && updated ? updated : piece,
+  );
+  const moved = POSE_KEYS.some((key) => patch[key] !== undefined);
   return replaceActiveLayout(
     doc,
-    touch(
-      layout,
-      layout.pieces.map((piece) => (piece.id === pieceId && updated ? updated : piece)),
-    ),
+    moved ? settle(layout, pieces, pieceId) : touch(layout, pieces),
   );
+}
+
+/**
+ * Finish dragging a piece. `pieces` is the layout with it in its new place. A table
+ * object has no ends to join, so dropping one changes nothing more.
+ */
+export function dropPiece(
+  doc: WorkspaceDocument,
+  pieceId: string,
+  pieces = activeLayout(doc).pieces,
+): WorkspaceDocument {
+  if (!pieces.some((piece) => piece.id === pieceId)) return doc;
+  return replaceActiveLayout(doc, settle(activeLayout(doc), pieces, pieceId));
 }
 
 /**
@@ -224,6 +247,8 @@ export function setSwitchMode(
 
 export function closeActiveLoop(doc: WorkspaceDocument): WorkspaceDocument {
   const layout = activeLayout(doc);
+  // Placing the last piece joins both its ends, so there may be nothing left to do.
+  if (isClosedLoop(layout)) return doc;
   const closed = closeLoop(layout);
   if (!closed.closed) {
     throw new CommandError(closed.reason ?? 'Could not close the loop');

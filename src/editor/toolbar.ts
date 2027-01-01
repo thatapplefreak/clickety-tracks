@@ -1,5 +1,4 @@
 import {
-  closeActiveLoop,
   deletePiece,
   replaceLayout,
   setCollectionQuantity,
@@ -126,9 +125,6 @@ export function bindToolbar(app: EditorRuntime): void {
           }),
           true,
         );
-      } else if (action === 'close') {
-        app.pushUndo();
-        await app.commit(closeActiveLoop(app.workspace));
       } else if (action === 'undo') {
         await app.applyUndo();
       } else if (action === 'redo') {
@@ -239,13 +235,13 @@ export function bindToolbar(app: EditorRuntime): void {
         app.persistPrefs();
         app.drawUi();
         app.scene.resize();
-        app.scene3d.resize();
+        app.scene3d?.resize();
       } else if (action === 'toggle-right') {
         app.prefs = togglePanel(app.prefs, 'right', isNarrow());
         app.persistPrefs();
         app.drawUi();
         app.scene.resize();
-        app.scene3d.resize();
+        app.scene3d?.resize();
       } else if (action === 'open-collection') {
         app.ui.collectionDialog.showModal();
         app.drawUi();
