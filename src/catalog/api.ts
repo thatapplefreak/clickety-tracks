@@ -49,7 +49,7 @@ export interface ExpandedSetPiece {
 /** Expand a boxed set into generic piece counts, optionally multiplying copies. */
 export function expandCatalogSet(setId: string, copies = 1): ExpandedSetPiece[] {
   const set = getCatalogSet(setId);
-  if (!set) throw new Error(`Unknown catalog set ${setId}`);
+  if (!set) throw new Error(`Unknown catalog set ${setId}.`);
   if (!Number.isInteger(copies) || copies < 1) {
     throw new Error('Set copies must be a whole number of 1 or more.');
   }

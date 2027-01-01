@@ -212,7 +212,7 @@ export function placeObject(
   const preset = OBJECT_PRESETS.find((item) => item.id === presetId);
   if (!preset) throw new Error(`Unknown object ${presetId}`);
   if (!insideTable(layout, x, y)) {
-    throw new Error('Object is outside the table');
+    throw new Error('Object is outside the table.');
   }
   const object: SceneObject = {
     id: newId('obj'),
@@ -257,7 +257,7 @@ function withObjects(layout: Layout, objects: SceneObject[]): Layout {
 
 function objectById(layout: Layout, objectId: string): SceneObject {
   const object = layout.objects.find((item) => item.id === objectId);
-  if (!object) throw new Error('Object not found');
+  if (!object) throw new Error('Object not found.');
   return object;
 }
 
@@ -276,7 +276,7 @@ export function moveObject(
   y: number,
 ): Layout {
   const object = objectById(layout, objectId);
-  if (!insideTable(layout, x, y)) throw new Error('Object is outside the table');
+  if (!insideTable(layout, x, y)) throw new Error('Object is outside the table.');
   return replaceObject(layout, { ...object, x, y });
 }
 

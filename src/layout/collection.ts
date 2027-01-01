@@ -88,7 +88,7 @@ export function setProductQuantity(
     throw new Error('A quantity must be a number that is 0 or more.');
   }
   if (!collection.products.some((product) => product.id === productId)) {
-    throw new Error(`Unknown product ${productId}`);
+    throw new Error(`Unknown product ${productId}.`);
   }
   return {
     revision: collection.revision + 1,
@@ -126,7 +126,7 @@ export function addQuantity(
   }
   const next = quantityOf(collection, typeId) + delta;
   if (next < 0) {
-    throw new Error('Quantity cannot go below zero');
+    throw new Error('Quantity cannot go below zero.');
   }
   return setQuantity(collection, typeId, next);
 }
