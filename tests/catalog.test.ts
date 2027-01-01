@@ -72,6 +72,10 @@ describe('catalog', () => {
     expect(matchCatalogQuery('Maple Landmark 4 inch').productId).toBe('maple.10504');
     expect(matchCatalogQuery('Maple Landmark 8 inch').productId).toBe('maple.10508');
     expect(matchCatalogQuery('BRIO T-switch 33463').productId).toBe('brio.33463');
+    expect(matchCatalogQuery('Thomas track adapters LC99214').productId).toBe(
+      'thomas.lc99214',
+    );
+    expect(matchCatalogQuery('Fisher-Price BCG12').productId).toBe('thomas.fisher.bcg12');
     const miss = matchCatalogQuery('purple helicopter pad');
     expect(miss.matched).toBe(false);
   });
