@@ -746,6 +746,7 @@ input[type='checkbox'] {
 /* Stage ------------------------------------------------------------------ */
 
 .stage {
+  container-type: inline-size;
   position: relative;
   min-width: 0;
   min-height: 0;
@@ -786,16 +787,31 @@ input[type='checkbox'] {
   pointer-events: none;
 }
 
-.status,
-.wreck-badge {
+.stage-notices {
   position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: calc(46% - 8px);
+  pointer-events: none;
+}
+
+.status:not(:empty) + .wreck-badge {
+  margin-top: 8px;
+}
+
+.compact-hint {
+  display: none;
 }
 
 .hint,
 .status,
 .wreck-badge {
   border-radius: var(--radius);
-  background: rgb(43 36 28 / 82%);
+  background: #2b241c;
+  box-shadow: var(--shadow);
   color: #f7f1e6;
   font-size: 0.8125rem;
   pointer-events: none;
@@ -823,9 +839,8 @@ input[type='checkbox'] {
 }
 
 .status {
-  right: 12px;
-  top: 12px;
-  max-width: 46%;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 6px 10px;
 }
 
@@ -849,9 +864,7 @@ input[type='checkbox'] {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  /* Leaves a gap beside the hint, and room for the train controls below. */
-  max-width: calc(46% - 8px);
-  max-height: min(140px, 40%);
+  max-height: min(140px, calc(var(--stage-height, 350px) * 0.4));
 }
 
 /* A long list wraps, then scrolls beside the button. */
@@ -891,17 +904,10 @@ input[type='checkbox'] {
 }
 
 .wreck-badge {
-  left: 12px;
-  top: 56px;
-  max-width: min(360px, 70%);
+  max-width: min(360px, 100%);
   padding: 8px 12px;
   background: #9b2c2c;
   color: #fff8f4;
-}
-
-/* Below the hint and the Done button, which can take two rows. */
-.hint-bar.placing ~ .wreck-badge {
-  top: 116px;
 }
 
 .train-dock {
@@ -916,6 +922,7 @@ input[type='checkbox'] {
   width: max-content;
   max-width: calc(100% - 24px);
   padding: 8px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   background: var(--panel);
@@ -934,6 +941,74 @@ input[type='checkbox'] {
   gap: 8px;
   min-width: 90px;
   padding: 0 6px;
+}
+
+@supports (backdrop-filter: blur(6px)) {
+  .hint,
+  .status,
+  .train-dock {
+    backdrop-filter: blur(6px);
+  }
+
+  .hint,
+  .status:not(:empty) {
+    background-color: rgb(43 36 28 / 84%);
+  }
+
+  .status[data-kind='error']:not(:empty) {
+    background-color: rgb(140 32 32 / 94%);
+  }
+
+  .status:is([data-kind='warn'], [data-kind='waiting'], [data-kind='overuse']):not(
+      :empty
+    ) {
+    background-color: rgb(127 68 16 / 94%);
+  }
+
+  .train-dock {
+    background-color: color-mix(in srgb, var(--panel) 92%, transparent);
+  }
+}
+
+@container (max-width: 780px) {
+  .train-dock {
+    gap: 6px;
+    width: calc(100% - 24px);
+  }
+
+  .train-dock button {
+    padding-inline: 8px;
+  }
+
+  .train-dock .play {
+    min-width: 82px;
+  }
+
+  .speed {
+    flex: 1 1 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .train-dock .speed span {
+    display: none;
+  }
+}
+
+@container (max-width: 640px) {
+  .train-dock {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+
+  .train-dock button {
+    padding-inline: 4px;
+    font-size: 0.75rem;
+  }
+
+  .train-dock .play {
+    min-width: 70px;
+  }
 }
 
 .empty {
@@ -978,6 +1053,10 @@ input[type='checkbox'] {
 }
 
 .toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
   padding: 10px 14px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--accent);
@@ -986,6 +1065,19 @@ input[type='checkbox'] {
   box-shadow: var(--shadow);
   cursor: pointer;
   pointer-events: auto; /* The list lets clicks through; a toast takes them to close. */
+}
+
+.toast button {
+  flex: none;
+  min-height: 28px;
+  width: 28px;
+  margin-left: 8px;
+  padding: 0;
+}
+
+.toast button::before {
+  content: '×';
+  font-size: 1.125rem;
 }
 
 .toast-error {
@@ -1388,17 +1480,38 @@ kbd {
   .brand .icon,
   .brand span,
   .hint,
+  .hint-bar button span,
   .wide-only {
     display: none;
   }
 
-  /* The hint is hidden here, so the warning can use the full width. */
-  .status[data-kind='overuse'] {
+  .hint-bar.placing {
+    flex-wrap: nowrap;
+    max-width: calc(100% - 24px);
+    border-radius: var(--radius);
+    background: #2b241c;
+    box-shadow: var(--shadow);
+    color: #f7f1e6;
+  }
+
+  .placing .compact-hint {
+    display: block;
+    padding-left: 10px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.8125rem;
+  }
+
+  .hint-bar.placing button::before {
+    content: '·';
+  }
+
+  .stage-notices {
     max-width: calc(100% - 24px);
   }
 
-  /* Below the Done button, which stays when the hint is hidden. */
-  .hint-bar.placing ~ .status {
+  .hint-bar.placing ~ .stage-notices {
     top: calc(var(--control) + 20px);
   }
 
@@ -1432,30 +1545,6 @@ kbd {
 
   .panel {
     max-height: 36vh;
-  }
-
-  .train-dock {
-    flex-wrap: nowrap;
-    gap: 6px;
-    width: calc(100% - 24px);
-  }
-
-  .train-dock button {
-    padding-inline: 8px;
-  }
-
-  .train-dock .play {
-    min-width: 82px;
-  }
-
-  .speed {
-    flex: 1 1 56px;
-    min-width: 48px;
-    padding: 0;
-  }
-
-  .train-dock .speed span {
-    display: none;
   }
 
   .welcome {

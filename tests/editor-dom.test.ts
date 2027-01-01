@@ -354,6 +354,20 @@ describe('F while placing over stacked track', () => {
 });
 
 describe('status line', () => {
+  it('stacks the wreck badge after the status in the same overlay', () => {
+    expect(app.ui.status.nextElementSibling).toBe(find('[data-wreck-badge]'));
+    expect(app.ui.status.parentElement?.classList.contains('stage-notices')).toBe(true);
+  });
+
+  it('dismisses a notification through its focusable button', () => {
+    app.ui.toast.show('Test notification');
+    const close = find('.toast button');
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    close.click();
+    expect(close.isConnected).toBe(false);
+  });
+
   const overuse = () => {
     setCollection(setQuantity(app.workspace.collection, 'straight_long', 0));
   };
