@@ -44,3 +44,25 @@ export function savePrefs(
 ): void {
   storage.setItem(KEY, JSON.stringify(prefs));
 }
+
+export type PanelSide = 'left' | 'right';
+
+/** Panels to show. A narrow screen has room for one, and the piece palette wins. */
+export function visiblePanels(
+  prefs: Pick<UiPrefs, 'leftOpen' | 'rightOpen'>,
+  narrow: boolean,
+): { left: boolean; right: boolean } {
+  return {
+    left: prefs.leftOpen,
+    right: prefs.rightOpen && !(narrow && prefs.leftOpen),
+  };
+}
+
+/** Show or hide a panel. On a narrow screen, showing one hides the other. */
+export function togglePanel(prefs: UiPrefs, side: PanelSide, narrow: boolean): UiPrefs {
+  const show = !visiblePanels(prefs, narrow)[side];
+  if (side === 'left') {
+    return { ...prefs, leftOpen: show, rightOpen: prefs.rightOpen && !(narrow && show) };
+  }
+  return { ...prefs, rightOpen: show, leftOpen: prefs.leftOpen && !(narrow && show) };
+}
