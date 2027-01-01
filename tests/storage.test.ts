@@ -39,6 +39,23 @@ describe('readWorkspaceFile', () => {
   });
 });
 
+describe('parseWorkspace messages', () => {
+  it.each([null, 'text', [], {}, { format: 'other', version: 2 }])(
+    'says plainly that %j is not a workspace',
+    (raw) => {
+      expect(() => parseWorkspace(raw)).toThrow(
+        /^This file is not a Clickety Tracks workspace\.$/,
+      );
+    },
+  );
+
+  it('gives the size limit in MB', () => {
+    expect(() => parseWorkspace({}, MAX_IMPORT_BYTES + 1)).toThrow(
+      /^This file is larger than 1\.5 MB\.$/,
+    );
+  });
+});
+
 describe('layoutFileName', () => {
   it.each([
     ['My Big  Layout', 'my-big-layout'],
