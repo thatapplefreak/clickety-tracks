@@ -317,6 +317,26 @@
       "aliases": ["Thomas ascending", "ascending track risers pack"]
     },
     {
+      "id": "thomas.lc99301",
+      "maker": "Thomas Wooden Railway",
+      "name": "Arched Stone Bridge",
+      "itemNumber": "LC99301",
+      "typeId": "bridge_stone",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["stone bridge", "arched stone bridge"],
+      "notes": "Length and height are estimated from photos."
+    },
+    {
+      "id": "thomas.lc99313",
+      "maker": "Thomas Wooden Railway",
+      "name": "Lifting Bridge",
+      "itemNumber": "LC99313",
+      "typeId": "bridge_lifting",
+      "wikiUrl": "https://thomaswoodenrailway.fandom.com/wiki/Track",
+      "aliases": ["lifting bridge", "lift bridge"],
+      "notes": "Length is estimated from photos. The deck is drawn lowered."
+    },
+    {
       "id": "thomas.lc99213",
       "maker": "Thomas Wooden Railway",
       "name": "Ascending Track Risers",
@@ -1118,9 +1138,14 @@
           "typeId": "straight_8in",
           "quantity": 2,
           "productId": "thomas.lc99203"
+        },
+        {
+          "typeId": "bridge_stone",
+          "quantity": 1,
+          "productId": "thomas.lc99301"
         }
       ],
-      "notes": "Track only. Omits the arched stone bridge, which has no matching generic piece."
+      "notes": "Track only."
     },
     {
       "id": "thomas.lc99505",
@@ -1144,9 +1169,14 @@
           "typeId": "straight_8in",
           "quantity": 1,
           "productId": "thomas.lc99203"
+        },
+        {
+          "typeId": "bridge_stone",
+          "quantity": 1,
+          "productId": "thomas.lc99301"
         }
       ],
-      "notes": "Track only. Omits the arched stone bridge, which has no matching generic piece."
+      "notes": "Track only."
     },
     {
       "id": "thomas.lc09802",
@@ -1164,9 +1194,14 @@
           "typeId": "straight_6in",
           "quantity": 2,
           "productId": "thomas.lc99202"
+        },
+        {
+          "typeId": "bridge_stone",
+          "quantity": 1,
+          "productId": "thomas.lc99301"
         }
       ],
-      "notes": "Track only. Omits the arched stone bridge, which has no matching generic piece."
+      "notes": "Track only."
     },
     {
       "id": "thomas.lc99507",
