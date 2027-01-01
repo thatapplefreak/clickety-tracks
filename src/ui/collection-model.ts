@@ -10,7 +10,7 @@ export interface ProductRow {
   name: string;
   itemNumber: string;
   typeId: string;
-  wikiUrl: string;
+  wikiUrl?: string;
   quantity: number;
 }
 
@@ -39,15 +39,18 @@ export function productRows(collection: Collection, search = ''): ProductRow[] {
         `${product.maker} ${product.name} ${product.itemNumber} ${product.typeId}`.toLowerCase();
       return hay.includes(needle);
     })
-    .map((product) => ({
-      productId: product.id,
-      maker: product.maker,
-      name: product.name,
-      itemNumber: product.itemNumber,
-      typeId: product.typeId,
-      wikiUrl: product.wikiUrl,
-      quantity: owned.get(product.id) ?? 0,
-    }));
+    .map((product) => {
+      const row: ProductRow = {
+        productId: product.id,
+        maker: product.maker,
+        name: product.name,
+        itemNumber: product.itemNumber,
+        typeId: product.typeId,
+        quantity: owned.get(product.id) ?? 0,
+      };
+      if (product.wikiUrl) row.wikiUrl = product.wikiUrl;
+      return row;
+    });
 }
 
 export function genericOwned(collection: Collection, typeId: string): number {

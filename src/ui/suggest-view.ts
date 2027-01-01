@@ -32,7 +32,7 @@ export function runSuggestions(
     goals,
     seed,
     maxResults: 6,
-    timeBudgetMs: 120,
+    timeBudgetMs: 800,
   });
 }
 
