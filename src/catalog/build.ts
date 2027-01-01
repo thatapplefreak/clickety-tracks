@@ -935,6 +935,22 @@ export function buildPieceTypes(): PieceType[] {
       '54 mm, assumed 12 mm rise',
     ),
     makeRiser(),
+    makeStraight(
+      'tunnel_portal',
+      'Tunnel portal',
+      'Portal',
+      '108 mm',
+      STRAIGHT_SHORT_MM,
+      'tunnel',
+    ),
+    makeStraight(
+      'tunnel_straight',
+      'Tunnel straight',
+      'Tunnel',
+      '216 mm',
+      STRAIGHT_LONG_MM,
+      'tunnel',
+    ),
     makeBuffer('buffer_stop', 'Buffer stop', 'Buffer', BUFFER_LEGACY_LENGTH_MM),
     makeBuffer('buffer_40', 'Buffer stop 40 mm', 'Buffer 40', BUFFER_LENGTH_MM),
     makeBuffer(
