@@ -155,8 +155,12 @@ describe('catalog', () => {
       '4x33341',
     ]);
     expect(unmatched[0]!.candidates.length).toBeGreaterThan(1);
-    expect(() => parseCollectionPaste('curve,'.repeat(201))).toThrow('200 lines');
-    expect(() => parseCollectionPaste('x'.repeat(20_001))).toThrow('20000 characters');
+    expect(() => parseCollectionPaste('curve,'.repeat(201))).toThrow(
+      'That pasted list has too many lines: it can have up to 200 lines.',
+    );
+    expect(() => parseCollectionPaste('x'.repeat(20_001))).toThrow(
+      'That pasted list is too long: it can be up to 20,000 characters.',
+    );
     const curves = expandCatalogSet('brio.33773', 2).find(
       (row) => row.typeId === 'curve_large',
     );

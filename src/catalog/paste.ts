@@ -43,11 +43,15 @@ const MAX_PASTE_LINES = 200;
  */
 export function parseCollectionPaste(text: string, maker?: string): PasteImportResult {
   if (text.length > MAX_PASTE_CHARS) {
-    throw new Error(`Pasted list exceeds ${MAX_PASTE_CHARS} characters`);
+    throw new Error(
+      `That pasted list is too long: it can be up to ${MAX_PASTE_CHARS.toLocaleString('en-US')} characters.`,
+    );
   }
   const lines = splitPaste(text);
   if (lines.length > MAX_PASTE_LINES) {
-    throw new Error(`Pasted list exceeds ${MAX_PASTE_LINES} lines`);
+    throw new Error(
+      `That pasted list has too many lines: it can have up to ${MAX_PASTE_LINES.toLocaleString('en-US')} lines.`,
+    );
   }
   const matched: PasteMatch[] = [];
   const unmatched: PasteUnmatched[] = [];
