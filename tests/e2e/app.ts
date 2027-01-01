@@ -1,14 +1,11 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test as base, type JSHandle, type Page } from '@playwright/test';
-import type { EditorRuntime } from '../../src/editor/runtime';
-import type { Layout, TrainMotion, WorkspaceDocument } from '../../src/layout/types';
+import { expect, test as base, type Page } from '@playwright/test';
+// Also types `window.__trainTable`.
+import type { TrainSample } from '../../src/editor/test-hook';
+import type { Layout, WorkspaceDocument } from '../../src/layout/types';
 
-export interface TrainSample {
-  pieceId: string;
-  motion: TrainMotion;
-  x: number;
-  y: number;
-}
+/** The first train, which these tests need to be on the table. */
+export type PlacedTrain = Omit<TrainSample, 'position'> & { x: number; y: number };
 
 export function activeLayout(workspace: WorkspaceDocument): Layout {
   const layout = workspace.layouts.find((item) => item.id === workspace.activeLayoutId);
@@ -22,10 +19,7 @@ export class TrainTable {
   readonly canvas3d;
   readonly inspector;
 
-  constructor(
-    readonly page: Page,
-    private readonly runtime: JSHandle<EditorRuntime>,
-  ) {
+  constructor(readonly page: Page) {
     this.canvas2d = page.getByLabel('2D table view');
     this.canvas3d = page.getByLabel('3D table view');
     this.inspector = page.getByRole('complementary', {
@@ -52,22 +46,18 @@ export class TrainTable {
 
   /** Click the 2D table at a layout position in millimetres. */
   async clickTable(x: number, y: number): Promise<void> {
+    const point = await this.toScreen(x, y);
     const box = await this.canvas2d.boundingBox();
     if (!box) throw new Error('The 2D table is not visible');
-    // The 2D camera is orthographic, so two corners give the whole mapping.
-    const [a, b] = await this.runtime.evaluate(
-      (app, r) => [
-        app.scene.screenToWorld(r.x, r.y),
-        app.scene.screenToWorld(r.x + r.width, r.y + r.height),
-      ],
-      box,
-    );
-    await this.canvas2d.click({
-      position: {
-        x: ((x - a!.x) / (b!.x - a!.x)) * box.width,
-        y: ((y - a!.y) / (b!.y - a!.y)) * box.height,
-      },
-    });
+    await this.canvas2d.click({ position: { x: point.x - box.x, y: point.y - box.y } });
+  }
+
+  /** Page position of a layout point in the view now showing. */
+  async toScreen(x: number, y: number): Promise<{ x: number; y: number }> {
+    return this.page.evaluate(([px, py]) => window.__trainTable!.worldToScreen(px, py), [
+      x,
+      y,
+    ] as const);
   }
 
   async exportWorkspace(): Promise<{ path: string; workspace: WorkspaceDocument }> {
@@ -103,51 +93,13 @@ export class TrainTable {
     ).toBeVisible();
   }
 
-  async train(): Promise<TrainSample> {
-    return this.runtime.evaluate(async (app) => {
-      const url = '/src/train/follower.ts';
-      const { poseOnTrain } = (await import(
-        url
-      )) as typeof import('../../src/train/follower');
-      const train = app.trains[0];
-      if (!train) throw new Error('No train on the table');
-      const pose = train.wreck?.[0] ?? poseOnTrain(app.layout(), train);
-      if (!pose) throw new Error('The train has no position');
-      return {
-        pieceId: train.pieceId,
-        motion: train.motion ?? 'running',
-        x: pose.x,
-        y: pose.y,
-      };
-    });
+  async train(): Promise<PlacedTrain> {
+    const [train] = await this.page.evaluate(() => window.__trainTable!.trains());
+    if (!train) throw new Error('No train on the table');
+    const { position, ...rest } = train;
+    if (!position) throw new Error('The train has no position');
+    return { ...rest, x: position.x, y: position.y };
   }
-}
-
-/**
- * The app does not expose its state. The Vite dev server hands out the same module
- * instance the app uses, so borrow the runtime from its next call to layout(),
- * which the frame loop makes on every frame.
- */
-async function findRuntime(page: Page): Promise<JSHandle<EditorRuntime>> {
-  return page.evaluateHandle(async () => {
-    const url = '/src/editor/runtime.ts';
-    const { EditorRuntime } = (await import(
-      url
-    )) as typeof import('../../src/editor/runtime');
-    const original = EditorRuntime.prototype.layout;
-    return new Promise<EditorRuntime>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        EditorRuntime.prototype.layout = original;
-        reject(new Error('EditorRuntime.layout() was not called within 5 s'));
-      }, 5000);
-      EditorRuntime.prototype.layout = function (this: EditorRuntime) {
-        clearTimeout(timer);
-        EditorRuntime.prototype.layout = original;
-        resolve(this);
-        return original.call(this);
-      };
-    });
-  });
 }
 
 export const test = base.extend<{ problems: string[]; table: TrainTable }>({
@@ -171,7 +123,8 @@ export const test = base.extend<{ problems: string[]; table: TrainTable }>({
       .getByRole('dialog', { name: 'Welcome to Train Table' })
       .getByRole('button', { name: 'Start building' })
       .click();
-    await use(new TrainTable(page, await findRuntime(page)));
+    await page.waitForFunction(() => window.__trainTable !== undefined);
+    await use(new TrainTable(page));
   },
 });
 
