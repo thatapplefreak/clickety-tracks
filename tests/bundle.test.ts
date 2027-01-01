@@ -66,7 +66,7 @@ describe('production bundle', () => {
         // The canonical link is always the public address.
         const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
           .map((match) => match[1]!)
-          .filter((url) => url !== 'https://clicketytracks.app/');
+          .filter((url) => !/^(https:\/\/clicketytracks\.app\/$|mailto:)/.test(url));
         expect(urls.length).toBeGreaterThan(2);
         expect(urls.filter((url) => !url.startsWith('/some/folder/'))).toEqual([]);
       }

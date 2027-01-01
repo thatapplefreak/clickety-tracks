@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { thirdPartyLicenses } from './build/licenses.ts';
 
 function dataDir(): string {
   // The second name is from before the app was renamed. mcp/store.ts reads both too.
@@ -115,10 +116,17 @@ export default defineConfig({
       name: 'dev-csp',
       transformIndexHtml(html, ctx) {
         if (!ctx.server) return html;
-        return html.replace("connect-src 'self'", "connect-src 'self' ws: wss:");
+        // The legal pages have no script of their own, but Vite adds its client.
+        return html
+          .replace("connect-src 'self'", "connect-src 'self' ws: wss:")
+          .replace(
+            "default-src 'none'",
+            "default-src 'none'; script-src 'self'; connect-src 'self' ws: wss:",
+          );
       },
     },
     mcpLiveBridge(),
+    thirdPartyLicenses(),
   ],
   build: {
     outDir: 'dist',
@@ -126,8 +134,19 @@ export default defineConfig({
     sourcemap: true,
     rolldownOptions: {
       // Cloudflare serves 404.html for a path that does not exist.
-      input: ['index.html', '404.html'],
+      input: [
+        'index.html',
+        '404.html',
+        'legal/index.html',
+        'legal/privacy/index.html',
+        'legal/terms/index.html',
+        'legal/trademarks/index.html',
+        'legal/copyright/index.html',
+        'legal/licenses/index.html',
+      ],
       output: {
+        // Vite drops these when it minifies. MIT and others require the notice to stay.
+        comments: { legal: true },
         // Libraries change less often than the app, so browsers can keep them cached
         // between releases. The 2D table needs these too. Code that only the 3D view
         // uses, including Three.js extras, stays with that view. See PERFORMANCE.md.

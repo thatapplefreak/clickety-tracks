@@ -430,6 +430,16 @@ input[type='checkbox'] {
   outline-color: var(--focus);
 }
 
+/* A plain link, quieter than the commands beside it. */
+.menu-items a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control);
+  padding-inline: 10px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
 .more-tools {
   margin-left: auto;
 }
@@ -463,6 +473,11 @@ input[type='checkbox'] {
 
   .topbar.roomy .more-tools .menu-items button:hover {
     background: var(--bar-btn-hover);
+  }
+
+  .roomy .more-tools .menu-items a {
+    padding-inline: 4px;
+    color: var(--bar-muted);
   }
 
   .topbar.roomy .more-tools .menu-items :focus-visible {
@@ -940,6 +955,15 @@ input[type='checkbox'] {
 
 .welcome-steps dd {
   margin: 0;
+}
+
+.legal-line {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.legal-line a {
+  color: inherit;
 }
 
 /* Dialogs ---------------------------------------------------------------- */

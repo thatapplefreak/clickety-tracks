@@ -74,6 +74,25 @@
         background: #345a45;
       }
 
+      footer {
+        margin-top: 24px;
+        color: #65584b;
+        font-size: 0.75rem;
+      }
+
+      footer a {
+        display: inline;
+        padding: 0;
+        background: none;
+        color: #345a45;
+        font: inherit;
+        text-decoration: underline;
+      }
+
+      footer a:hover {
+        background: none;
+      }
+
       a:focus-visible {
         outline: 3px solid #1f5fdb;
         outline-offset: 2px;
@@ -86,6 +105,16 @@
       <h1>Page not found</h1>
       <p>There is no track to this address.</p>
       <a href="%BASE_URL%">Open Clickety Tracks</a>
+      <!--email_off-->
+      <footer>
+        © 2027 Byron Zaharako · Clickety Tracks ·
+        <a href="%BASE_URL%legal/privacy/">Privacy</a> ·
+        <a href="%BASE_URL%legal/terms/">Terms</a> ·
+        <a href="%BASE_URL%legal/licenses/">Licenses</a> ·
+        <a href="%BASE_URL%legal/">Legal &amp; trademarks</a> · Contact:
+        <a href="mailto:legal@clicketytracks.app">legal@clicketytracks.app</a>
+      </footer>
+      <!--/email_off-->
     </main>
   </body>
 </html>
