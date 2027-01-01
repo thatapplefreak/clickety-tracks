@@ -56,12 +56,12 @@ describe('editing a table object', () => {
     expect(objectsOverlap(copy, turned.objects[0]!)).toBe(false);
 
     const crowded = {
-      ...withObjects(['tree', 0, 0], ['tree', -50, 0]),
+      ...withObjects(['tree', 0, 0], ['tree', -40, 0]),
       pieces: [makePlacedPiece('straight_long', { x: 60, y: 0, rotation: Math.PI / 2 })],
     };
     const beside = duplicateObject(crowded, crowded.objects[0]!.id).objects.at(-1)!;
     expect(beside.x).toBeCloseTo(0);
-    expect(beside.y).toBeCloseTo(-56);
+    expect(beside.y).toBeCloseTo(-34);
   });
 
   it('keeps a copy on the table in a corner', () => {
