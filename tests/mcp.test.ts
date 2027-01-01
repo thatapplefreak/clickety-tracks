@@ -381,6 +381,19 @@ describe('MCP tools', () => {
       expect(moved.data).toMatchObject({ id: station, y: 202, coversTrack: true });
       const turned = await call('rotate_object', { objectId: station, rotationDeg: -90 });
       expect(turned.data).toMatchObject({ rotationDeg: 270, y: 202 });
+      for (const [set, reported] of [
+        [22.5, 22.5],
+        [359.7, 359.7],
+        [359.999, 0],
+        [360, 0],
+        [-0.25, 359.75],
+      ]) {
+        const { data } = await call('rotate_object', {
+          objectId: station,
+          rotationDeg: set,
+        });
+        expect(data.rotationDeg, `${set}`).toBe(reported);
+      }
       for (const [name, args] of [
         ['move_object', { objectId: station, x: 9000, y: 0 }],
         ['move_object', { objectId: 'gone', x: 0, y: 0 }],

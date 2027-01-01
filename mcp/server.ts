@@ -110,6 +110,11 @@ function runningOptions(layout: Layout) {
   };
 }
 
+/** An angle in degrees from 0 up to 360, to 0.01. Rounding comes first, as it can reach 360. */
+function reportedDegrees(radians: number): number {
+  return (Math.round((radians * 18_000) / Math.PI) / 100) % 360;
+}
+
 /** A table object as the object tools report it. */
 function objectRow(layout: Layout, objectId: string) {
   const object = layout.objects.find((item) => item.id === objectId);
@@ -121,7 +126,7 @@ function objectRow(layout: Layout, objectId: string) {
     kind: object.kind,
     x: object.x,
     y: object.y,
-    rotationDeg: Math.round((object.rotation * 180) / Math.PI),
+    rotationDeg: reportedDegrees(object.rotation),
     widthMm,
     depthMm,
     coversTrack: coversTrack(layout, object),
