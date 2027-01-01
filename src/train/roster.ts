@@ -129,6 +129,15 @@ export function trainStatus(train: TrainState | undefined): string {
   return train.waiting ? 'waiting' : 'running';
 }
 
+/** True when safe running is holding every train that could be running. */
+export function everyTrainWaiting(trains: TrainState[]): boolean {
+  const running = trains.filter(
+    (train) =>
+      (train.motion ?? 'running') === 'running' && !train.parked && hasEngine(train),
+  );
+  return running.length > 0 && running.every((train) => trainStatus(train) === 'waiting');
+}
+
 export function setTrainDirection(
   trains: TrainState[],
   trainId: string,

@@ -346,6 +346,7 @@ select {
 }
 
 .status[data-kind='warn'],
+.status[data-kind='waiting'],
 .status[data-kind='overuse'] {
   background: rgb(138 75 18 / 90%);
 }
