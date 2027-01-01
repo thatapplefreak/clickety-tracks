@@ -163,6 +163,14 @@ async function loadDeadEnd(): Promise<void> {
 }
 
 describe('button names', () => {
+  it('has no Close loop command, as loops close by themselves', () => {
+    const labels = [...document.querySelectorAll('button')].map((item) =>
+      item.textContent?.trim(),
+    );
+    expect(labels).toContain('Shortcuts');
+    expect(labels).not.toContain('Close loop');
+  });
+
   it('names each clear and delete button for what it removes', () => {
     app.selectedId = app.layout().pieces[0]!.id;
     app.drawUi();

@@ -1,5 +1,4 @@
 import {
-  closeActiveLoop,
   deletePiece,
   replaceLayout,
   setCollectionQuantity,
@@ -121,9 +120,6 @@ export function bindToolbar(app: EditorRuntime): void {
           }),
           true,
         );
-      } else if (action === 'close') {
-        app.pushUndo();
-        await app.commit(closeActiveLoop(app.workspace));
       } else if (action === 'undo') {
         await app.applyUndo();
       } else if (action === 'redo') {

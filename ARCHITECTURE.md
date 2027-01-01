@@ -122,12 +122,12 @@ This repository does not deploy that Worker.
 
 ## Review fixes
 
-Close loop now checks gender, heading, and height, spreads the gap along the connected chain, and reports failure unless the joint exists. Path history records sub-millimetre steps. Undo restores either the layout or the collection, not both, and does not rewind revisions. Version 1 migration starts from an empty collection, keeps stored connections, and validates the result. MCP writes are serialized and validated. IndexedDB saves no longer also fill localStorage. Geometry is stored once in a catalog snapshot.
+Placing or moving a piece runs `autoConnect` (`src/layout/closeLoop.ts`), which checks gender, heading, and height, spreads a gap of up to 3 mm a joint along the connected chain, and changes nothing unless the new joint forms and every old one holds. The editor has no Close loop button; the MCP keeps `close_loop`. Path history records sub-millimetre steps. Undo restores either the layout or the collection, not both, and does not rewind revisions. Version 1 migration starts from an empty collection, keeps stored connections, and validates the result. MCP writes are serialized and validated. IndexedDB saves no longer also fill localStorage. Geometry is stored once in a catalog snapshot.
 
 ## Known limits
 
 - Safe running does not plan ahead, so trains that follow set switches can block each other
 - Measured collection dimensions are stored, not yet meshed
-- Close loop nudges pieces rather than solving a full flex system
+- Auto-connect nudges pieces rather than solving a full flex system
 - The 4-way turntable models two alignments, not a seven-way deck
 - IKEA and inch lengths are separate types; mixed loops still depend on joint play

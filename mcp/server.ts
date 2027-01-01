@@ -487,7 +487,7 @@ export function createServer(
     {
       title: 'Place piece',
       description:
-        'Place a piece. x and y are optional: omit them to drop the first piece at the table origin, or to snap near 0,0. Prefer attach_piece once a layout has open connectors.',
+        'Place a piece. x and y are optional: omit them to drop the first piece at the table origin, or to snap near 0,0. Prefer attach_piece once a layout has open connectors. Open ends that then meet within joint play are joined too, so the last piece closes a loop.',
       inputSchema: z.object({
         typeId: z.string(),
         x: z.number().finite().optional(),
@@ -513,7 +513,7 @@ export function createServer(
     {
       title: 'Attach piece',
       description:
-        'Attach a new piece to a specific open connector. Male only joins female. movingConnectorId is optional: the first opposite-gender connector is used. No coordinates are required.',
+        'Attach a new piece to a specific open connector. Male only joins female. movingConnectorId is optional: the first opposite-gender connector is used. No coordinates are required. Other open ends that then meet are joined too.',
       inputSchema: z.object({
         typeId: z.string(),
         targetPieceId: z.string(),
@@ -678,7 +678,8 @@ export function createServer(
     'close_loop',
     {
       title: 'Close loop',
-      description: 'Close a nearly meeting loop using recorded joint flex.',
+      description:
+        'Close a nearly meeting loop using joint flex. Placing and attaching pieces already does this, so it is rarely needed.',
       inputSchema: z.object({}),
     },
     async () => {
