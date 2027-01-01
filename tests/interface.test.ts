@@ -9,6 +9,8 @@ import { makePlacedPiece } from '../src/layout/piece';
 import { READY_LAYOUTS } from '../src/presets/ready';
 import { DEFAULT_PREFS, loadPrefs, savePrefs } from '../src/ui/prefs';
 import { SHORTCUTS, shortcutFor } from '../src/ui/shortcuts';
+import { applyTheme, THEME_COLORS } from '../src/ui/theme';
+import { SCENE_BACKGROUNDS, TrackView3D } from '../src/render3d/view';
 
 // WebGL is not available here. Everything else is the real editor.
 vi.mock('../src/editor/scene', async () => {
@@ -19,6 +21,18 @@ vi.mock('../src/editor/scene3d', async () => {
   const { createFakeEditorScene } = await import('./fakes/editor-scene');
   return { TrackScene3D: createFakeEditorScene().TrackScene3D };
 });
+// Only for the theme check on the real 3D view, which needs a renderer.
+vi.mock('three', async (original) => ({
+  ...(await original<typeof import('three')>()),
+  WebGLRenderer: class {
+    shadowMap = {};
+    setPixelRatio = vi.fn();
+    setClearColor = vi.fn();
+    setSize = vi.fn();
+    render = vi.fn();
+    dispose = vi.fn();
+  },
+}));
 
 const press = (key: string, extra: Partial<KeyboardEventInit> = {}) => ({
   key,
@@ -120,6 +134,98 @@ describe('theme contrast', () => {
     check('bar-muted', 'bar', 4.5);
     check('field-line', 'field', 3);
     check('focus', 'panel', 3);
+    // Links, and the edges of controls (WCAG 1.4.11).
+    for (const surface of ['panel', 'card', 'paper']) {
+      check('accent', surface, 4.5);
+      check('accent-hover', surface, 4.5);
+    }
+    for (const surface of ['panel', 'card', 'paper']) check('btn-line', surface, 3);
+    check('ink', 'preview-bg', 4.5);
+  });
+
+  it.each(['warm', 'dusk'] as const)('sets every theme token in %s', (theme) => {
+    const colors = tokens(theme);
+    for (const name of ['line', 'btn-line', 'preview-bg', 'stage', 'chrome']) {
+      expect(colors.has(name), name).toBe(true);
+    }
+    expect(colors.get('chrome')).toBe(THEME_COLORS[theme]);
+    expect(colors.get('chrome')).toBe(
+      theme === 'warm' ? colors.get('paper') : colors.get('bar'),
+    );
+  });
+
+  it('has spacing and radius steps', () => {
+    for (const step of [1, 2, 3, 4, 5, 6]) {
+      expect(css).toMatch(new RegExp(`--space-${step}: \\d+px;`));
+    }
+    expect(css).toContain('--radius-m: 10px;');
+    expect(css).toMatch(/\.suggest-preview svg \{[^}]*background: var\(--preview-bg\);/);
+    expect(css).not.toContain('#eee4d2;\n}');
+  });
+
+  it('styles links with the accent and clear hover and focus', () => {
+    expect(css).toMatch(
+      /\na \{[^}]*color: var\(--accent\);[^}]*text-decoration-line: underline;/,
+    );
+    expect(css).toMatch(/\na:hover \{[^}]*color: var\(--accent-hover\);/);
+    expect(css).toMatch(/\na:focus-visible \{/);
+  });
+
+  it('keeps status banner buttons readable', () => {
+    const banner = (kind: string) =>
+      css.match(
+        new RegExp(
+          `\\.status\\[data-kind='${kind}'\\] \\{\\s*background: (#[0-9a-f]{6});`,
+        ),
+      )![1]!;
+    const shade = (hex: string, share: number) =>
+      '#' +
+      [1, 3, 5]
+        .map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - share)))
+        .map((value) => value.toString(16).padStart(2, '0'))
+        .join('');
+    const shares = [
+      ...css.matchAll(
+        /\.status button(?::hover,\n\.status button:active)? \{[^}]*background: rgb\(0 0 0 \/ (\d+)%\);/g,
+      ),
+    ].map((m) => Number(m[1]) / 100);
+    expect(shares).toHaveLength(2);
+    for (const kind of ['error', 'overuse']) {
+      for (const share of shares) {
+        expect(
+          contrast('#f7f1e6', shade(banner(kind), share)),
+          kind,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
+describe('theme sync', () => {
+  it('updates the browser bar color with the theme', () => {
+    applyTheme('dusk', false);
+    const meta = () =>
+      document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    expect(meta()?.content).toBe(THEME_COLORS.dusk);
+    applyTheme('warm', false);
+    expect(meta()?.content).toBe(THEME_COLORS.warm);
+    expect(document.querySelectorAll('meta[name="theme-color"]')).toHaveLength(1);
+  });
+
+  it('colors the 3D background and fog for the theme, at start and on a switch', async () => {
+    applyTheme('dusk', false);
+    const view = new TrackView3D(document.createElement('canvas'));
+    expect(view.backgroundColor()).toBe(SCENE_BACKGROUNDS.dusk);
+    applyTheme('warm', false);
+    await Promise.resolve();
+    expect(view.backgroundColor()).toBe(SCENE_BACKGROUNDS.warm);
+    applyTheme('dusk', false);
+    await Promise.resolve();
+    expect(view.backgroundColor()).toBe(SCENE_BACKGROUNDS.dusk);
+    view.dispose();
+    applyTheme('warm', false);
+    await Promise.resolve();
+    expect(view.backgroundColor()).toBe(SCENE_BACKGROUNDS.dusk);
   });
 });
 
