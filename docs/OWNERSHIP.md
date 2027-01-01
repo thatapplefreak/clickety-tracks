@@ -73,6 +73,10 @@ Units are millimetres. Layout XY is the table plane. `z` is elevation.
 
 `stepTrains` stays available and returns only the next train list.
 
+### Layout validation
+
+`validateLayout(layout, collection?)` in `src/layout/validate.ts` returns issues with `code`, `message`, `x`, `y`, `z`, and optional `pieceId` / `connectorId` / `typeId`. Codes: `open_end`, `gender_mismatch`, `unsupported_elevated`, `overlap`, `off_table`, `shortfall`. UI, MCP, and suggestions should call this rather than inventing a second checker. Grade-separated pieces are not overlaps.
+
 ### Persistence
 
 `src/persist/store.ts`: `WorkspaceStore`, IndexedDB primary store, corrupt saves left unchanged.

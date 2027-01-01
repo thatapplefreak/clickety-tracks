@@ -14,7 +14,8 @@ export type PieceCategory =
   | 'bridge'
   | 'riser'
   | 'turntable'
-  | 'station';
+  | 'station'
+  | 'tunnel';
 
 /**
  * A connector in the piece's local millimetre frame.

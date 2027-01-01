@@ -9,6 +9,7 @@ import {
 } from '../catalog/dimensions';
 import { sampleCenterline } from '../geometry/paths';
 import { transformSegments, worldConnectors } from '../geometry/pose';
+import { pieceHeightMm, supportingRisers } from '../layout/elevation';
 import {
   connectorKey,
   nearbyLikeGenderPairs,
@@ -201,6 +202,7 @@ export class TrackScene {
       this.pieceGroups.set(piece.id, group);
     }
     this.drawJoinedJoints(layout);
+    this.drawSupports(layout);
     for (const pair of nearbyLikeGenderPairs(layout.pieces)) {
       this.trackRoot.add(clashMarker(pair.a.position.x, pair.a.position.y));
       this.trackRoot.add(clashMarker(pair.b.position.x, pair.b.position.y));
@@ -305,6 +307,10 @@ export class TrackScene {
       bumper.rotation.z = piece.rotation + Math.PI / 2;
       parent.add(bumper);
     }
+    const height = pieceHeightMm(piece);
+    if (height > 8 || type.category === 'ramp' || type.category === 'riser') {
+      parent.add(heightLabelAt(piece.x, piece.y + 22, `${Math.round(height)} mm`));
+    }
     if (type.category === 'ramp') {
       parent.add(heightTick(piece, 'a'));
       parent.add(heightTick(piece, 'b'));
@@ -325,6 +331,24 @@ export class TrackScene {
     for (const connector of worldConnectors(piece, geometryOf(piece))) {
       if (occupied.has(connectorKey(piece.id, connector.connectorId))) continue;
       parent.add(drawEnd(connector, false));
+    }
+  }
+
+  private drawSupports(layout: Layout): void {
+    for (const piece of layout.pieces) {
+      for (const riser of supportingRisers(layout, piece)) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute(
+          'position',
+          new THREE.Float32BufferAttribute(
+            [piece.x, piece.y, 0.4, riser.x, riser.y, 0.4],
+            3,
+          ),
+        );
+        this.trackRoot.add(
+          new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x6b5344 })),
+        );
+      }
     }
   }
 

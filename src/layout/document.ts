@@ -37,6 +37,7 @@ const geometrySchema = z.object({
     'riser',
     'turntable',
     'station',
+    'tunnel',
   ]),
   connectors: z.array(connectorSchema).min(1),
   routes: z.array(
