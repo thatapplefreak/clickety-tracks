@@ -110,11 +110,16 @@ export function visiblePanels(
   };
 }
 
-/** Show or hide a panel. On a narrow screen, showing one hides the other. */
+/**
+ * Show or hide a panel. On a narrow screen, showing one hides the other, and hiding the
+ * one on show leaves none, so the other does not appear in its place.
+ */
 export function togglePanel(prefs: UiPrefs, side: PanelSide, narrow: boolean): UiPrefs {
-  const show = !visiblePanels(prefs, narrow)[side];
+  const visible = visiblePanels(prefs, narrow);
+  const show = !visible[side];
+  const other = (open: boolean, seen: boolean) => (narrow ? seen && !show : open);
   if (side === 'left') {
-    return { ...prefs, leftOpen: show, rightOpen: prefs.rightOpen && !(narrow && show) };
+    return { ...prefs, leftOpen: show, rightOpen: other(prefs.rightOpen, visible.right) };
   }
-  return { ...prefs, rightOpen: show, leftOpen: prefs.leftOpen && !(narrow && show) };
+  return { ...prefs, rightOpen: show, leftOpen: other(prefs.leftOpen, visible.left) };
 }

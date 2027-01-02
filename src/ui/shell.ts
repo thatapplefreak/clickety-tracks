@@ -17,6 +17,7 @@ import { overuseWarnings } from './palette-model';
 import { icon } from './icons';
 import { legalLine, legalLink } from './legal';
 import { menu } from './menu';
+import { phoneTabs, syncPhoneTabs } from './phone-tabs';
 import { visiblePanels, type UiPrefs } from './prefs';
 import { watchRoom } from './room';
 import { shortfallWarning } from './shortfall';
@@ -185,7 +186,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     el('span', {}, '40 mm wooden track'),
   );
   brand.append(icon('train'), brandText);
-  const panelToggles = el('div', { class: 'tool-group', role: 'group' });
+  const panelToggles = el('div', { class: 'tool-group panel-toggles', role: 'group' });
   panelToggles.setAttribute('aria-label', 'Side panels');
   panelToggles.append(
     button('toggle-left', 'Pieces', {
@@ -415,6 +416,7 @@ export function mountShell(root: HTMLElement): EditorDom {
 
   const workspace = el('div', { class: 'workspace' });
   workspace.append(left, stage, right);
+  const tabs = phoneTabs();
   const help = el('dialog', { class: 'modal wide', 'data-help': '' });
   help.setAttribute('aria-labelledby', 'help-title');
   help.append(
@@ -595,6 +597,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     onboarding,
     top,
     workspace,
+    tabs,
     help,
     settings,
     collectionDialog,
@@ -663,6 +666,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     top
       .querySelector('[data-action="toggle-right"]')
       ?.setAttribute('aria-expanded', String(panels.right));
+    syncPhoneTabs(tabs, panels);
     onboarding.classList.toggle('hidden', state.prefs.dismissedOnboarding);
     const undoBtn = top.querySelector<HTMLButtonElement>('[data-undo]');
     const redoBtn = top.querySelector<HTMLButtonElement>('[data-redo]');
