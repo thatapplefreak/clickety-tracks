@@ -7,6 +7,7 @@ import { hitWreck, rerailTrain } from '../train/wreck';
 import { isPressable, isTypingTarget } from './dom';
 import { shortcutFor, type ShortcutId } from '../ui/shortcuts';
 import {
+  DRAG_THRESHOLD_PX,
   isDrag,
   isTwist,
   pinchRotateDelta,
@@ -116,6 +117,9 @@ export function bindInput(app: EditorRuntime): void {
   let deselectOnRelease = false;
   /** What was being dragged when a pinch took over. Its undo entry is already there. */
   let pinchedDragId: string | null = null;
+  /** Where a pan or pinch began, until it has moved far enough to count as one. */
+  let panFrom: { x: number; y: number } | null = null;
+  let pinchFrom: number | null = null;
 
   app.ui.canvas.addEventListener('pointerdown', (event) => {
     app.ui.canvas.setPointerCapture(event.pointerId);
@@ -124,6 +128,7 @@ export function bindInput(app: EditorRuntime): void {
       const [a, b] = [...app.pointers.values()];
       const sample = pinchSample(a!, b!);
       app.pinch = { distance: sample.distance, angle: sample.angle };
+      pinchFrom = sample.distance;
       pinchedDragId = app.dragging?.moved ? app.dragging.id : null;
       deselectOnRelease = false;
       app.dragging = null;
@@ -134,6 +139,7 @@ export function bindInput(app: EditorRuntime): void {
     const world = app.scene.screenToWorld(event.clientX, event.clientY);
     if (event.button === 1 || event.button === 2 || event.shiftKey) {
       app.panning = { x: event.clientX, y: event.clientY };
+      panFrom = canvasPoint(event);
       return;
     }
     if (placeObjectAt(app, world.x, world.y)) return;
@@ -174,6 +180,7 @@ export function bindInput(app: EditorRuntime): void {
     } else {
       deselectOnRelease = true;
       app.panning = { x: event.clientX, y: event.clientY };
+      panFrom = canvasPoint(event);
     }
   });
 
@@ -189,6 +196,13 @@ export function bindInput(app: EditorRuntime): void {
         sample.midY,
         pinchZoomFactor(app.pinch.distance, sample.distance),
       );
+      if (
+        pinchFrom !== null &&
+        Math.abs(sample.distance - pinchFrom) >= DRAG_THRESHOLD_PX
+      ) {
+        pinchFrom = null;
+        app.ui.viewMovedByUser();
+      }
       const turn = pinchRotateDelta(app.pinch.angle, sample.angle);
       const twisted = isTwist(turn, sample.distance, app.pinchRotated);
       if (app.selectedId && twisted) {
@@ -222,6 +236,10 @@ export function bindInput(app: EditorRuntime): void {
     if (app.panning) {
       app.scene.panByPixels(event.clientX - app.panning.x, event.clientY - app.panning.y);
       app.panning = { x: event.clientX, y: event.clientY };
+      if (panFrom && isDrag(panFrom, canvasPoint(event))) {
+        panFrom = null;
+        app.ui.viewMovedByUser();
+      }
       return;
     }
     if (app.placingTypeId) {
@@ -272,6 +290,8 @@ export function bindInput(app: EditorRuntime): void {
     }
     deselectOnRelease = false;
     pinchedDragId = null;
+    panFrom = null;
+    if (app.pointers.size < 2) pinchFrom = null;
     app.pinchRotated = false;
     app.dragging = null;
     app.panning = null;
@@ -297,6 +317,7 @@ export function bindInput(app: EditorRuntime): void {
     (event) => {
       event.preventDefault();
       app.scene.zoomAt(event.clientX, event.clientY, event.deltaY > 0 ? 1.08 : 0.92);
+      app.ui.viewMovedByUser();
     },
     { passive: false },
   );

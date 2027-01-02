@@ -87,5 +87,6 @@ export function createEditor3D(app: EditorRuntime): TrackView3DEditor {
       }
       return true;
     },
+    viewMoved: () => app.ui.viewMovedByUser(),
   };
 }

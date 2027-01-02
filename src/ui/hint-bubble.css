@@ -1,0 +1,53 @@
+/* The navigation hint over the table, with a button that closes it. */
+.hint-bubble {
+  position: relative;
+  min-width: 0;
+}
+
+.hint-bubble.closable .hint {
+  padding-right: 40px;
+}
+
+.hint-bubble .hint-close {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: #f7f1e6;
+  font-size: 1.125rem;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.hint-bubble .hint-close:hover,
+.hint-bubble .hint-close:active {
+  background: rgb(247 241 230 / 18%);
+}
+
+/* A 44 px touch area around the smaller button. */
+.hint-bubble .hint-close::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+@media (max-width: 600px) {
+  /* The hint itself is hidden on a phone, so its close button is too. */
+  .hint-bubble .hint-close {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hint-bubble .hint-close {
+    border: 1px solid ButtonText;
+  }
+}
