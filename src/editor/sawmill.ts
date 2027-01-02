@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { isSawmill } from '../layout/sawmill';
 import { toggleBridgeAt } from './bridge';
+import { toggleSignalAt } from './signal';
 import type { EditorRuntime } from './runtime';
 
 const IN_THE_WAY =
@@ -18,7 +19,11 @@ export function runSawmillAt(
   return true;
 }
 
-/** Work the moving part of a piece: a lifting bridge or a sawmill. False for others. */
+/** Work the moving part of a piece: a lifting bridge, a signal, or a sawmill. False for others. */
 export function workPieceAt(app: EditorRuntime, pieceId: string | null): boolean {
-  return toggleBridgeAt(app, pieceId) || runSawmillAt(app, pieceId);
+  return (
+    toggleBridgeAt(app, pieceId) ||
+    toggleSignalAt(app, pieceId) ||
+    runSawmillAt(app, pieceId)
+  );
 }

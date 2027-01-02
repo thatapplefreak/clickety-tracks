@@ -39,8 +39,10 @@ import {
 } from './picking';
 import { objectAt } from '../layout/objects';
 import { isRaised } from '../layout/lifting';
+import { isSignalStop } from '../layout/signal';
 import { createLiftSpan, createStopSigns, LiftSpans } from './liftSpan';
 import { disposeSharedRenderCaches } from './resources';
+import { createSignalArms } from './signalArms';
 import { createSawmillMoves, SawmillMoves, tipVehicle } from './sawmillMoves';
 import { createSceneObject } from './scenery';
 import { createStructure } from './structures';
@@ -107,7 +109,10 @@ export interface TrackView3DState {
   ghost?: PlacedPiece | null;
   snapOk?: boolean;
   events?: ViewSimEvent[];
-  /** How far up a lifting bridge is, 0 to 1. Left out, it is where the layout says. */
+  /**
+   * How far up a lifting bridge, or round from go to stop a signal, is, 0 to 1. Left
+   * out, it is where the layout says.
+   */
   liftShare?: (piece: PlacedPiece) => number;
   /** Logs on their way through the sawmills. Left out, every sawmill is at rest. */
   sawmills?: SawmillRuns;
@@ -667,9 +672,9 @@ function layoutKey(layout: Layout, selectedIds: readonly string[]): string {
   return `${layout.id}:${layout.revision}:${layout.table.widthMm}:${layout.table.depthMm}:${selectedIds.join()}:${pieces}:${objects}`;
 }
 
-/** Where a bridge is when nothing says it is on its way. */
+/** Where a bridge or signal is when nothing says it is on its way. */
 function settledShare(piece: PlacedPiece): number {
-  return isRaised(piece) ? 1 : 0;
+  return isRaised(piece) || isSignalStop(piece) ? 1 : 0;
 }
 
 /** Track and structure of a piece at its place in the layout. */
@@ -683,6 +688,8 @@ function pieceGroup(
   if (structure) group.add(structure);
   const span = createLiftSpan(piece, material);
   if (span) group.add(span, ...createStopSigns(piece, material));
+  const arms = createSignalArms(piece, material);
+  if (arms) group.add(arms);
   const moves = createSawmillMoves(piece, material);
   if (moves) group.add(moves);
   applyPieceTransform(group, piece);

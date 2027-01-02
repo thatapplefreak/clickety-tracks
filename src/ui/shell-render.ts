@@ -1,6 +1,7 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { isRaised, liftSpan } from '../layout/lifting';
+import { signalState } from '../layout/signal';
 import { isSawmill } from '../layout/sawmill';
 import { trainStatus } from '../train/roster';
 import { safeRunningToggle, trainOptionControls, uncoupleButton } from './train-options';
@@ -136,6 +137,10 @@ export function renderInspector(host: HTMLElement, state: ShellState): void {
     host.append(
       button('toggle-bridge', isRaised(state.selected) ? 'Lower bridge' : 'Raise bridge'),
     );
+  }
+  const signal = signalState(state.selected);
+  if (signal) {
+    host.append(button('toggle-signal', signal === 'stop' ? 'Set to go' : 'Set to stop'));
   }
   if (isSawmill(state.selected)) host.append(button('tip-log', 'Tip a log'));
   if (state.selected.geometry.switchable) {
