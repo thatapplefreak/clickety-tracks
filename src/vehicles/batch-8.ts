@@ -331,7 +331,7 @@ export const BATCH_8_VEHICLES: CatalogVehicle[] = [
   vehicle({
     id: 'harold',
     name: 'White Rescue Helicopter (Harold)',
-    baseBody: 'tank',
+    baseBody: 'coach',
     role: 'vehicle',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0015'],
@@ -373,7 +373,7 @@ export const BATCH_8_VEHICLES: CatalogVehicle[] = [
   vehicle({
     id: 'terence',
     name: 'Orange Crawler Tractor (Terence)',
-    baseBody: 'tank',
+    baseBody: 'coach',
     role: 'vehicle',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0018'],
@@ -393,7 +393,7 @@ export const BATCH_8_VEHICLES: CatalogVehicle[] = [
   vehicle({
     id: 'byron_bulldozer',
     name: 'Yellow Bulldozer (Byron)',
-    baseBody: 'tank',
+    baseBody: 'coach',
     role: 'vehicle',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0022'],
@@ -414,7 +414,7 @@ export const BATCH_8_VEHICLES: CatalogVehicle[] = [
   vehicle({
     id: 'butch',
     name: 'Yellow Breakdown Tow Truck (Butch)',
-    baseBody: 'diesel',
+    baseBody: 'coach',
     role: 'vehicle',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0027'],
@@ -456,7 +456,7 @@ export const BATCH_8_VEHICLES: CatalogVehicle[] = [
   vehicle({
     id: 'elizabeth',
     name: 'Red Vintage Steam Lorry (Elizabeth)',
-    baseBody: 'diesel',
+    baseBody: 'coach',
     role: 'vehicle',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0083'],
@@ -477,7 +477,7 @@ export const BATCH_8_VEHICLES: CatalogVehicle[] = [
   vehicle({
     id: 'scoop_digger',
     name: 'Yellow Backhoe Loader (Scoop)',
-    baseBody: 'tank',
+    baseBody: 'coach',
     role: 'vehicle',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0053'],
@@ -498,7 +498,7 @@ export const BATCH_8_VEHICLES: CatalogVehicle[] = [
   vehicle({
     id: 'lofty_crane',
     name: 'Blue Mobile Crane (Lofty)',
-    baseBody: 'diesel',
+    baseBody: 'coach',
     role: 'vehicle',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0054'],
