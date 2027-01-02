@@ -6,6 +6,7 @@ import {
   toCreasedNormals,
 } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { geometryOf, hasSeparateTracks, underpassOf } from '../catalog/geometry';
+import { flippedOutline, solidBodyOutline } from '../catalog/tswitchBody';
 import {
   PEG_DIAMETER_MM,
   PEG_NECK_MM,
@@ -34,6 +35,7 @@ import {
 } from '../geometry/elevatedRoute';
 import { contactMaterial, paintMaterial, PIER } from './materials';
 import { block, carve, ModelCache, turned, type Part } from './model';
+import { solidBodyGeometry } from './solidBody';
 import {
   contactRibbon,
   grooveInlay,
@@ -249,8 +251,29 @@ function sampled(local: PlacedPiece, routes: RouteDef[]): ElevatedSample[][] {
     .filter((samples) => samples.length >= 2);
 }
 
+/** The T-switch is one block of wood, with the grooves of its three routes inlaid. */
+function solidLocalGeometry(
+  piece: PlacedPiece,
+  routes: ElevatedSample[][],
+): THREE.BufferGeometry | null {
+  const outline = solidBodyOutline(geometryOf(piece));
+  const base = routes[0]?.[0]?.z;
+  if (!outline || base === undefined || liftSpan(piece) || isSawmill(piece)) return null;
+  const flat = solidBodyGeometry(
+    flippedOutline(outline, piece.flipped),
+    finishOf(piece).body,
+    base,
+  );
+  // Smooth round the curves, but crisp at the corners and the top edge.
+  const body = toCreasedNormals(flat, CREASE_RAD);
+  flat.dispose();
+  return joined([body, ...routes.map(grooveInlay)]);
+}
+
 function buildLocalGeometry(piece: PlacedPiece): THREE.BufferGeometry {
   const routes = localSamples(piece);
+  const solid = solidLocalGeometry(piece, routes);
+  if (solid) return solid;
   const parts = routes.map((samples) => {
     const swept = sweepTrack(samples, finishOf(piece));
     // Smooth along the track, but crisp at the edges of the wood.

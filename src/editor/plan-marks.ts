@@ -382,6 +382,38 @@ export function ribbonMesh(
   return mesh;
 }
 
+/**
+ * A piece's wood as one flat shape at `height`, with its outline only, for a piece that is
+ * one solid block instead of a ribbon per route.
+ */
+export function solidBodyMesh(
+  piece: PlacedPiece,
+  outline: readonly { x: number; y: number }[],
+  height: number,
+  color: number,
+  opacity: number,
+  selected = false,
+): THREE.Mesh {
+  const shape = new THREE.Shape(
+    outline.map((point) => {
+      const world = localPoint(piece, point);
+      return new THREE.Vector2(world.x, world.y);
+    }),
+  );
+  const geometry = new THREE.ShapeGeometry(shape);
+  geometry.translate(0, 0, height + 0.1);
+  const material = new THREE.MeshBasicMaterial({
+    color,
+    transparent: opacity < 1,
+    opacity,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  if (opacity < 1) mesh.renderOrder = GHOST_ORDER;
+  addEdges(mesh, selected ? SELECT : WOOD_DARK);
+  return mesh;
+}
+
 /** Line segments along a piece, `offset` to one side and `lift` above the track. */
 function offsetLine(points: TrackPoint[], offset: number, lift: number): number[] {
   const positions: number[] = [];

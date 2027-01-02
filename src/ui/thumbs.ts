@@ -9,6 +9,7 @@ import {
   TRACK_WIDTH_MM,
 } from '../catalog/dimensions';
 import { destinationPlan, type PlanRect } from '../catalog/destinations';
+import { solidBodyOutline } from '../catalog/tswitchBody';
 import { SAWMILL_PLAN, TRAY } from '../layout/sawmill';
 import type { ConnectorDef, RouteDef, PathSeg, PieceType } from '../catalog/types';
 
@@ -192,20 +193,36 @@ export function pieceThumb(piece: PieceType, widthPx = 92, heightPx = 52): SVGSV
       }),
     );
   }
+  const outline = solidBodyOutline(piece);
+  if (outline) {
+    const points = outline.map(({ x, y }) => `${x.toFixed(2)} ${(-y).toFixed(2)}`);
+    svg.append(
+      svgEl('path', {
+        d: `M ${points.join(' L ')} Z`,
+        fill: '#c9955a',
+        class: 'piece-body',
+      }),
+    );
+  }
   const seen = new Set<string>();
   for (const route of lowestFirst(piece)) {
     for (const segment of route.segments) {
       const d = pathD(segment);
       if (seen.has(d)) continue;
       seen.add(d);
+      // A solid piece already has its wood; only its grooves follow the routes.
+      if (!outline) {
+        svg.append(
+          svgEl('path', {
+            d,
+            fill: 'none',
+            stroke: '#c9955a',
+            'stroke-width': String(TRACK_WIDTH_MM),
+            'stroke-linecap': 'butt',
+          }),
+        );
+      }
       svg.append(
-        svgEl('path', {
-          d,
-          fill: 'none',
-          stroke: '#c9955a',
-          'stroke-width': String(TRACK_WIDTH_MM),
-          'stroke-linecap': 'butt',
-        }),
         svgEl('path', {
           d,
           fill: 'none',
