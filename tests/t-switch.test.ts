@@ -25,6 +25,7 @@ import {
   nextAlternateState,
   trailingSwitchState,
 } from '../src/layout/graph';
+import { geometryOf } from '../src/catalog/geometry';
 import { makePlacedPiece } from '../src/layout/piece';
 import type {
   Collection,
@@ -522,7 +523,14 @@ describe('layouts with the T-switch', () => {
           ).toBe(true);
         }
       }
-      expect(tees.map(({ flipped }) => flipped).sort()).toEqual([false, true]);
+      // The branches point at each other, one from each side of the table.
+      const [a, b] = tees.map(
+        (tee) =>
+          worldConnectors(tee, geometryOf(tee)).find(
+            ({ connectorId }) => connectorId === 'diverge',
+          )!.heading,
+      );
+      expect(Math.abs(Math.cos(a! - b!) + 1)).toBeLessThan(1e-6);
     },
   );
 
