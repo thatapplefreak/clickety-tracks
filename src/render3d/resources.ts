@@ -4,6 +4,7 @@ import { disposeLiftSpans } from './liftSpan';
 import { disposeSharedMaterials } from './materials';
 import { disposeSawmillMoves } from './sawmillMoves';
 import { disposeSceneryModels } from './scenery';
+import { disposeSignalArms } from './signalArms';
 import { disposeStructures } from './structures';
 import { disposeTrackResources } from './trackMesh';
 import { disposeVehicleModels } from './trainMesh';
@@ -17,6 +18,7 @@ export function disposeSharedRenderCaches(): void {
   disposeStructures();
   disposeLiftSpans();
   disposeSawmillMoves();
+  disposeSignalArms();
   disposeSceneryModels();
   disposeVehicleModels();
   disposeSharedMaterials();

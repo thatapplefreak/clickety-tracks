@@ -95,6 +95,28 @@ describe('MCP tools', () => {
     });
   });
 
+  it('sets a Stop & Go signal to stop and go', async () => {
+    await withClient(async (client, store) => {
+      const signal = makePlacedPiece('dest_signal_house', { id: 'sig', x: 0, y: 0 });
+      const plain = makePlacedPiece('straight_long', { id: 'plain', x: 300, y: 0 });
+      await store.save(
+        createWorkspace({ ...emptyLayout('Test'), pieces: [signal, plain] }),
+      );
+      const call = async (args: Record<string, unknown>) =>
+        parseTool(await client.callTool({ name: 'set_signal', arguments: args }));
+      const stored = async () => activeLayout((await store.load()).document!).pieces[0]!;
+      expect((await call({ pieceId: 'sig', state: 'stop' })).data).toEqual({
+        pieceId: 'sig',
+        signal: 'stop',
+      });
+      expect((await stored()).raised).toBe(true);
+      expect((await call({ pieceId: 'sig', state: 'go' })).data.signal).toBe('go');
+      expect(await stored()).not.toHaveProperty('raised');
+      const refused = await call({ pieceId: 'plain', state: 'stop' });
+      expect(refused.isError).toBe(true);
+    });
+  });
+
   it('creates a server without starting stdio', async () => {
     const store = new MemoryStore();
     const server = createServer(store);

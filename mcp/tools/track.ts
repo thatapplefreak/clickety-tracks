@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-/** Track tools: switches, chains of pieces, and closing loops. */
+/** Track tools: switches, signals, chains of pieces, and closing loops. */
 import * as z from 'zod/v4';
 import type { WorkspaceStore } from '../../src/persist/store';
 import {
@@ -9,10 +9,12 @@ import {
   setSwitch,
   toggleSwitch,
 } from '../../src/commands/workspace';
+import { setSignal } from '../../src/commands/signal';
 import { geometryOf } from '../../src/catalog/geometry';
 import { worldConnector } from '../../src/geometry/pose';
 import { activeLayout } from '../../src/layout/document';
 import { unusedConnectors } from '../../src/layout/graph';
+import { signalState } from '../../src/layout/signal';
 import { error, inferMovingConnector, mutate, text, type ToolServer } from './helpers';
 
 export function registerTrackTools(server: ToolServer, store: WorkspaceStore): void {
@@ -35,6 +37,29 @@ export function registerTrackTools(server: ToolServer, store: WorkspaceStore): v
         return text({ pieceId, switchState: piece?.switchState });
       } catch (err) {
         return error(err instanceof Error ? err.message : 'Could not set switch');
+      }
+    },
+  );
+
+  server.registerTool(
+    'set_signal',
+    {
+      title: 'Set signal',
+      description:
+        'Set a Stop & Go station (dest_signal_house) to stop or go. At stop, trains from either end wait just short of it; at go, they run through. In get_layout, a signal at stop has raised: true, and one at go has no raised field.',
+      inputSchema: z.object({
+        pieceId: z.string(),
+        state: z.enum(['stop', 'go']),
+      }),
+      annotations: { idempotentHint: true },
+    },
+    async ({ pieceId, state }) => {
+      try {
+        const next = await mutate(store, (doc) => setSignal(doc, pieceId, state));
+        const piece = activeLayout(next).pieces.find((item) => item.id === pieceId);
+        return text({ pieceId, signal: piece ? signalState(piece) : null });
+      } catch (err) {
+        return error(err instanceof Error ? err.message : 'Could not set signal');
       }
     },
   );
