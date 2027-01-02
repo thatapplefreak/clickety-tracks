@@ -33,6 +33,7 @@ import {
 import { toggleBridgeAt } from './bridge';
 import { runSawmillAt, workPieceAt } from './sawmill';
 import { toggleSignalAt } from './signal';
+import { openTrainBuilder } from './train-builder';
 import { ROTATE_STEP } from './rotate';
 import type { EditorRuntime } from './runtime';
 import { deleteSelectedPieces, duplicateSelectedPieces } from './selection';
@@ -363,6 +364,7 @@ const TOOLBAR_ACTIONS: ReadonlyMap<string, ToolbarAction> = new Map<
   ['play', togglePlay],
   ['rerail', rerailAllTrains],
   ['add-train', addTrainAction],
+  ['open-train-builder', openTrainBuilder],
   ['remove-train', removeTrainAction],
   ['reverse-train', reverseTrain],
   ['dismiss-onboarding', (app) => app.dismissWelcome()],
