@@ -15,7 +15,13 @@ import {
   type IssueGroup,
 } from './validation';
 import type { ShellState } from './shell';
-import { button, unconfirmedLine } from './shell-dom';
+import { button, checkLabel, unconfirmedLine } from './shell-dom';
+import {
+  collectionFilters,
+  filterCollectionRows,
+  loadCollectionShowAll,
+  saveCollectionShowAll,
+} from './collection-filter';
 import { pieceThumb } from './thumbs';
 import { toppledCount } from './wreck-alerts';
 
@@ -229,15 +235,44 @@ export function renderWreckBadge(badge: HTMLElement, trains: TrainState[]): void
 
 export function renderUsage(host: HTMLElement, state: ShellState): void {
   clear(host);
+  const showAll = loadCollectionShowAll();
+  const toggle = el('input', {
+    type: 'checkbox',
+    'data-collection-show-all': '',
+  });
+  toggle.checked = showAll;
+  toggle.addEventListener('change', () => {
+    saveCollectionShowAll(toggle.checked);
+    renderUsage(host, state);
+    host.querySelector<HTMLInputElement>('[data-collection-show-all]')?.focus();
+  });
+  const controls = el('div', { class: 'usage-controls' });
+  controls.append(checkLabel('Show all', toggle));
+  host.append(controls);
+  const all = paletteRows(state.layout, state.workspace.collection, {
+    search: '',
+    category: 'all',
+    ownedOnly: false,
+  });
+  const rows = filterCollectionRows(all, collectionFilters({ showAll }));
+  if (rows.length === 0) {
+    const onTable = all.some((row) => row.used > 0);
+    host.append(
+      el(
+        'p',
+        { class: 'muted usage-empty', 'data-usage-empty': '' },
+        onTable
+          ? 'No pieces to show.'
+          : 'No pieces on the table yet. Tick Show all to set what you own.',
+      ),
+    );
+    return;
+  }
   const table = el('table', { class: 'usage-table' });
   const head = el('tr');
   head.append(el('th', {}, 'Piece'), el('th', {}, 'Used'), el('th', {}, 'Generic'));
   table.append(head);
-  for (const row of paletteRows(state.layout, state.workspace.collection, {
-    search: '',
-    category: 'all',
-    ownedOnly: false,
-  })) {
+  for (const row of rows) {
     const tr = el('tr', { class: row.over ? 'over' : '' });
     const input = el('input', {
       'data-qty': row.piece.id,
