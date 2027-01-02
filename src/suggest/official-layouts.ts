@@ -40,8 +40,9 @@ export interface OfficialLayout extends ClassicSet {
   notes?: string;
   first: OfficialStep;
   /**
-   * The first piece is a switch where two ways round part. The ready-made layout sets
-   * it to send trains each way in turn, so its trains use all of the loop.
+   * The first piece is a switch where two ways round part. The built layout, ready-made
+   * or suggested, sets it to send trains each way in turn, so its trains use all of the
+   * loop.
    */
   alternateFirst?: boolean;
   /** Turn of the first piece in degrees, so the layout lies the way it is pictured. */

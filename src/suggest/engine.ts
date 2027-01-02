@@ -9,6 +9,7 @@ import {
   usedCounts,
 } from './inventory';
 import { buildClassicSets, reportClassicSets } from './classic';
+import { oneDefaultTrain } from './default-train';
 import { officialCredit } from './official';
 import { figureEightRequirement, generateMotifs } from './motifs';
 import { repairAndPack } from './search';
@@ -132,7 +133,9 @@ function generateRanked(
 
   const seen = new Set<string>();
   const ranked: LayoutSuggestion[] = [];
-  for (const motif of motifs) {
+  for (const built of motifs) {
+    // Every suggestion starts with one train. More can be added on the table.
+    const motif = { ...built, layout: oneDefaultTrain(built.layout) };
     if (!layoutIsValid(motif.layout, inventory)) continue;
     const signature = layoutSignature(motif);
     if (seen.has(signature)) continue;

@@ -23,7 +23,8 @@ export interface Plan {
   /** Tunnels that stand over laid track: type, middle, and a turn in degrees. */
   tunnels?: [typeId: string, x: number, y: number, degrees?: number][];
   things: Thing[];
-  trains: TrainPlan[];
+  /** The one train the layout starts with. */
+  train: TrainPlan;
 }
 
 export const PLANS: Plan[] = [
@@ -82,7 +83,7 @@ export const PLANS: Plan[] = [
       ['pine', -580, 350],
       ['pine', 575, -350],
     ],
-    trains: [{ name: 'Log train', cars: 2 }],
+    train: { name: 'Log train', cars: 2 },
   },
   {
     id: 'cargo-yard',
@@ -143,10 +144,7 @@ export const PLANS: Plan[] = [
       ['tree', -590, 370],
       ['pine', 590, -370],
     ],
-    trains: [
-      { name: 'Cargo train', cars: 2 },
-      { name: 'Barrel train', cars: 1 },
-    ],
+    train: { name: 'Cargo train', cars: 2 },
   },
   {
     id: 'airfield-run',
@@ -195,7 +193,7 @@ export const PLANS: Plan[] = [
       ['sign_crossing', 560, 90],
       ['tree', 130, -140],
     ],
-    trains: [{ name: 'Airfield express', cars: 2 }],
+    train: { name: 'Airfield express', cars: 2 },
   },
   {
     id: 'farm-line',
@@ -247,7 +245,7 @@ export const PLANS: Plan[] = [
       ['tree', -350, -370],
       ['tree', 540, -330],
     ],
-    trains: [{ name: 'Farm train', cars: 2, routing: 'alternate' }],
+    train: { name: 'Farm train', cars: 2, routing: 'alternate' },
   },
   {
     id: 'station-passing-loop',
@@ -303,10 +301,7 @@ export const PLANS: Plan[] = [
       ['tree', 590, -370],
       ['pine', -590, 370],
     ],
-    trains: [
-      { name: 'Express', cars: 2 },
-      { name: 'Local train', cars: 1, routing: 'alternate' },
-    ],
+    train: { name: 'Local train', cars: 1, routing: 'alternate' },
   },
   {
     id: 'engine-shed-yard',
@@ -365,7 +360,7 @@ export const PLANS: Plan[] = [
       ['tree', 570, 340],
       ['pine', -570, -350],
     ],
-    trains: [{ name: 'Shed train', cars: 1 }],
+    train: { name: 'Shed train', cars: 1 },
   },
   {
     id: 'turntable-yard',
@@ -419,7 +414,7 @@ export const PLANS: Plan[] = [
       ['tree', 250, -120],
       ['pine', 400, -60],
     ],
-    trains: [{ name: 'Yard train', cars: 1 }],
+    train: { name: 'Yard train', cars: 1 },
   },
   {
     id: 'stone-bridge-eight',
@@ -471,10 +466,7 @@ export const PLANS: Plan[] = [
       ['sign_light', 50, -60],
       ['sign_crossing', -50, 60],
     ],
-    trains: [
-      { name: 'Bridge train', cars: 2 },
-      { name: 'Valley train', cars: 1 },
-    ],
+    train: { name: 'Bridge train', cars: 2 },
   },
   {
     id: 'mountain-line',
@@ -528,7 +520,7 @@ export const PLANS: Plan[] = [
       ['pine', 590, 370],
       ['pine', -590, -370],
     ],
-    trains: [{ name: 'Mountain train', cars: 2 }],
+    train: { name: 'Mountain train', cars: 2 },
   },
   {
     id: 'water-stop-loop',
@@ -589,7 +581,7 @@ export const PLANS: Plan[] = [
       ['tree', -350, -160],
       ['sign_stop', 90, 48],
     ],
-    trains: [{ name: 'Water train', cars: 2 }],
+    train: { name: 'Water train', cars: 2 },
   },
   {
     id: 'lifting-bridge-harbour',
@@ -653,10 +645,7 @@ export const PLANS: Plan[] = [
       ['sign_light', 50, -60],
       ['sign_stop', -52, 60],
     ],
-    trains: [
-      { name: 'Harbour train', cars: 2 },
-      { name: 'Quay train', cars: 1 },
-    ],
+    train: { name: 'Harbour train', cars: 2 },
   },
   {
     id: 'whole-island',
@@ -758,10 +747,7 @@ export const PLANS: Plan[] = [
       ['pine', 590, 395],
       ['tree', -590, -385],
     ],
-    trains: [
-      { name: 'Island express', cars: 2, routing: 'alternate' },
-      { name: 'Goods train', cars: 1 },
-    ],
+    train: { name: 'Island express', cars: 2, routing: 'alternate' },
   },
   {
     id: 'knapford-station',
@@ -817,10 +803,7 @@ export const PLANS: Plan[] = [
       ['pine', 580, 370],
       ['tree', -580, 370],
     ],
-    trains: [
-      { name: 'Express', cars: 2, routing: 'alternate' },
-      { name: 'Branch train', cars: 1, routing: 'alternate' },
-    ],
+    train: { name: 'Express', cars: 2, routing: 'alternate' },
   },
   {
     id: 'tidmouth-sheds',
@@ -879,7 +862,7 @@ export const PLANS: Plan[] = [
       ['pine', 590, 390],
       ['tree', -590, -390],
     ],
-    trains: [{ name: 'Shed train', cars: 1 }],
+    train: { name: 'Shed train', cars: 1 },
   },
   {
     id: 'quarry-line',
@@ -942,9 +925,6 @@ export const PLANS: Plan[] = [
       ['tree', -590, 370],
       ['pine', 590, 370],
     ],
-    trains: [
-      { name: 'Quarry train', cars: 2, routing: 'alternate' },
-      { name: 'Stone train', cars: 1 },
-    ],
+    train: { name: 'Quarry train', cars: 2, routing: 'alternate' },
   },
 ];
