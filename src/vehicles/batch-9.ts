@@ -478,7 +478,7 @@ export const BATCH_9_VEHICLES: CatalogVehicle[] = [
   },
   {
     id: 'crosby_cargo_truck',
-    name: 'Cargo Delivery Truck (Crosby Station)',
+    name: 'Crosby Station Delivery Truck',
     role: 'vehicle',
     baseBody: 'brake_van',
     defaultColor: MAROON,
