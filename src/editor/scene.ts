@@ -28,7 +28,9 @@ import { consistPoses, type PathHistory } from '../train/follower';
 import { fitView } from './fit';
 import { drawLiftSpan } from './lift-span';
 import { drawSawmill } from './sawmill-plan';
+import { drawSignal } from './signal-plan';
 import { deckBetween, isRaised, liftSpan } from '../layout/lifting';
+import { isSignal, isSignalStop } from '../layout/signal';
 import { isSawmill } from '../layout/sawmill';
 import type { SawmillRuns } from '../train/sawmill';
 import {
@@ -95,8 +97,9 @@ export class TrackScene {
   private lastSawmillKey = '';
   /** Logs on their way through the sawmills. Null leaves every sawmill at rest. */
   sawmills: SawmillRuns | null = null;
-  /** How far up a lifting bridge is, 0 to 1. */
-  liftShare: (piece: PlacedPiece) => number = (piece) => (isRaised(piece) ? 1 : 0);
+  /** How far up a lifting bridge, or round from go to stop a signal, is, 0 to 1. */
+  liftShare: (piece: PlacedPiece) => number = (piece) =>
+    isRaised(piece) || isSignalStop(piece) ? 1 : 0;
   /** Pixels at the bottom of the canvas that the train controls cover. */
   coveredPx: () => number = () => 0;
   /** Canvas size at the last fit. Null once the view has been panned or zoomed. */
@@ -230,9 +233,12 @@ export class TrackScene {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** Spans are apart from the rest of the track, so one can move without drawing it all. */
+  /**
+   * Spans and signal arms are apart from the rest of the track, so one can move without
+   * drawing it all.
+   */
   private syncLifts(layout: Layout, selectedIds: readonly string[]): void {
-    const spans = layout.pieces.filter(liftSpan);
+    const spans = layout.pieces.filter((piece) => liftSpan(piece) || isSignal(piece));
     const key = spans
       .map((piece) =>
         [
@@ -241,6 +247,7 @@ export class TrackScene {
           piece.y,
           piece.z,
           piece.rotation,
+          piece.flipped,
           selectedIds.includes(piece.id),
           this.liftShare(piece),
         ].join(':'),
@@ -250,11 +257,10 @@ export class TrackScene {
     this.lastLiftKey = key;
     this.clear(this.liftRoot);
     for (const piece of spans) {
-      const span = drawLiftSpan(
-        piece,
-        this.liftShare(piece),
-        selectedIds.includes(piece.id),
-      );
+      const share = this.liftShare(piece);
+      const span = isSignal(piece)
+        ? drawSignal(piece, share)
+        : drawLiftSpan(piece, share, selectedIds.includes(piece.id));
       if (span) this.liftRoot.add(span);
     }
   }

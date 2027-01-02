@@ -32,6 +32,7 @@ import {
 } from './objects';
 import { toggleBridgeAt } from './bridge';
 import { runSawmillAt, workPieceAt } from './sawmill';
+import { toggleSignalAt } from './signal';
 import { ROTATE_STEP } from './rotate';
 import type { EditorRuntime } from './runtime';
 import { deleteSelectedPieces, duplicateSelectedPieces } from './selection';
@@ -376,6 +377,7 @@ const TOOLBAR_ACTIONS: ReadonlyMap<string, ToolbarAction> = new Map<
   ['delete', deleteSelection],
   ['toggle-switch', toggleSelectedSwitch],
   ['toggle-bridge', (app) => toggleBridgeAt(app, app.selectedId)],
+  ['toggle-signal', (app) => toggleSignalAt(app, app.selectedId)],
   ['tip-log', (app) => runSawmillAt(app, app.selectedId)],
   ['apply-table', applyTableSize],
   ['toggle-left', (app) => toggleSidePanel(app, 'left')],
