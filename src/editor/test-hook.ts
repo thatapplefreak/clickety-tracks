@@ -25,6 +25,11 @@ export interface TrainTableHook {
   vehicles3d(): { trainId: string; kind: 'engine' | 'car' }[] | null;
   /** Seconds since the log of a sawmill was tipped. Null when it is at rest. */
   sawmillTime(pieceId: string): number | null;
+  /**
+   * The route each switch is marked as set for, by piece id, in the view now showing.
+   * Empty while switch directions are off.
+   */
+  shownSwitchRoutes(): Record<string, string | null>;
   /** Page position of a layout point in the view now showing, in CSS pixels. */
   worldToScreen(x: number, y: number, z?: number): { x: number; y: number };
 }
@@ -50,6 +55,8 @@ export function createTestHook(app: EditorRuntime): TrainTableHook {
       }),
     vehicles3d: () => app.scene3d?.drawnVehicles() ?? null,
     sawmillTime: (pieceId) => app.sawmills.runOf(pieceId)?.timeS ?? null,
+    shownSwitchRoutes: () =>
+      (app.view3d ? app.scene3d : app.scene)?.shownSwitchRoutes() ?? {},
     worldToScreen: (x, y, z = 0) => {
       const canvas = app.view3d ? app.ui.canvas3d : app.ui.canvas;
       const rect = canvas.getBoundingClientRect();

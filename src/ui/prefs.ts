@@ -9,6 +9,8 @@ export interface UiPrefs {
   themeChosen: boolean;
   reducedMotion: boolean;
   showHints: boolean;
+  /** Mark the way each switch is set, in both views. */
+  showSwitchDirections: boolean;
   leftOpen: boolean;
   rightOpen: boolean;
   dismissedOnboarding: boolean;
@@ -22,6 +24,7 @@ export const DEFAULT_PREFS: UiPrefs = {
   themeChosen: false,
   reducedMotion: false,
   showHints: true,
+  showSwitchDirections: false,
   leftOpen: true,
   rightOpen: true,
   dismissedOnboarding: false,
@@ -80,6 +83,7 @@ export function loadPrefs(
       themeChosen,
       reducedMotion: Boolean(parsed.reducedMotion),
       showHints: parsed.showHints !== false,
+      showSwitchDirections: parsed.showSwitchDirections === true,
       leftOpen: parsed.leftOpen !== false,
       rightOpen: parsed.rightOpen !== false,
       dismissedOnboarding: Boolean(parsed.dismissedOnboarding),

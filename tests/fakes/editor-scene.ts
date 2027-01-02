@@ -57,6 +57,9 @@ export function createFakeEditorScene(options: FakeEditorSceneOptions = {}) {
     screenToWorld(x: number, y: number): { x: number; y: number } {
       return s2?.screenToWorld ? s2.screenToWorld(x, y) : { x, y };
     }
+    shownSwitchRoutes(): Record<string, string | null> {
+      return {};
+    }
   }
 
   class TrackScene3D {
@@ -71,6 +74,9 @@ export function createFakeEditorScene(options: FakeEditorSceneOptions = {}) {
     }
     render(...args: unknown[]): void {
       s3?.render?.(...args);
+    }
+    shownSwitchRoutes(): Record<string, string | null> {
+      return {};
     }
   }
 
