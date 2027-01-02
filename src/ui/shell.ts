@@ -20,7 +20,7 @@ import { menu } from './menu';
 import { phoneTabs, syncPhoneTabs } from './phone-tabs';
 import { visiblePanels, type UiPrefs } from './prefs';
 import { watchRoom } from './room';
-import { shortfallWarning } from './shortfall';
+import { shortfallBadge } from './shortfall';
 import { ToastHost } from './toasts';
 import { HintBubble } from './hint-bubble';
 import { PASTE_EXAMPLE } from './collection-model';
@@ -29,7 +29,6 @@ import { type EditorIssue } from './validation';
 import {
   button,
   checkLabel,
-  clearStatus,
   iconButton,
   labeled,
   modalActions,
@@ -166,7 +165,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     'aria-label': 'Train speed',
   });
   const status = el('div', { class: 'status', role: 'status', 'aria-live': 'polite' });
-  const drawShortfall = shortfallWarning(status);
+  const shortfall = shortfallBadge();
   const layoutSelect = el('select', {
     'data-layouts': '',
     'aria-label': 'Active layout',
@@ -376,7 +375,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   });
   const toastRoot = el('div', { class: 'toasts', 'aria-live': 'polite' });
   const notices = el('div', { class: 'stage-notices' });
-  notices.append(status, wreckBadge);
+  notices.append(shortfall.element, status, wreckBadge);
   stage.append(canvas, overlay, view3dSlot, empty, hintBar, dock, notices, toastRoot);
 
   const right = el('aside', {
@@ -712,12 +711,7 @@ export function mountShell(root: HTMLElement): EditorDom {
       chip.classList.toggle('active', chosen);
       chip.setAttribute('aria-pressed', String(chosen));
     }
-    const warnings = overuseWarnings(state.layout, state.workspace.collection);
-    if (warnings.length === 0) {
-      if (status.dataset.kind === 'overuse') clearStatus(status);
-    } else if (!['warn', 'waiting'].includes(status.dataset.kind ?? '')) {
-      drawShortfall(warnings);
-    }
+    shortfall.draw(overuseWarnings(state.layout, state.workspace.collection));
   }
 
   function updateMotion(trains: TrainState[]): void {
