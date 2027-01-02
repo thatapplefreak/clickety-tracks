@@ -26,7 +26,8 @@ const ALLOWED_DEAD_ENDS: Record<string, number> = {
   'turntable-yard': 1, // branch to the turntable and its three shed roads
   'tidmouth-sheds': 1, // throat to the turntable and its three shed roads
   // Siding to the crane and the sawmill's low tracks, and the climb to its top track.
-  'whole-island': 2,
+  // Both meet at the same sawmill, so the graph counts them as one branch.
+  'whole-island': 1,
   'lifting-bridge-harbour': 2, // wagon parking under the crane's spare lane
 };
 
