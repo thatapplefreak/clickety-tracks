@@ -366,10 +366,11 @@ export class TrackView3D {
   }
 
   /** The engines and cars now in the scene, in drawing order. */
-  drawnVehicles(): { trainId: string; kind: 'engine' | 'car' }[] {
+  drawnVehicles(): { trainId: string; kind: 'engine' | 'car'; body?: string }[] {
     return this.trainRoot.children.map(({ userData }) => ({
       trainId: userData.trainId as string,
       kind: userData.kind as 'engine' | 'car',
+      ...(userData.body ? { body: userData.body as string } : {}),
     }));
   }
 
@@ -462,22 +463,29 @@ export class TrackView3D {
       this.trackImpact(item.train);
       const wrecked = isWrecked(item.train);
       const stances = wrecked ? [] : vehicleStances(layout, item.train, item.history);
-      return consistPoses(layout, item.train, item.history).map((pose, index) => ({
-        train: item.train,
-        pose: { ...pose, z: stances[index]?.z ?? pose.z },
-        wrecked,
-        pitch: stances[index]?.pitch ?? 0,
-        cargo: wrecked ? null : (sawmills?.cargoState(item.train.id, index) ?? null),
-        color: pose.kind === 'engine' ? (item.color ?? ENGINE_BLUE) : CAR_RED,
-      }));
+      return consistPoses(layout, item.train, item.history).map((pose, index) => {
+        const car = item.train.cars[index];
+        return {
+          train: item.train,
+          pose: { ...pose, z: stances[index]?.z ?? pose.z },
+          wrecked,
+          pitch: stances[index]?.pitch ?? 0,
+          cargo: wrecked ? null : (sawmills?.cargoState(item.train.id, index) ?? null),
+          color:
+            car?.color ??
+            (pose.kind === 'engine' ? (item.color ?? ENGINE_BLUE) : CAR_RED),
+          body: car?.kind === pose.kind ? car.body : undefined,
+        };
+      });
     });
     const meshes = syncVehicleMeshes(
       this.trainRoot,
-      drawn.map(({ train, pose, color, cargo }) => ({
+      drawn.map(({ train, pose, color, cargo, body }) => ({
         trainId: train.id,
         kind: pose.kind,
         color,
         empty: cargo?.empty ?? false,
+        ...(body ? { body } : {}),
       })),
     );
     drawn.forEach(({ train, pose, wrecked, pitch, cargo }, index) => {

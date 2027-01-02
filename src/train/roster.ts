@@ -14,13 +14,21 @@ export function addTrain(
   trains: TrainState[],
   options: { speedMmS?: number; direction?: 1 | -1; name?: string } = {},
 ): { layout: Layout; trains: TrainState[] } {
-  const def: TrainDef = {
+  return placeTrain(layout, trains, {
     id: newId('train'),
     name: options.name ?? `Train ${layout.trains.length + 1}`,
     cars: DEFAULT_CARS,
     speedMmS: options.speedMmS ?? 90,
     direction: options.direction ?? 1,
-  };
+  });
+}
+
+/** Add a train to a layout and put it on the track, as Add train does. */
+export function placeTrain(
+  layout: Layout,
+  trains: TrainState[],
+  def: TrainDef,
+): { layout: Layout; trains: TrainState[] } {
   const nextLayout = {
     ...layout,
     revision: layout.revision + 1,

@@ -66,6 +66,27 @@ export interface Connection {
 export interface TrainCar {
   kind: 'engine' | 'car';
   lengthMm: number;
+  /**
+   * Body shape from the train builder, such as `diesel` or `coach`. Missing, or one this
+   * version does not know, means the plain tank engine or log wagon.
+   */
+  body?: string;
+  /** Paint colour as 0xRRGGBB. Missing means the colour the editor gives it. */
+  color?: number;
+}
+
+/** A vehicle in a saved train design. */
+export interface DesignVehicle {
+  body: string;
+  color: number;
+}
+
+/** A train built in the train builder, saved on the workspace for every layout. */
+export interface TrainDesign {
+  id: string;
+  name: string;
+  engine: DesignVehicle;
+  cars: DesignVehicle[];
 }
 
 /**
@@ -85,6 +106,8 @@ export interface TrainDef {
   routing?: TrainRouting;
   /** An engine split off a train, which stands still until it is given a speed. */
   parked?: boolean;
+  /** The train design it was placed from. */
+  designId?: string;
 }
 
 /** A place on the track, and the way a train there is heading along the route. */
@@ -226,6 +249,8 @@ export interface WorkspaceDocument {
   collection: Collection;
   layouts: Layout[];
   activeLayoutId: string;
+  /** Trains built in the train builder. Missing means none. */
+  trainDesigns?: TrainDesign[];
 }
 
 export interface PathSegAlias {

@@ -22,7 +22,7 @@ export interface TrainTableHook {
   layout(): Layout;
   trains(): TrainSample[];
   /** Engines and cars in the 3D scene as last drawn. Null until 3D has been opened. */
-  vehicles3d(): { trainId: string; kind: 'engine' | 'car' }[] | null;
+  vehicles3d(): { trainId: string; kind: 'engine' | 'car'; body?: string }[] | null;
   /** Seconds since the log of a sawmill was tipped. Null when it is at rest. */
   sawmillTime(pieceId: string): number | null;
   /**
