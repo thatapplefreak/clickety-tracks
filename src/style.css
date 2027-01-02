@@ -2140,3 +2140,81 @@ kbd {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.builder-engine-vehicle {
+  margin: 0;
+}
+
+.builder-catalog {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.builder-catalog[hidden] {
+  display: none;
+}
+
+.builder-catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.builder-catalog-filters button[aria-pressed='true'] {
+  border-color: var(--accent, currentColor);
+  font-weight: 600;
+}
+
+.builder-catalog-owned {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.builder-catalog-list {
+  display: grid;
+  gap: 6px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.builder-catalog-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.builder-catalog-swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.builder-catalog-text {
+  display: grid;
+  font-size: 0.85rem;
+}
+
+.builder-catalog-owned-badge {
+  justify-self: start;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--line);
+  font-size: 0.75rem;
+}
+
+.builder-catalog-info {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

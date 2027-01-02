@@ -73,12 +73,19 @@ export interface TrainCar {
   body?: string;
   /** Paint colour as 0xRRGGBB. Missing means the colour the editor gives it. */
   color?: number;
+  /**
+   * Vehicle from the collection catalog, drawn in place of the body. Missing, or one
+   * this version does not know, means the plain body.
+   */
+  vehicleId?: string;
 }
 
 /** A vehicle in a saved train design. */
 export interface DesignVehicle {
   body: string;
   color: number;
+  /** Collection catalog vehicle. `body` is its fallback, for a version without it. */
+  vehicleId?: string;
 }
 
 /** A train built in the train builder, saved on the workspace for every layout. */

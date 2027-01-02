@@ -2,12 +2,16 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { newId } from '../layout/ids';
 import type {
+  DesignVehicle,
   Layout,
   TrainCar,
   TrainDef,
   TrainDesign,
   WorkspaceDocument,
 } from '../layout/types';
+import { hexToColor } from '../vehicles/parts';
+import { catalogKind, getCatalogVehicle } from '../vehicles/registry';
+import type { CatalogVehicle } from '../vehicles/types';
 
 /**
  * Trains built in the train builder. A design is saved on the workspace, so every
@@ -100,20 +104,56 @@ export function isColor(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value <= 0xffffff;
 }
 
-/** The vehicles of a design as they run on the table, with a tender behind its engine. */
+/**
+ * The catalog vehicle a design vehicle is, when this version knows it and it fits the
+ * place: an engine at the front, anything else behind.
+ */
+export function designCatalogVehicle(
+  item: DesignVehicle,
+  kind: TrainCar['kind'],
+): CatalogVehicle | undefined {
+  const found = getCatalogVehicle(item.vehicleId);
+  return found && catalogKind(found.role) === kind ? found : undefined;
+}
+
+/** A design vehicle for a catalog vehicle, in its own colour. */
+export function catalogDesignVehicle(vehicle: CatalogVehicle): DesignVehicle {
+  return {
+    body: vehicle.baseBody,
+    color: hexToColor(vehicle.defaultColor, BODIES[vehicle.baseBody].color),
+    vehicleId: vehicle.id,
+  };
+}
+
+/**
+ * The vehicles of a design as they run on the table, with a tender behind a tender
+ * engine. A catalog engine brings no tender: its own tender is added as a car.
+ */
 export function designCars(design: TrainDesign): TrainCar[] {
   const engine = knownBody(design.engine.body) ?? 'tank';
-  const cars: TrainCar[] = [vehicle(engine, design.engine.color)];
-  if (engine === 'tender_engine') cars.push(vehicle('tender', design.engine.color));
+  const catalogEngine = designCatalogVehicle(design.engine, 'engine');
+  const cars: TrainCar[] = [vehicle(engine, design.engine.color, catalogEngine)];
+  if (engine === 'tender_engine' && !catalogEngine) {
+    cars.push(vehicle('tender', design.engine.color));
+  }
   for (const car of design.cars) {
-    cars.push(vehicle(knownBody(car.body) ?? 'log', car.color));
+    cars.push(
+      vehicle(knownBody(car.body) ?? 'log', car.color, designCatalogVehicle(car, 'car')),
+    );
   }
   return cars;
 }
 
-function vehicle(body: VehicleBody, color: number): TrainCar {
+function vehicle(body: VehicleBody, color: number, catalog?: CatalogVehicle): TrainCar {
   const info = BODIES[body];
-  return { kind: info.kind, lengthMm: info.lengthMm, body, color };
+  if (!catalog) return { kind: info.kind, lengthMm: info.lengthMm, body, color };
+  return {
+    kind: info.kind,
+    lengthMm: catalog.lengthMm,
+    body,
+    color,
+    vehicleId: catalog.id,
+  };
 }
 
 /** Add a design, or replace the one with the same id. */

@@ -35,6 +35,8 @@ import { deckBetween, isRaised, liftSpan } from '../layout/lifting';
 import { isSignal, isSignalStop } from '../layout/signal';
 import { isSawmill } from '../layout/sawmill';
 import type { SawmillRuns } from '../train/sawmill';
+import { hexToColor } from '../vehicles/parts';
+import { catalogKind, getCatalogVehicle } from '../vehicles/registry';
 import {
   COVERED,
   COVERED_ORDER,
@@ -591,7 +593,12 @@ export class TrackScene {
       group.position.set(pose.x, pose.y, pose.z + TRAIN_LIFT);
       group.rotation.z = pose.heading;
       const car = train.cars[index];
-      const length = car?.lengthMm ?? (pose.kind === 'engine' ? 78 : 62);
+      const found =
+        car?.kind === pose.kind ? getCatalogVehicle(car.vehicleId) : undefined;
+      const catalog = found && catalogKind(found.role) === pose.kind ? found : undefined;
+      const look = catalog?.silhouette2d;
+      const length =
+        catalog?.lengthMm ?? car?.lengthMm ?? (pose.kind === 'engine' ? 78 : 62);
       const width = 32;
       const shape = new THREE.Shape();
       shape.moveTo(-length / 2, -width / 2);
@@ -601,11 +608,37 @@ export class TrackScene {
       shape.lineTo(-length / 2, width / 2);
       shape.closePath();
       const geometry = new THREE.ShapeGeometry(shape);
-      const color = car?.color ?? (pose.kind === 'engine' ? bodyColor : 0xc45c4a);
+      const color =
+        car?.color ??
+        (catalog
+          ? hexToColor(look?.bodyColor ?? catalog.defaultColor, bodyColor)
+          : pose.kind === 'engine'
+            ? bodyColor
+            : 0xc45c4a);
       const body = new THREE.Mesh(geometry, trainMaterial(color));
       body.position.z = 1.2;
       body.scale.y = (pose.squash ?? 1) * Math.cos(tipped);
       group.add(body);
+      // A catalog vehicle seen from above: its roof down the middle, lined each side.
+      if (look?.roofColor) {
+        const roof = new THREE.Mesh(
+          new THREE.PlaneGeometry(length * 0.62, width * 0.56),
+          trainMaterial(hexToColor(look.roofColor)),
+        );
+        roof.position.set(-length * 0.08, 0, 1.24);
+        roof.scale.y = body.scale.y;
+        group.add(roof);
+      }
+      if (look?.accentColor) {
+        for (const side of [-1, 1]) {
+          const line = new THREE.Mesh(
+            new THREE.PlaneGeometry(length * 0.8, 2.4),
+            trainMaterial(hexToColor(look.accentColor)),
+          );
+          line.position.set(-length * 0.04, side * (width / 2 - 3) * body.scale.y, 1.26);
+          group.add(line);
+        }
+      }
       if ((pose.roll ?? 0) > 0.2) {
         const side = new THREE.Mesh(
           new THREE.PlaneGeometry(length * 0.92, 10 + (pose.roll ?? 0) * 8),

@@ -7,6 +7,7 @@ import { PathHistory } from '../train/follower';
 import { placeTrain } from '../train/roster';
 import { focusOrigin } from '../ui/dialogs';
 import { TrainBuilder } from '../ui/train-builder';
+import { VEHICLE_CATALOG } from '../vehicles/registry';
 import type { EditorRuntime } from './runtime';
 
 const builders = new WeakMap<EditorRuntime, TrainBuilder>();
@@ -15,18 +16,22 @@ const builders = new WeakMap<EditorRuntime, TrainBuilder>();
 export function trainBuilder(app: EditorRuntime): TrainBuilder {
   let builder = builders.get(app);
   if (builder) return builder;
-  builder = new TrainBuilder({
-    designs: () => app.workspace.trainDesigns ?? [],
-    save: async (design) => {
-      app.workspace = saveDesign(app.workspace, design);
-      await app.persist();
+  builder = new TrainBuilder(
+    {
+      designs: () => app.workspace.trainDesigns ?? [],
+      save: async (design) => {
+        app.workspace = saveDesign(app.workspace, design);
+        await app.persist();
+      },
+      remove: async (designId) => {
+        app.workspace = deleteDesign(app.workspace, designId);
+        await app.persist();
+      },
+      place: (design) => placeDesign(app, design),
     },
-    remove: async (designId) => {
-      app.workspace = deleteDesign(app.workspace, designId);
-      await app.persist();
-    },
-    place: (design) => placeDesign(app, design),
-  });
+    // The collection catalog, hidden while it is empty.
+    VEHICLE_CATALOG,
+  );
   (app.root.querySelector('.shell') ?? app.root).append(builder.dialog);
   builders.set(app, builder);
   return builder;

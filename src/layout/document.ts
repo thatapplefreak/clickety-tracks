@@ -109,7 +109,10 @@ const pieceSchema = z.object({
 
 /** A colour as 0xRRGGBB. */
 const paint = z.number().int().min(0).max(0xffffff);
-const designVehicle = z.object({ body: z.string().max(40), color: paint });
+/** A catalog vehicle id. Any id, so one from a newer version draws as its body. */
+const vehicleId = z.string().max(80).optional();
+
+const designVehicle = z.object({ body: z.string().max(40), color: paint, vehicleId });
 
 const layoutSchema = z.object({
   id: z.string().min(1),
@@ -157,6 +160,7 @@ const layoutSchema = z.object({
           // Any name, so a body from a newer version draws as the default one.
           body: z.string().max(40).optional(),
           color: paint.optional(),
+          vehicleId,
         }),
       ),
       speedMmS: finite.positive().optional(),

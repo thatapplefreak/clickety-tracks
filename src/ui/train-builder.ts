@@ -1,11 +1,13 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { clear, el } from '../editor/dom';
-import type { TrainDesign } from '../layout/types';
+import type { DesignVehicle, TrainCar, TrainDesign } from '../layout/types';
 import {
   BODIES,
   CAR_BODIES,
+  catalogDesignVehicle,
   designCars,
+  designCatalogVehicle,
   designProblems,
   ENGINE_BODIES,
   knownBody,
@@ -14,6 +16,8 @@ import {
   newDesign,
   type VehicleBody,
 } from '../train/designs';
+import { catalogKind, getCatalogVehicle, VEHICLE_CATALOG } from '../vehicles/registry';
+import type { CatalogRole, CatalogVehicle } from '../vehicles/types';
 import { openModal } from './dialogs';
 import { modalActions, modalHeader } from './shell-dom';
 
@@ -39,9 +43,41 @@ export function parseHexColor(value: string): number | null {
   return /^#[0-9a-f]{6}$/i.test(value) ? Number.parseInt(value.slice(1), 16) : null;
 }
 
+/** The name shown for a design vehicle: its catalog name, or its body's label. */
+export function vehicleLabel(item: DesignVehicle, kind: TrainCar['kind']): string {
+  const found = designCatalogVehicle(item, kind);
+  if (found) return found.name;
+  return BODIES[knownBody(item.body) ?? (kind === 'engine' ? 'tank' : 'log')].label;
+}
+
+/** Filters of the collection catalog, in order. */
+export const CATALOG_FILTERS: { role: CatalogRole | 'all'; label: string }[] = [
+  { role: 'all', label: 'All' },
+  { role: 'engine', label: 'Engines' },
+  { role: 'tender', label: 'Tenders' },
+  { role: 'car', label: 'Cars' },
+  { role: 'vehicle', label: 'Vehicles' },
+];
+
+/** Catalog vehicles that pass the filters, owned ones first, then by name. */
+export function filterCatalog(
+  catalog: readonly CatalogVehicle[],
+  role: CatalogRole | 'all',
+  ownedOnly: boolean,
+): CatalogVehicle[] {
+  return catalog
+    .filter((item) => role === 'all' || item.role === role)
+    .filter((item) => !ownedOnly || item.ownedQuantity > 0)
+    .sort(
+      (a, b) =>
+        Number(b.ownedQuantity > 0) - Number(a.ownedQuantity > 0) ||
+        a.name.localeCompare(b.name),
+    );
+}
+
 /** "Tank engine and 2 cars". */
 export function designSummary(design: TrainDesign): string {
-  const engine = BODIES[knownBody(design.engine.body) ?? 'tank'].label;
+  const engine = vehicleLabel(design.engine, 'engine');
   const count = design.cars.length;
   if (count === 0) return engine;
   return `${engine} and ${count} ${count === 1 ? 'car' : 'cars'}`;
@@ -60,8 +96,17 @@ export class TrainBuilder {
   private readonly preview: HTMLElement;
   private readonly report: HTMLElement;
   private readonly saved: HTMLElement;
+  private readonly engineVehicle: HTMLElement;
+  private readonly catalogSection: HTMLElement;
+  private readonly catalogFilters: HTMLElement;
+  private readonly catalogOwned: HTMLInputElement;
+  private readonly catalogList: HTMLUListElement;
+  private catalogRole: CatalogRole | 'all' = 'all';
 
-  constructor(private readonly host: TrainBuilderHost) {
+  constructor(
+    private readonly host: TrainBuilderHost,
+    private readonly catalog: readonly CatalogVehicle[] = VEHICLE_CATALOG,
+  ) {
     this.dialog = el('dialog', {
       class: 'modal wide train-builder',
       'data-train-builder': '',
@@ -113,6 +158,55 @@ export class TrainBuilder {
       this.draw();
     });
 
+    this.engineVehicle = el('p', {
+      class: 'builder-engine-vehicle muted',
+      'data-builder-engine-vehicle': '',
+    });
+
+    this.catalogFilters = el('div', {
+      class: 'builder-catalog-filters',
+      role: 'group',
+      'aria-label': 'Catalog filter',
+    });
+    for (const filter of CATALOG_FILTERS) {
+      const button = el(
+        'button',
+        { type: 'button', 'data-catalog-filter': filter.role },
+        filter.label,
+      );
+      button.addEventListener('click', () => {
+        this.catalogRole = filter.role;
+        this.drawCatalog();
+      });
+      this.catalogFilters.append(button);
+    }
+    this.catalogOwned = el('input', {
+      type: 'checkbox',
+      'aria-label': 'Owned only',
+      'data-catalog-owned': '',
+    });
+    this.catalogOwned.addEventListener('change', () => this.drawCatalog());
+    const ownedRow = el('label', { class: 'builder-catalog-owned' });
+    ownedRow.append(this.catalogOwned, el('span', {}, 'Owned only'));
+    this.catalogList = el('ul', {
+      class: 'builder-catalog-list',
+      'aria-label': 'Catalog vehicles',
+    });
+    const catalogTools = el('div', { class: 'builder-row builder-catalog-tools' });
+    catalogTools.append(this.catalogFilters, ownedRow);
+    this.catalogSection = el('section', {
+      class: 'builder-catalog',
+      'aria-label': 'Collection catalog',
+      'data-builder-catalog': '',
+    });
+    this.catalogSection.append(
+      el('h3', {}, 'Collection catalog'),
+      catalogTools,
+      this.catalogList,
+    );
+    // Nothing to pick from until vehicles are added to the catalog.
+    this.catalogSection.hidden = this.catalog.length === 0;
+
     this.preview = el('div', { class: 'builder-preview', 'data-builder-preview': '' });
     this.report = el('p', { class: 'builder-report', role: 'status' });
     this.saved = el('div', { class: 'builder-saved', 'data-builder-saved': '' });
@@ -146,6 +240,7 @@ export class TrainBuilder {
     editor.append(
       nameRow,
       engineRow,
+      this.engineVehicle,
       el('h3', {}, 'Cars'),
       this.carList,
       addRow,
@@ -157,7 +252,7 @@ export class TrainBuilder {
       class: 'builder-library',
       'aria-label': 'My trains',
     });
-    library.append(el('h3', {}, 'My trains'), this.saved);
+    library.append(el('h3', {}, 'My trains'), this.saved, this.catalogSection);
     const body = el('div', { class: 'builder-body' });
     body.append(editor, library);
     this.dialog.append(
@@ -231,6 +326,12 @@ export class TrainBuilder {
     this.drawCars();
     this.drawPreview();
     this.drawSaved();
+    this.drawCatalog();
+    const catalogEngine = designCatalogVehicle(this.draft.engine, 'engine');
+    this.engineVehicle.textContent = catalogEngine
+      ? `From the collection: ${catalogEngine.name}`
+      : '';
+    this.engineVehicle.hidden = !catalogEngine;
     const full = this.draft.cars.length >= MAX_DESIGN_CARS;
     this.addButton.disabled = full;
     this.addButton.title = full ? `At most ${MAX_DESIGN_CARS} cars` : '';
@@ -251,8 +352,10 @@ export class TrainBuilder {
     }
     this.draft.cars.forEach((car, index) => {
       const number = index + 1;
-      const label = BODIES[knownBody(car.body) ?? 'log'].label;
+      const label = vehicleLabel(car, 'car');
       const row = el('li', { class: 'builder-car', 'data-builder-car': car.body });
+      const found = designCatalogVehicle(car, 'car');
+      if (found) row.dataset.vehicleId = found.id;
       const color = el('input', {
         type: 'color',
         value: hexColor(car.color),
@@ -311,6 +414,89 @@ export class TrainBuilder {
       this.draw();
     });
     return node;
+  }
+
+  /** Use a catalog vehicle as the engine, or add it as a car. */
+  private pickCatalog(vehicle: CatalogVehicle): void {
+    const item = catalogDesignVehicle(vehicle);
+    if (catalogKind(vehicle.role) === 'engine') {
+      this.draft = { ...this.draft, engine: item };
+      this.report.textContent = `${vehicle.name} is the engine.`;
+    } else {
+      if (this.draft.cars.length >= MAX_DESIGN_CARS) return;
+      this.draft = { ...this.draft, cars: [...this.draft.cars, item] };
+      this.report.textContent = `Added ${vehicle.name}.`;
+    }
+    this.draw();
+  }
+
+  private drawCatalog(): void {
+    if (this.catalogSection.hidden) return;
+    for (const button of this.catalogFilters.querySelectorAll('button')) {
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset.catalogFilter === this.catalogRole),
+      );
+    }
+    clear(this.catalogList);
+    const shown = filterCatalog(
+      this.catalog,
+      this.catalogRole,
+      this.catalogOwned.checked,
+    );
+    if (shown.length === 0) {
+      this.catalogList.append(
+        el('li', { class: 'muted builder-catalog-empty' }, 'No vehicles match.'),
+      );
+      return;
+    }
+    const full = this.draft.cars.length >= MAX_DESIGN_CARS;
+    for (const vehicle of shown) {
+      const item = el('li', {
+        class: 'builder-catalog-item',
+        'data-catalog-vehicle': vehicle.id,
+        'data-catalog-role': vehicle.role,
+      });
+      const swatch = el('span', {
+        class: 'builder-catalog-swatch',
+        'aria-hidden': 'true',
+      });
+      swatch.style.background = vehicle.silhouette2d?.bodyColor ?? vehicle.defaultColor;
+      const text = el('div', { class: 'builder-catalog-text' });
+      const title = el('strong', {}, vehicle.name);
+      text.append(title);
+      if (vehicle.ownedQuantity > 0) {
+        text.append(
+          el(
+            'span',
+            { class: 'builder-catalog-owned-badge', 'data-owned': '' },
+            `×${vehicle.ownedQuantity} owned`,
+          ),
+        );
+      }
+      const maker = [vehicle.maker, vehicle.itemNumber, vehicle.era]
+        .filter(Boolean)
+        .join(' · ');
+      text.append(
+        el('span', { class: 'muted' }, maker),
+        el('span', { class: 'muted builder-catalog-info' }, vehicle.productInfo),
+      );
+      const engine = catalogKind(vehicle.role) === 'engine';
+      const pick = el(
+        'button',
+        {
+          type: 'button',
+          'aria-label': engine
+            ? `Use ${vehicle.name} as the engine`
+            : `Add ${vehicle.name} as a car`,
+        },
+        engine ? 'Use as engine' : 'Add car',
+      );
+      pick.disabled = !engine && full;
+      pick.addEventListener('click', () => this.pickCatalog(vehicle));
+      item.append(swatch, text, pick);
+      this.catalogList.append(item);
+    }
   }
 
   private drawPreview(): void {
@@ -480,6 +666,12 @@ function sideShapes(body: VehicleBody, color: string, length: number): Shape[] {
   }
 }
 
+function carLabel(car: TrainCar): string {
+  const found = getCatalogVehicle(car.vehicleId);
+  if (found && catalogKind(found.role) === car.kind) return found.name;
+  return BODIES[knownBody(car.body) ?? (car.kind === 'engine' ? 'tank' : 'log')].label;
+}
+
 /** The whole train side on, engine first on the left. */
 export function trainSideView(design: TrainDesign): SVGSVGElement {
   const cars = designCars(design);
@@ -492,7 +684,7 @@ export function trainSideView(design: TrainDesign): SVGSVGElement {
   svg.setAttribute('role', 'img');
   svg.setAttribute(
     'aria-label',
-    `Preview: ${cars.map((car) => BODIES[knownBody(car.body) ?? 'log'].label).join(', ')}`,
+    `Preview: ${cars.map((car) => carLabel(car)).join(', ')}`,
   );
   const rail = document.createElementNS(SVG_NS, 'rect');
   rail.setAttribute('x', '-4');
@@ -507,6 +699,8 @@ export function trainSideView(design: TrainDesign): SVGSVGElement {
     const group = document.createElementNS(SVG_NS, 'g');
     group.setAttribute('transform', `translate(${x} 0)`);
     group.dataset.body = body;
+    const catalog = getCatalogVehicle(car.vehicleId);
+    if (car.vehicleId && catalog) group.dataset.vehicleId = car.vehicleId;
     for (const shape of sideShapes(
       body,
       hexColor(car.color ?? BODIES[body].color),

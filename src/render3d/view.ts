@@ -366,11 +366,17 @@ export class TrackView3D {
   }
 
   /** The engines and cars now in the scene, in drawing order. */
-  drawnVehicles(): { trainId: string; kind: 'engine' | 'car'; body?: string }[] {
+  drawnVehicles(): {
+    trainId: string;
+    kind: 'engine' | 'car';
+    body?: string;
+    vehicleId?: string;
+  }[] {
     return this.trainRoot.children.map(({ userData }) => ({
       trainId: userData.trainId as string,
       kind: userData.kind as 'engine' | 'car',
       ...(userData.body ? { body: userData.body as string } : {}),
+      ...(userData.vehicleId ? { vehicleId: userData.vehicleId as string } : {}),
     }));
   }
 
@@ -475,17 +481,19 @@ export class TrackView3D {
             car?.color ??
             (pose.kind === 'engine' ? (item.color ?? ENGINE_BLUE) : CAR_RED),
           body: car?.kind === pose.kind ? car.body : undefined,
+          vehicleId: car?.kind === pose.kind ? car.vehicleId : undefined,
         };
       });
     });
     const meshes = syncVehicleMeshes(
       this.trainRoot,
-      drawn.map(({ train, pose, color, cargo, body }) => ({
+      drawn.map(({ train, pose, color, cargo, body, vehicleId }) => ({
         trainId: train.id,
         kind: pose.kind,
         color,
         empty: cargo?.empty ?? false,
         ...(body ? { body } : {}),
+        ...(vehicleId ? { vehicleId } : {}),
       })),
     );
     drawn.forEach(({ train, pose, wrecked, pitch, cargo }, index) => {
