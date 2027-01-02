@@ -126,7 +126,7 @@ export const PLANS: Plan[] = [
         })
         .closeCraneLane('crane'),
     things: [
-      ['barrel_loader', 110, 206, 180],
+      ['barrel_loader', 110, 178, 270],
       ['station', -210, 217, 180],
       ['sign_light', 270, -110],
       ['stop', 90, -60],
@@ -401,7 +401,7 @@ export const PLANS: Plan[] = [
         .lay(['shed track'], { from: 'table.s' })
         .lay(['buffer'], { from: 'table.n' }),
     things: [
-      ['barrel_loader', 82, 104],
+      ['barrel_loader', 79, 78],
       ['water_tower_yellow', -200, 32],
       ['station', -220, -317],
       ['hill', 270, 250],
@@ -634,7 +634,7 @@ export const PLANS: Plan[] = [
         )
         .closeCraneLane('crane'),
     things: [
-      ['barrel_loader', -190, -242],
+      ['barrel_loader', -190, -233, 90],
       ['station', 240, 190],
       ['hill', -290, 230],
       ['tree', -120, 150],
@@ -715,7 +715,7 @@ export const PLANS: Plan[] = [
       ['airfield', 280, -260],
       ['barn', 70, -296],
       ['station', 176, 261, 180],
-      ['barrel_loader', -330, 309, 180],
+      ['barrel_loader', -330, 286, 270],
       ['water_tower_yellow', -410, -300],
       ['water_tower_yellow', -190, 130],
       ['hill', 400, 250],
@@ -844,7 +844,7 @@ export const PLANS: Plan[] = [
     things: [
       ['shed', 290, -77, 90],
       ['shed', -340, -77, 90],
-      ['barrel_loader', -230, 130],
+      ['barrel_loader', -292, 204, 270],
       ['hill', 250, 160],
       ['station', -230, -245],
       ['sign_stop', 110, -170],
@@ -905,7 +905,7 @@ export const PLANS: Plan[] = [
       ['hill', 90, 150],
       ['hill', -120, 150],
       ['hill', -290, 50],
-      ['barrel_loader', 300, 155],
+      ['barrel_loader', 299, 153, 270],
       ['sign_stop', 480, -90],
       ['sign_crossing', -470, -60],
       ['pine', -260, 170],

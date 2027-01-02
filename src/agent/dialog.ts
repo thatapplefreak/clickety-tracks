@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import type { EditorRuntime } from '../editor/runtime';
 import { el } from '../editor/dom';
+import { openModal } from '../ui/dialogs';
+import { modalHeader } from '../ui/shell';
 import { importLayoutText } from './import-layout';
 import { applyToEditor } from './live-store';
 import { agentPrompt } from './prompt';
 
 /** "Use with AI": a prompt to copy, and a box for a layout that an AI wrote. */
-export function openAgentDialog(app: EditorRuntime): void {
+export function openAgentDialog(app: EditorRuntime, opener?: HTMLElement | null): void {
   const dialog = el('dialog', { class: 'modal wide', 'data-agent': '' });
   dialog.setAttribute('aria-labelledby', 'agent-title');
   dialog.addEventListener('close', () => dialog.remove());
@@ -16,6 +18,7 @@ export function openAgentDialog(app: EditorRuntime): void {
   const prompt = el('textarea', {
     rows: '8',
     readonly: '',
+    'data-autofocus': '',
     'aria-label': 'Prompt for an AI',
   });
   prompt.value = agentPrompt(app.workspace.collection, siteUrl);
@@ -70,7 +73,7 @@ export function openAgentDialog(app: EditorRuntime): void {
   const actions = el('div', { class: 'modal-actions' });
   actions.append(close);
   dialog.append(
-    el('h2', { id: 'agent-title' }, 'Use with AI'),
+    modalHeader('agent-title', 'Use with AI'),
     el(
       'p',
       { class: 'muted' },
@@ -91,7 +94,7 @@ export function openAgentDialog(app: EditorRuntime): void {
     actions,
   );
   app.root.append(dialog);
-  dialog.showModal();
+  openModal(dialog, opener);
   // Opening focuses the prompt with the cursor at its end.
   prompt.setSelectionRange(0, 0);
   prompt.scrollTop = 0;

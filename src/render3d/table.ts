@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import * as THREE from 'three';
 import type { TableSize } from '../layout/types';
+import type { ThemeName } from '../ui/prefs';
 import { contactMaterial, paintMaterial, WOOD_TABLE, WOOD_TABLE_EDGE } from './materials';
 import { block, carve, type Part } from './model';
 import { createContactShade } from './scenery';
@@ -18,7 +19,11 @@ const LEG_LENGTH_MM = 300;
 const PLANK_TONES = [1, 0.93, 1.05, 0.97, 1.03, 0.9];
 
 export const FLOOR_Y = -TOP_MM - LEG_LENGTH_MM;
-export const FLOOR_COLOR = 0xddcdb0;
+/** The floor of each theme, a little darker than the sky so the table stands on it. */
+export const FLOOR_COLORS: Record<ThemeName, number> = {
+  warm: 0xddcdb0,
+  dusk: 0x1a1612,
+};
 
 /** Plank top with its surface at height 0, a rim around it, and four legs. */
 export function createTable({ widthMm, depthMm }: TableSize): THREE.Mesh {
@@ -79,12 +84,15 @@ export function createTable({ widthMm, depthMm }: TableSize): THREE.Mesh {
  * Plain floor that fades into the background, with the table's shade on it.
  * `setFloorReach` gives it its size.
  */
-export function createFloor({ widthMm, depthMm }: TableSize): THREE.Group {
+export function createFloor(
+  { widthMm, depthMm }: TableSize,
+  theme: ThemeName = 'warm',
+): THREE.Group {
   const group = new THREE.Group();
   group.name = 'floor';
   const floor = new THREE.Mesh(
     new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: FLOOR_COLOR }),
+    new THREE.MeshBasicMaterial({ color: FLOOR_COLORS[theme] }),
   );
   const shade = createContactShade(widthMm * 1.7, depthMm * 1.8);
   const faint = contactMaterial.clone();
@@ -98,6 +106,15 @@ export function createFloor({ widthMm, depthMm }: TableSize): THREE.Group {
 /** Spread the floor past the far plane, also at the sides of a wide view. */
 export function setFloorReach(floor: THREE.Group, farMm: number): void {
   floor.children[0]!.scale.set(farMm * 1.5, 1, farMm * 1.5);
+}
+
+/** Color the floor for a theme. */
+export function setFloorTheme(floor: THREE.Group, theme: ThemeName): void {
+  const ground = floor.children[0] as THREE.Mesh<
+    THREE.BufferGeometry,
+    THREE.MeshBasicMaterial
+  >;
+  ground.material.color.setHex(FLOOR_COLORS[theme]);
 }
 
 /** Free a table and floor. The paint and the shape of the shade are shared. */

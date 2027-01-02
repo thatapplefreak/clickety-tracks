@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { footprintCorners, geometryOf } from '../catalog/geometry';
 import { worldConnectors } from '../geometry/pose';
+import { footprint } from '../layout/objects';
 import type { Layout } from '../layout/types';
 
 const FIT_MARGIN = 1.25;
@@ -23,6 +24,7 @@ export function fitView(layout: Layout, aspect: number, covered = 0): FitView {
     ...worldConnectors(piece, geometryOf(piece)).map((connector) => connector.position),
     ...footprintCorners(piece),
   ]);
+  for (const object of layout.objects) points.push(...footprint(object));
   if (points.length === 0) {
     return { centerX: 0, centerY: 0, viewHeight: EMPTY_VIEW_HEIGHT_MM };
   }

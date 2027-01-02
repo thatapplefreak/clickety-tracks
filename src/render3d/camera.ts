@@ -13,8 +13,14 @@ import { pieceHeadroomMm } from './structures';
 /** Direction the default view looks from: front right, about 38 degrees up. */
 const VIEW_TURN_RAD = 0.5;
 const VIEW_CLIMB_RAD = 0.66;
-/** Share of the half-view the layout may fill. The toolbar covers the bottom. */
-const FILL = { side: 0.92, top: 0.84, bottom: 0.74 };
+/** Overlay heights as fractions of the full canvas height. */
+interface OverlayInsets {
+  top?: number;
+  bottom?: number;
+}
+
+const DEFAULT_INSETS = { top: 0.06, bottom: 0.13 };
+const SIDE_FILL = 0.92;
 /** Orbit target height, about the deck of table-level track. */
 const TARGET_HEIGHT_MM = 12;
 /** Nearer than this, a single piece would look like a real railway. */
@@ -51,11 +57,16 @@ function tablePoints({ table }: Layout): THREE.Vector3[] {
 }
 
 /** Fit the layout, and work out how far the view may move from there. */
-export function frameLayout(layout: Layout, fovDeg: number, aspect: number): ViewFrame {
+export function frameLayout(
+  layout: Layout,
+  fovDeg: number,
+  aspect: number,
+  insets: OverlayInsets = {},
+): ViewFrame {
   const points = layoutPoints(layout);
   const corners = tablePoints(layout);
-  const fit = fitCamera(points, fovDeg, aspect);
-  const table = fitCamera(corners, fovDeg, aspect);
+  const fit = fitCamera(points, fovDeg, aspect, insets);
+  const table = fitCamera(corners, fovDeg, aspect, insets);
   const reach = Math.max(
     fit.position.distanceTo(fit.target),
     table.position.distanceTo(table.target),
@@ -120,6 +131,7 @@ export function fitCamera(
   points: THREE.Vector3[],
   fovDeg: number,
   aspect: number,
+  { top = DEFAULT_INSETS.top, bottom = DEFAULT_INSETS.bottom }: OverlayInsets = {},
 ): CameraFit {
   const back = new THREE.Vector3(
     Math.sin(VIEW_TURN_RAD) * Math.cos(VIEW_CLIMB_RAD),
@@ -131,8 +143,11 @@ export function fitCamera(
   const tall = Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2);
   const wide = tall * aspect;
   // Each side of the view is a plane through the camera. `b` is distance toward it.
-  const side = limits(points, right, back, wide * FILL.side, wide * FILL.side);
-  const height = limits(points, up, back, tall * FILL.top, tall * FILL.bottom);
+  const side = limits(points, right, back, wide * SIDE_FILL, wide * SIDE_FILL);
+  // Convert full-height insets to half-view slopes, keeping 4% padding per edge.
+  const slope = (share: number) =>
+    tall * (SIDE_FILL - 2 * THREE.MathUtils.clamp(share, 0, 0.4));
+  const height = limits(points, up, back, slope(top), slope(bottom));
   const b = Math.max(side.nearest, height.nearest);
   const position = new THREE.Vector3()
     .addScaledVector(right, side.centre(b))

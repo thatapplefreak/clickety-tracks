@@ -45,7 +45,8 @@ export function bindToolbar(app: EditorRuntime): void {
       return;
     }
     if (input.dataset.theme !== undefined) {
-      app.prefs = { ...app.prefs, theme: input.value === 'dusk' ? 'dusk' : 'warm' };
+      const theme = input.value === 'dusk' ? 'dusk' : 'warm';
+      app.prefs = { ...app.prefs, theme, themeChosen: true };
       app.persistPrefs();
       return;
     }

@@ -84,3 +84,22 @@ describe('menu keyboard', () => {
     expect(focused()).toBe('first');
   });
 });
+
+it('shifts a dropdown away from the left edge and updates available space on resize', () => {
+  const list = wrap.querySelector<HTMLElement>('.menu-items')!;
+  Object.defineProperty(list, 'offsetWidth', { value: 180 });
+  wrap.getBoundingClientRect = () => new DOMRect(20, 40, 100, 44);
+  toggle.click();
+  expect(list.style.getPropertyValue('--menu-offset')).toBe('-68px');
+  expect(list.style.getPropertyValue('--menu-space')).toBe(
+    `${window.innerHeight - 98}px`,
+  );
+
+  wrap.getBoundingClientRect = () => new DOMRect(120, 0, 100, 44);
+  window.dispatchEvent(new Event('resize'));
+  expect(list.style.getPropertyValue('--menu-offset')).toBe('0px');
+  expect(list.style.getPropertyValue('--menu-space')).toBe(
+    `${window.innerHeight - 58}px`,
+  );
+  toggle.click();
+});

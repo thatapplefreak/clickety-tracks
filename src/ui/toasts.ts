@@ -12,7 +12,7 @@ function inDialog(target: EventTarget | null): boolean {
 
 export class ToastHost {
   constructor(private readonly root: HTMLElement) {
-    // Toasts never take focus, so Escape removes the newest one from wherever focus is. The
+    // Showing a toast leaves focus in place, so Escape removes the newest one from wherever focus is. The
     // event is left alone: Escape still stops placing a piece.
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
@@ -31,6 +31,7 @@ export class ToastHost {
       role: kind === 'error' ? 'alert' : 'status',
     });
     toast.textContent = message;
+    toast.append(el('button', { type: 'button', 'aria-label': 'Dismiss notification' }));
     this.root.append(toast);
     const timer = window.setTimeout(() => toast.remove(), ms);
     toast.addEventListener('click', () => {

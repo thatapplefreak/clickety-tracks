@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { replaceLayout } from '../commands/workspace';
 import { READY_GROUPS, READY_LAYOUTS, type ReadyLayout } from '../presets/ready';
-import { officialLine } from '../ui/shell';
+import { openModal } from '../ui/dialogs';
+import { modalHeader, officialLine } from '../ui/shell';
 import { previewSvg } from '../ui/suggest-view';
 import { el } from './dom';
 import type { EditorRuntime } from './runtime';
@@ -11,7 +12,7 @@ import type { EditorRuntime } from './runtime';
 export function openReadyLayouts(app: EditorRuntime): void {
   const dialog = el('dialog', { class: 'modal wide', 'data-ready-layouts': '' });
   dialog.setAttribute('aria-labelledby', 'ready-layouts-title');
-  const close = el('button', { type: 'button', class: 'primary' }, 'Close');
+  const close = el('button', { type: 'button', class: 'primary' }, 'Done');
   const actions = el('div', { class: 'modal-actions' });
   actions.append(close);
   close.addEventListener('click', () => dialog.close());
@@ -33,7 +34,7 @@ export function openReadyLayouts(app: EditorRuntime): void {
     return section;
   });
   dialog.append(
-    el('h2', { id: 'ready-layouts-title' }, 'Ready-made layouts'),
+    modalHeader('ready-layouts-title', 'Ready-made layouts'),
     el(
       'p',
       { class: 'muted' },
@@ -43,7 +44,8 @@ export function openReadyLayouts(app: EditorRuntime): void {
     actions,
   );
   app.root.append(dialog);
-  dialog.showModal();
+  // The heading takes focus, so the reader starts at the top rather than on a card.
+  openModal(dialog);
 }
 
 function card(item: ReadyLayout, onLoad: () => Promise<void>): HTMLElement {

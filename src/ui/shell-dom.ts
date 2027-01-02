@@ -90,6 +90,23 @@ function helpSection(title: string, list: HTMLElement): HTMLElement {
   return section;
 }
 
+/**
+ * A dialog's title row: the heading, which takes focus on opening, and a × that closes
+ * the dialog the same way its Done button does.
+ */
+export function modalHeader(id: string, title: string): HTMLElement {
+  const header = el('header', { class: 'modal-header' });
+  const close = el('button', {
+    type: 'button',
+    class: 'modal-close',
+    'aria-label': 'Close dialog',
+    title: 'Close dialog',
+  });
+  close.addEventListener('click', () => close.closest('dialog')?.close());
+  header.append(el('h2', { id, tabindex: '-1' }, title), close);
+  return header;
+}
+
 export function modalActions(...buttons: HTMLElement[]): HTMLElement {
   const row = el('div', { class: 'modal-actions' });
   row.append(...buttons);

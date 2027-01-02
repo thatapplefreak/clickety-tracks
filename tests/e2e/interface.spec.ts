@@ -164,3 +164,40 @@ test('opens a ready-made layout from the Layout menu and runs it', async ({
   await expect.poll(async () => (await table.train()).x).not.toBe(before.x);
   await expect(table.motionLabels).toHaveText(['running']);
 });
+
+test('closes a dialog from its backdrop, but not from a drag or a click inside', async ({
+  page,
+  table,
+}) => {
+  await page.keyboard.press('?');
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(help).toBeVisible();
+  await expect(help.getByRole('button', { name: 'Done' })).toBeVisible();
+  await expect(help.getByRole('button', { name: 'Close dialog' })).toBeVisible();
+  const box = (await help.boundingBox())!;
+  const inside = { x: box.x + 4, y: box.y + box.height / 2 };
+  const outside = { x: 4, y: 4 };
+  // On the dialog's own padding.
+  await page.mouse.click(inside.x, inside.y);
+  await expect(help).toBeVisible();
+  // A selection started inside and released on the backdrop, and the reverse.
+  for (const [from, to] of [
+    [inside, outside],
+    [outside, inside],
+  ]) {
+    await page.mouse.move(from!.x, from!.y);
+    await page.mouse.down();
+    await page.mouse.move(to!.x, to!.y, { steps: 4 });
+    await page.mouse.up();
+    await expect(help).toBeVisible();
+  }
+  await page.mouse.click(outside.x, outside.y);
+  await expect(help).toBeHidden();
+
+  await table.layoutCommand('Clear table');
+  const clear = page.getByRole('dialog', { name: 'Clear table' });
+  await page.mouse.click(outside.x, outside.y);
+  await expect(clear).toBeHidden();
+  const { workspace } = await table.exportWorkspace();
+  expect(activeLayout(workspace).pieces.length).toBeGreaterThan(0);
+});

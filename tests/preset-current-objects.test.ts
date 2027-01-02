@@ -1,9 +1,18 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { listPieceTypes, tryGetPieceType } from '../src/catalog/catalog';
+import { TRACK_WIDTH_MM } from '../src/catalog/dimensions';
 import { geometryOf } from '../src/catalog/geometry';
-import { OBJECT_PRESETS, presetOf } from '../src/layout/objects';
+import { routeLength, sampleRoute } from '../src/geometry/paths';
+import { transformSegments } from '../src/geometry/pose';
+import {
+  BARREL_LOADER_CHUTE,
+  coversTrack,
+  OBJECT_PRESETS,
+  presetOf,
+} from '../src/layout/objects';
 import {
   buildBridgeLayout,
   buildFigureEightLayout,
@@ -12,9 +21,11 @@ import {
   buildRampDemoLayout,
   buildTunnelLayout,
 } from '../src/layout/samples';
-import type { Layout } from '../src/layout/types';
+import type { Layout, SceneObject } from '../src/layout/types';
 import { validateLayout, type LayoutIssueCode } from '../src/layout/validate';
 import { READY_LAYOUTS } from '../src/presets/ready';
+import { BUILDING_MODELS } from '../src/render3d/buildings';
+import { PAINT } from '../src/render3d/paint';
 import { suggestLayouts } from '../src/suggest/engine';
 
 const OFFICIAL_READY_LAYOUTS = READY_LAYOUTS.filter(
@@ -136,6 +147,94 @@ function assertCurrentSpecialPieces(layout: Layout, label: string): void {
   }
 }
 
+/** Red of the barrel loader's chute in the 3D model. */
+const CHUTE_RED = 0x8e1f2a;
+/** Chute may be this far off pointing straight at the rail, degrees. */
+const LOADER_FACING_TOLERANCE_DEG = 30;
+/** Most room between the end of the chute and the side of the rail, millimetres. */
+const LOADER_MAX_GAP_MM = 40;
+
+/** Box around the parts of a model in one colour, in Three.js model millimetres. */
+function boxOfColour(
+  parts: { geometry: THREE.BufferGeometry; color: number }[],
+  color: number,
+) {
+  const box = new THREE.Box3();
+  for (const part of parts.filter((item) => item.color === color)) {
+    part.geometry.computeBoundingBox();
+    box.union(part.geometry.boundingBox!);
+  }
+  return box;
+}
+
+/** Nearest point on the middle of any track in the layout, with its heading. */
+function nearestTrack(layout: Layout, x: number, y: number) {
+  let best = { x: 0, y: 0, heading: 0, distMm: Infinity };
+  for (const piece of layout.pieces) {
+    for (const route of geometryOf(piece).routes) {
+      const segments = transformSegments(piece, route.segments);
+      const length = routeLength(segments);
+      const steps = Math.max(1, Math.ceil(length));
+      for (let i = 0; i <= steps; i += 1) {
+        const { position, heading } = sampleRoute(segments, (length * i) / steps);
+        const distMm = Math.hypot(position.x - x, position.y - y);
+        if (distMm < best.distMm) best = { ...position, heading, distMm };
+      }
+    }
+  }
+  return best;
+}
+
+/** A point given in the loader's own millimetres, on the table. */
+function onTable(object: SceneObject, local: { x: number; y: number }) {
+  const cos = Math.cos(object.rotation);
+  const sin = Math.sin(object.rotation);
+  return {
+    x: object.x + local.x * cos - local.y * sin,
+    y: object.y + local.x * sin + local.y * cos,
+  };
+}
+
+/** Each barrel loader has its red chute pointing straight at the rail beside it. */
+function assertBarrelLoadersFaceTrack(layout: Layout, label: string): number {
+  const loaders = layout.objects.filter(
+    (object) => presetOf(object).id === 'barrel_loader',
+  );
+  for (const loader of loaders) {
+    const name = `${label} barrel loader at (${loader.x}, ${loader.y})`;
+    const red = { x: -Math.cos(loader.rotation), y: -Math.sin(loader.rotation) };
+    const chute = onTable(loader, BARREL_LOADER_CHUTE);
+    const tip = onTable(loader, {
+      x: BARREL_LOADER_CHUTE.tipX,
+      y: BARREL_LOADER_CHUTE.y,
+    });
+    const rail = nearestTrack(layout, chute.x, chute.y);
+    const toRail = Math.atan2(rail.y - chute.y, rail.x - chute.x);
+    const off = Math.abs(
+      Math.atan2(
+        Math.sin(toRail - Math.atan2(red.y, red.x)),
+        Math.cos(toRail - Math.atan2(red.y, red.x)),
+      ),
+    );
+    expect(
+      (off * 180) / Math.PI,
+      `${name}: red chute must point at the nearest track`,
+    ).toBeLessThan(LOADER_FACING_TOLERANCE_DEG);
+    // Perpendicular to the rail: the chute points across it, not along it.
+    const along = Math.abs(
+      red.x * Math.cos(rail.heading) + red.y * Math.sin(rail.heading),
+    );
+    expect(along, `${name}: red chute must cross the rail`).toBeLessThan(
+      Math.sin((LOADER_FACING_TOLERANCE_DEG * Math.PI) / 180),
+    );
+    const gap = nearestTrack(layout, tip.x, tip.y).distMm - TRACK_WIDTH_MM / 2;
+    expect(gap, `${name}: must stand beside the track, not on it`).toBeGreaterThan(0);
+    expect(gap, `${name}: must stand close to the track`).toBeLessThan(LOADER_MAX_GAP_MM);
+    expect(coversTrack(layout, loader), `${name}: must not cover track`).toBe(false);
+  }
+  return loaders.length;
+}
+
 function assertCurrentLayout(
   layout: Layout,
   label: string,
@@ -148,6 +247,7 @@ function assertCurrentLayout(
   assertNoRetiredPieces(layout, label);
   assertCurrentSpecialPieces(layout, label);
   assertNoRetiredObjects(layout, label);
+  assertBarrelLoadersFaceTrack(layout, label);
 }
 
 describe('preset and suggestion layouts use only current objects and geometry', () => {
@@ -157,6 +257,31 @@ describe('preset and suggestion layouts use only current objects and geometry', 
     expect(OFFICIAL_READY_LAYOUTS.length + DESTINATION_READY_LAYOUTS.length).toBe(
       READY_LAYOUTS.length,
     );
+  });
+
+  it('puts the barrel loader chute at its local -X end, with the barrels behind it', () => {
+    const parts = BUILDING_MODELS.barrel_loader();
+    const chute = boxOfColour(parts, CHUTE_RED).getCenter(new THREE.Vector3());
+    const chuteBox = boxOfColour(parts, CHUTE_RED);
+    const barrels = boxOfColour(parts, PAINT.yellow);
+    // Three.js X is the layout's local X; Three.js Z is the layout's local -Y.
+    expect(chute.x).toBeCloseTo(BARREL_LOADER_CHUTE.x, 0);
+    expect(-chute.z).toBeCloseTo(BARREL_LOADER_CHUTE.y, 0);
+    expect(chuteBox.min.x).toBeGreaterThanOrEqual(BARREL_LOADER_CHUTE.tipX - 1);
+    const { widthMm } = OBJECT_PRESETS.find((preset) => preset.id === 'barrel_loader')!;
+    expect(BARREL_LOADER_CHUTE.tipX).toBe(-widthMm / 2);
+    // The barrels stand farther from the track than the end of the chute.
+    expect(barrels.min.x).toBeGreaterThan(chuteBox.min.x);
+    expect(barrels.getCenter(new THREE.Vector3()).z).toBeGreaterThan(0);
+  });
+
+  it('checks the barrel loaders of the ready layouts', () => {
+    const count = READY_LAYOUTS.reduce(
+      (total, entry) =>
+        total + assertBarrelLoadersFaceTrack(entry.build(), `ready:${entry.id}`),
+      0,
+    );
+    expect(count).toBeGreaterThanOrEqual(6);
   });
 
   describe('official set ready layouts', () => {

@@ -329,6 +329,69 @@ export function setObjectRotation(
   });
 }
 
+/**
+ * Where the red chute of the barrel loader is, in the object's own millimetres at a
+ * turn of 0: it sticks out of the local -X end, a little toward local +Y. The barrels
+ * stand along the local -Y side.
+ */
+export const BARREL_LOADER_CHUTE = { x: -51, y: 15, tipX: -74 } as const;
+/** A barrel loader put down this near the middle of a track turns its chute to it. */
+export const LOADER_FACE_REACH_MM = 150;
+/** Gap left between the end of the chute and the side of the track, millimetres. */
+export const LOADER_TRACK_GAP_MM = 6;
+
+/** Nearest point on the middle of any route of any piece, with the way it runs there. */
+function nearestTrackPoint(
+  layout: Layout,
+  x: number,
+  y: number,
+): { x: number; y: number; heading: number; distMm: number } | null {
+  let best: { x: number; y: number; heading: number; distMm: number } | null = null;
+  for (const piece of layout.pieces) {
+    for (const route of geometryOf(piece).routes) {
+      const segments = transformSegments(piece, route.segments);
+      const length = routeLength(segments);
+      const steps = Math.max(1, Math.ceil(length / SNAP_STEP_MM));
+      for (let i = 0; i <= steps; i += 1) {
+        const { position, heading } = sampleRoute(segments, (length * i) / steps);
+        const distMm = Math.hypot(x - position.x, y - position.y);
+        if (!best || distMm < best.distMm) best = { ...position, heading, distMm };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Turn a barrel loader that was just put down near track so its red chute points
+ * straight at the nearest rail, and stand it a small gap from the side of that track.
+ * Any other object, or a loader with no track near, or with no clear ground beside
+ * it, comes back as it is.
+ */
+export function faceLoaderToTrack(layout: Layout, objectId: string): Layout {
+  const object = objectById(layout, objectId);
+  if (presetOf(object).id !== 'barrel_loader' || object.attachedTo) return layout;
+  const near = nearestTrackPoint(layout, object.x, object.y);
+  if (!near || near.distMm > LOADER_FACE_REACH_MM) return layout;
+  const left = { x: -Math.sin(near.heading), y: Math.cos(near.heading) };
+  const side = (object.x - near.x) * left.x + (object.y - near.y) * left.y >= 0 ? 1 : -1;
+  // The loader's local +X points away from the track, so the chute at -X faces it.
+  const out = { x: left.x * side, y: left.y * side };
+  const across = { x: -out.y, y: out.x };
+  const reach = TRACK_WIDTH_MM / 2 + LOADER_TRACK_GAP_MM - BARREL_LOADER_CHUTE.tipX;
+  const faced: SceneObject = {
+    ...object,
+    x: near.x + out.x * reach - across.x * BARREL_LOADER_CHUTE.y,
+    y: near.y + out.y * reach - across.y * BARREL_LOADER_CHUTE.y,
+    rotation: wholeTurn(Math.atan2(out.y, out.x)),
+  };
+  const clear =
+    footprint(faced).every((corner) => insideTable(layout, corner.x, corner.y)) &&
+    !coversTrack(layout, faced) &&
+    !coversBuilding(layout, faced);
+  return clear ? replaceObject(layout, faced) : layout;
+}
+
 export function removeObject(layout: Layout, objectId: string): Layout {
   objectById(layout, objectId);
   return withObjects(

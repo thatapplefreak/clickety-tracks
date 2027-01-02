@@ -17,20 +17,22 @@ import { overuseWarnings } from './palette-model';
 import { icon } from './icons';
 import { legalLine, legalLink } from './legal';
 import { menu } from './menu';
+import { phoneTabs, syncPhoneTabs } from './phone-tabs';
 import { visiblePanels, type UiPrefs } from './prefs';
 import { watchRoom } from './room';
-import { shortfallWarning } from './shortfall';
+import { shortfallBadge } from './shortfall';
 import { ToastHost } from './toasts';
+import { HintBubble } from './hint-bubble';
 import { PASTE_EXAMPLE } from './collection-model';
 import { GOAL_SLIDERS, defaultGoals } from './suggest-view';
 import { type EditorIssue } from './validation';
 import {
   button,
   checkLabel,
-  clearStatus,
   iconButton,
   labeled,
   modalActions,
+  modalHeader,
   shortcutSections,
 } from './shell-dom';
 import {
@@ -47,6 +49,7 @@ import {
 
 export {
   clearStatus,
+  modalHeader,
   officialLine,
   setStatus,
   unconfirmedLine,
@@ -104,6 +107,8 @@ export interface EditorDom {
   prompt: (title: string, label: string, value: string) => Promise<string | null>;
   setPaletteQuery: (query: Partial<PaletteQuery>) => void;
   getPaletteQuery: () => PaletteQuery;
+  /** The user panned or zoomed the table, so the navigation hint is no longer needed. */
+  viewMovedByUser: () => void;
 }
 
 const HINT_2D =
@@ -111,12 +116,12 @@ const HINT_2D =
 const HINT_3D =
   'Drag to look around · right-drag to pan · scroll to zoom · ? all shortcuts';
 
-/** What is being placed and how to stop. Null when nothing is. */
-function placingHint(state: ShellState): string | null {
-  const name = state.placingTypeId
-    ? tryGetPieceType(state.placingTypeId)?.name
-    : OBJECT_PRESETS.find((preset) => preset.id === state.placingObjectId)?.name;
-  return name ? `Placing ${name}. Click to place. Esc or Done to stop.` : null;
+/** Name of the item being placed. Null when nothing is. */
+function placingName(state: ShellState): string | null {
+  return state.placingTypeId
+    ? (tryGetPieceType(state.placingTypeId)?.name ?? null)
+    : (OBJECT_PRESETS.find((preset) => preset.id === state.placingObjectId)?.name ??
+        null);
 }
 
 /** Matches the one-panel layout in style.css. */
@@ -160,7 +165,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     'aria-label': 'Train speed',
   });
   const status = el('div', { class: 'status', role: 'status', 'aria-live': 'polite' });
-  const drawShortfall = shortfallWarning(status);
+  const shortfall = shortfallBadge();
   const layoutSelect = el('select', {
     'data-layouts': '',
     'aria-label': 'Active layout',
@@ -183,7 +188,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     el('span', {}, '40 mm wooden track'),
   );
   brand.append(icon('train'), brandText);
-  const panelToggles = el('div', { class: 'tool-group', role: 'group' });
+  const panelToggles = el('div', { class: 'tool-group panel-toggles', role: 'group' });
   panelToggles.setAttribute('aria-label', 'Side panels');
   panelToggles.append(
     button('toggle-left', 'Pieces', {
@@ -257,9 +262,10 @@ export function mountShell(root: HTMLElement): EditorDom {
     id: 'palette-panel',
     'aria-label': 'Piece palette',
   });
+  // A plain group: each chip is its own Tab stop, so there is no arrow-key toolbar.
   const filters = el('div', {
     class: 'filters',
-    role: 'toolbar',
+    role: 'group',
     'aria-label': 'Piece filters',
   });
   for (const category of PALETTE_CATEGORIES) {
@@ -286,6 +292,9 @@ export function mountShell(root: HTMLElement): EditorDom {
       el('button', { type: 'button', 'data-object': preset.id }, preset.name),
     );
   }
+  // Search and filters stay at the top of the panel while the pieces scroll.
+  const paletteControls = el('div', { class: 'palette-controls' });
+  paletteControls.append(searchInput, filters, ownedOnly);
   left.append(
     el('h2', {}, 'Pieces'),
     el(
@@ -293,9 +302,12 @@ export function mountShell(root: HTMLElement): EditorDom {
       { class: 'muted' },
       'A peg joins a socket. Same-gender ends need an adapter.',
     ),
-    searchInput,
-    filters,
-    ownedOnly,
+    paletteControls,
+    el(
+      'p',
+      { class: 'muted palette-legend' },
+      'Each card shows used / owned. Red means more are used than you own.',
+    ),
     palette,
     el('h2', {}, 'Table objects'),
     objects,
@@ -317,7 +329,19 @@ export function mountShell(root: HTMLElement): EditorDom {
   const hint = el('div', { class: 'hint', 'data-hint': '' });
   const doneButton = button('done-placing', 'Done placing', { class: 'primary hidden' });
   const hintBar = el('div', { class: 'hint-bar' });
-  hintBar.append(hint, doneButton);
+  const compactHint = el('span', { class: 'compact-hint' });
+  doneButton.setAttribute('aria-label', 'Done placing');
+  doneButton.replaceChildren('Done', el('span', {}, ' placing'));
+  const hintView = { showHints: true, placing: false, view3d: false };
+  const hintBubble = new HintBubble(() => {
+    const focused = document.activeElement === hintBubble.close;
+    syncHint();
+    // The button is gone now, so keyboard focus moves to the table.
+    if (focused) (hintView.view3d ? canvas3d : canvas).focus();
+  });
+  const hintPair = el('div', { class: 'hint-bubble' });
+  hintPair.append(hint, hintBubble.close);
+  hintBar.append(hintPair, compactHint, doneButton);
   const dock = el('div', {
     class: 'train-dock',
     role: 'group',
@@ -350,17 +374,9 @@ export function mountShell(root: HTMLElement): EditorDom {
     'aria-hidden': 'true',
   });
   const toastRoot = el('div', { class: 'toasts', 'aria-live': 'polite' });
-  stage.append(
-    canvas,
-    overlay,
-    view3dSlot,
-    empty,
-    hintBar,
-    dock,
-    wreckBadge,
-    status,
-    toastRoot,
-  );
+  const notices = el('div', { class: 'stage-notices' });
+  notices.append(shortfall.element, status, wreckBadge);
+  stage.append(canvas, overlay, view3dSlot, empty, hintBar, dock, notices, toastRoot);
 
   const right = el('aside', {
     class: 'panel inspect',
@@ -411,16 +427,17 @@ export function mountShell(root: HTMLElement): EditorDom {
 
   const workspace = el('div', { class: 'workspace' });
   workspace.append(left, stage, right);
+  const tabs = phoneTabs();
   const help = el('dialog', { class: 'modal wide', 'data-help': '' });
   help.setAttribute('aria-labelledby', 'help-title');
   help.append(
-    el('h2', { id: 'help-title' }, 'Keyboard shortcuts'),
+    modalHeader('help-title', 'Keyboard shortcuts'),
     shortcutSections(),
-    modalActions(button('close-help', 'Close', { class: 'primary' })),
+    modalActions(button('close-help', 'Done', { class: 'primary' })),
   );
   const settings = el('dialog', { class: 'modal', 'data-settings': '' });
   settings.setAttribute('aria-labelledby', 'settings-title');
-  settings.append(el('h2', { id: 'settings-title' }, 'Settings'));
+  settings.append(modalHeader('settings-title', 'Settings'));
   const themeSelect = el('select', { 'data-theme': '', 'aria-label': 'Theme' });
   themeSelect.append(
     el('option', { value: 'warm' }, 'Light (warm wood)'),
@@ -428,6 +445,10 @@ export function mountShell(root: HTMLElement): EditorDom {
   );
   const motion = el('input', { type: 'checkbox', 'data-reduced-motion': '' });
   const hints = el('input', { type: 'checkbox', 'data-show-hints': '' });
+  // Turning hints on in the settings shows the navigation hint again, even if closed.
+  hints.addEventListener('change', () => {
+    if (hints.checked) hintBubble.restore();
+  });
   settings.append(
     labeled('Theme', themeSelect),
     checkLabel('Reduce motion', motion),
@@ -492,7 +513,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   });
   const pasteReport = el('div', { class: 'paste-report', 'data-paste-report': '' });
   collectionDialog.append(
-    el('h2', { id: 'collection-title' }, 'Collection'),
+    modalHeader('collection-title', 'Collection'),
     el(
       'p',
       { class: 'muted' },
@@ -548,12 +569,12 @@ export function mountShell(root: HTMLElement): EditorDom {
     'data-suggest-results': '',
   });
   suggestDialog.append(
-    el('h2', { id: 'suggest-title' }, 'Layout suggestions'),
+    modalHeader('suggest-title', 'Layout suggestions'),
     suggestSize,
     goalBox,
     button('run-suggest', 'Find layouts', { class: 'primary' }),
     suggestResults,
-    modalActions(button('close-suggest', 'Close')),
+    modalActions(button('close-suggest', 'Done', { class: 'primary' })),
   );
 
   const setsDialog = el('dialog', { class: 'modal wide', 'data-sets': '' });
@@ -569,7 +590,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     el('p', { class: 'set-report', 'data-set-report': '', role: 'status' });
   collectionDialog.querySelector('[data-products]')!.after(setReport());
   setsDialog.append(
-    el('h2', { id: 'sets-title' }, 'Load a boxed set'),
+    modalHeader('sets-title', 'Load a boxed set'),
     el(
       'p',
       { class: 'muted' },
@@ -591,6 +612,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     onboarding,
     top,
     workspace,
+    tabs,
     help,
     settings,
     collectionDialog,
@@ -601,6 +623,16 @@ export function mountShell(root: HTMLElement): EditorDom {
   watchRoom(shell, top, stage, dock);
 
   const toast = new ToastHost(toastRoot);
+
+  /** The navigation hint shows until dismissed. What is being placed always shows. */
+  function syncHint(): void {
+    const { showHints, placing } = hintView;
+    const shown = showHints && (placing || !hintBubble.dismissed);
+    hint.classList.toggle('hidden', !shown);
+    hintBubble.close.classList.toggle('hidden', !shown || placing);
+    hintPair.classList.toggle('closable', shown && !placing);
+    hints.checked = showHints && !hintBubble.dismissed;
+  }
 
   function render(state: ShellState): void {
     renderLayouts(layoutSelect, state.workspace);
@@ -642,8 +674,17 @@ export function mountShell(root: HTMLElement): EditorDom {
       'hidden',
       state.layout.pieces.length > 0 || placing || state.view3d,
     );
-    hint.classList.toggle('hidden', !state.prefs.showHints);
-    hint.textContent = placingHint(state) ?? (state.view3d ? HINT_3D : HINT_2D);
+    hintView.showHints = state.prefs.showHints;
+    hintView.placing = placing;
+    hintView.view3d = state.view3d;
+    syncHint();
+    const name = placingName(state);
+    compactHint.textContent = name ? `Placing ${name}` : '';
+    hint.textContent = name
+      ? `Placing ${name}. Click to place. Esc or Done to stop.`
+      : state.view3d
+        ? HINT_3D
+        : HINT_2D;
     const panels = visiblePanels(state.prefs, isNarrow());
     left.classList.toggle('collapsed', !panels.left);
     right.classList.toggle('collapsed', !panels.right);
@@ -653,6 +694,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     top
       .querySelector('[data-action="toggle-right"]')
       ?.setAttribute('aria-expanded', String(panels.right));
+    syncPhoneTabs(tabs, panels);
     onboarding.classList.toggle('hidden', state.prefs.dismissedOnboarding);
     const undoBtn = top.querySelector<HTMLButtonElement>('[data-undo]');
     const redoBtn = top.querySelector<HTMLButtonElement>('[data-redo]');
@@ -660,7 +702,6 @@ export function mountShell(root: HTMLElement): EditorDom {
     if (redoBtn) redoBtn.disabled = !state.canRedo;
     themeSelect.value = state.prefs.theme;
     motion.checked = state.prefs.reducedMotion;
-    hints.checked = state.prefs.showHints;
     ownedBox.checked = state.palette.ownedOnly;
     if (document.activeElement !== searchInput) {
       searchInput.value = state.palette.search;
@@ -670,12 +711,7 @@ export function mountShell(root: HTMLElement): EditorDom {
       chip.classList.toggle('active', chosen);
       chip.setAttribute('aria-pressed', String(chosen));
     }
-    const warnings = overuseWarnings(state.layout, state.workspace.collection);
-    if (warnings.length === 0) {
-      if (status.dataset.kind === 'overuse') clearStatus(status);
-    } else if (!['warn', 'waiting'].includes(status.dataset.kind ?? '')) {
-      drawShortfall(warnings);
-    }
+    shortfall.draw(overuseWarnings(state.layout, state.workspace.collection));
   }
 
   function updateMotion(trains: TrainState[]): void {
@@ -715,5 +751,6 @@ export function mountShell(root: HTMLElement): EditorDom {
       paletteQuery = { ...paletteQuery, ...query };
     },
     getPaletteQuery: () => paletteQuery,
+    viewMovedByUser: () => hintBubble.dismiss(),
   };
 }

@@ -126,9 +126,13 @@ describe('prefs and shortcuts', () => {
         memory.set(key, value);
       },
     };
-    savePrefs({ ...DEFAULT_PREFS, theme: 'dusk', showHints: false }, storage);
-    const loaded = loadPrefs(storage);
+    savePrefs(
+      { ...DEFAULT_PREFS, theme: 'dusk', themeChosen: true, showHints: false },
+      storage,
+    );
+    const loaded = loadPrefs(storage, 'warm');
     expect(loaded.theme).toBe('dusk');
+    expect(loaded.themeChosen).toBe(true);
     expect(loaded.showHints).toBe(false);
     expect(loaded.dismissedOnboarding).toBe(false);
   });
@@ -151,7 +155,7 @@ describe('prefs and shortcuts', () => {
       get: blocked,
     });
     try {
-      expect(loadPrefs()).toEqual(DEFAULT_PREFS);
+      expect(loadPrefs(undefined, 'warm')).toEqual(DEFAULT_PREFS);
       expect(() => savePrefs({ ...DEFAULT_PREFS, theme: 'dusk' })).not.toThrow();
       expect(blocked).toHaveBeenCalledTimes(2);
     } finally {

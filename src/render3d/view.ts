@@ -6,6 +6,8 @@ import { TRACK_HEIGHT_MM } from '../catalog/dimensions';
 import { consistPoses, type PathHistory } from '../train/follower';
 import type { Layout, PlacedPiece, TrainState } from '../layout/types';
 import { isDrag } from '../ui/gestures';
+import type { ThemeName } from '../ui/prefs';
+import { activeTheme } from '../ui/theme';
 import { batchMeshes, clearBatches } from './batch';
 import {
   clampTarget,
@@ -42,7 +44,13 @@ import { disposeSharedRenderCaches } from './resources';
 import { createSawmillMoves, SawmillMoves, tipVehicle } from './sawmillMoves';
 import { createSceneObject } from './scenery';
 import { createStructure } from './structures';
-import { createFloor, createTable, disposeTable, setFloorReach } from './table';
+import {
+  createFloor,
+  createTable,
+  disposeTable,
+  setFloorReach,
+  setFloorTheme,
+} from './table';
 import {
   applyPieceTransform,
   createContact,
@@ -88,6 +96,8 @@ export interface TrackView3DEditor {
   /** Stop placing a piece or object. False when none is being placed. */
   stopPlacing(): boolean;
   rerailAt(x: number, y: number): boolean;
+  /** The user turned, panned or zoomed the view. Fitting the layout does not count. */
+  viewMoved?(): void;
 }
 
 export interface TrackView3DState {
@@ -103,7 +113,11 @@ export interface TrackView3DState {
   sawmills?: SawmillRuns;
 }
 
-const BACKGROUND = 0xeee4d0;
+/** The sky and fog behind the table, matched to the 2D stage of each theme. */
+export const SCENE_BACKGROUNDS: Record<ThemeName, number> = {
+  warm: 0xeee4d0,
+  dusk: 0x1e1915,
+};
 
 /**
  * Interactive Three.js view of the millimetre layout.
@@ -126,6 +140,7 @@ export class TrackView3D {
   private readonly ghostRoot = new THREE.Group();
   private readonly tableRoot = new THREE.Group();
   private table: { mesh: THREE.Mesh; floor: THREE.Group; key: string } | null = null;
+  private theme: ThemeName = 'warm';
   private readonly sun: THREE.DirectionalLight;
   private lastKey = '';
   private lastGhostKey = '';
@@ -145,6 +160,8 @@ export class TrackView3D {
   /** Where the orbit target may go. Set with the other limits of the view. */
   private bounds = new THREE.Box3();
   private fittedLayoutId: string | null = null;
+  /** The camera is being fitted to the layout, which is not the user's move. */
+  private fitting = false;
   private size = { width: 0, height: 0 };
   private impacts = new Map<string, ImpactMemory>();
   private readonly ghostMaterials = {
@@ -159,7 +176,6 @@ export class TrackView3D {
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor(BACKGROUND, 1);
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -180,7 +196,14 @@ export class TrackView3D {
       MIDDLE: THREE.MOUSE.DOLLY,
       RIGHT: THREE.MOUSE.PAN,
     };
-    this.scene.fog = new THREE.Fog(BACKGROUND, 3000, 9000);
+    this.scene.fog = new THREE.Fog(SCENE_BACKGROUNDS.warm, 3000, 9000);
+    this.setTheme(activeTheme());
+    // Follows the page theme, so a switch in the settings shows at once.
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+      const themeWatch = new MutationObserver(() => this.setTheme(activeTheme()));
+      themeWatch.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+      this.listeners.signal.addEventListener('abort', () => themeWatch.disconnect());
+    }
     // Hidden meshes still answer to the raycaster.
     this.pickRoot.add(this.trackRoot, this.objectRoot);
     this.pickRoot.visible = false;
@@ -195,6 +218,7 @@ export class TrackView3D {
       this.trainRoot,
     );
     this.sun = addSceneLights(this.scene);
+    this.watchUserMoves();
     this.bindEditor();
     // A restored context starts with an empty shadow map.
     canvas.addEventListener('webglcontextrestored', () => this.redrawShadows(), {
@@ -222,12 +246,28 @@ export class TrackView3D {
     else this.setLimits(this.frame(this.layout));
   }
 
+  /** Color the background, fog and floor for a theme. */
+  setTheme(theme: ThemeName): void {
+    this.theme = theme;
+    const color = SCENE_BACKGROUNDS[theme];
+    this.renderer.setClearColor(color, 1);
+    (this.scene.fog as THREE.Fog).color.setHex(color);
+    if (this.table) setFloorTheme(this.table.floor, theme);
+  }
+
+  /** The background color now in use. */
+  backgroundColor(): number {
+    return (this.scene.fog as THREE.Fog).color.getHex();
+  }
+
   fitLayout(layout: Layout): void {
     const frame = this.frame(layout);
     this.setLimits(frame);
     this.camera.position.copy(frame.fit.position);
     this.controls.target.copy(clampTarget(frame.fit.target, frame.bounds));
+    this.fitting = true;
     this.controls.update();
+    this.fitting = false;
     this.fit = {
       position: this.camera.position.clone(),
       target: this.controls.target.clone(),
@@ -336,7 +376,7 @@ export class TrackView3D {
     this.tableRoot.clear();
     this.table = {
       mesh: createTable(layout.table),
-      floor: createFloor(layout.table),
+      floor: createFloor(layout.table, this.theme),
       key,
     };
     setFloorReach(this.table.floor, this.camera.far);
@@ -443,6 +483,34 @@ export class TrackView3D {
       speedMmS: 90,
       heading: origin.heading,
       kind: train.motion === 'crashing' ? 'crash' : 'derail',
+    });
+  }
+
+  /**
+   * The orbit controls mark each press, wheel turn or key with `start` and `end`. Only a
+   * camera change between the two is the user's doing: fits and clamps come outside.
+   */
+  private watchUserMoves(): void {
+    const editor = this.editor;
+    if (!editor?.viewMoved) return;
+    let active = false;
+    const start = (): void => {
+      active = true;
+    };
+    const end = (): void => {
+      active = false;
+    };
+    const change = (): void => {
+      if (active && !this.fitting && this.controls.enabled && !this.dragging)
+        editor.viewMoved?.();
+    };
+    this.controls.addEventListener('start', start);
+    this.controls.addEventListener('end', end);
+    this.controls.addEventListener('change', change);
+    this.listeners.signal.addEventListener('abort', () => {
+      this.controls.removeEventListener('start', start);
+      this.controls.removeEventListener('end', end);
+      this.controls.removeEventListener('change', change);
     });
   }
 

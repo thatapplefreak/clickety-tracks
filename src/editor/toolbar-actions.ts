@@ -20,7 +20,9 @@ import {
   setTableSize,
 } from '../ui/layout-ops';
 import { addTrain, removeTrain, setTrainDirection } from '../train/roster';
-import { togglePanel } from '../ui/prefs';
+import { focusOrigin, openModal } from '../ui/dialogs';
+import { togglePanel, visiblePanels } from '../ui/prefs';
+import { SHOW_SHORTFALL_ACTION, revealShortfallGroup } from '../ui/shortfall';
 import { isNarrow, setStatus } from '../ui/shell';
 import type { PieceCategory } from '../catalog/types';
 import {
@@ -114,15 +116,26 @@ function donePlacing(app: EditorRuntime): void {
   (app.view3d ? app.ui.canvas3d : app.ui.canvas).focus();
 }
 
+/** Resets the Pieces search, category and Owned only filter. */
+function clearPaletteFilters(app: EditorRuntime): void {
+  app.ui.setPaletteQuery({ search: '', category: 'all', ownedOnly: false });
+  app.ui.searchInput.value = '';
+  app.drawUi();
+  // The button is gone now, so keyboard focus goes back to the search box.
+  app.ui.searchInput.focus();
+}
+
 async function openReadyLayoutsAction(app: EditorRuntime): Promise<void> {
   const { openReadyLayouts } = await import('./ready-layouts');
   openReadyLayouts(app);
 }
 
 async function openAgent(app: EditorRuntime): Promise<void> {
+  // Taken before Settings closes, so closing Use with AI goes back to Settings' opener.
+  const opener = focusOrigin();
   app.root.querySelector<HTMLDialogElement>('[data-settings]')?.close();
   const { openAgentDialog } = await import('../agent/dialog');
-  openAgentDialog(app);
+  openAgentDialog(app, opener);
 }
 
 // --- Layouts ---
@@ -293,13 +306,26 @@ function toggleSidePanel(app: EditorRuntime, side: 'left' | 'right'): void {
   app.scene3d?.resize();
 }
 
+/** The shortfall badge: open Inspect, then open and show "Not enough owned". */
+function showShortfall(app: EditorRuntime): void {
+  if (!visiblePanels(app.prefs, isNarrow()).right) toggleSidePanel(app, 'right');
+  else app.drawUi();
+  // Wait a frame so the panel has its size before scrolling inside it.
+  requestAnimationFrame(() => revealShortfallGroup(app.root, !app.prefs.reducedMotion));
+}
+
 function openCollection(app: EditorRuntime): void {
-  app.ui.collectionDialog.showModal();
+  openModal(app.ui.collectionDialog);
   app.drawUi();
 }
 
 function dialog(app: EditorRuntime, selector: string): HTMLDialogElement | null {
   return app.root.querySelector<HTMLDialogElement>(selector);
+}
+
+function openDialog(app: EditorRuntime, selector: string): void {
+  const node = dialog(app, selector);
+  if (node) openModal(node);
 }
 
 /** Every `data-action` handler, in the order the toolbar has always checked them. */
@@ -308,6 +334,7 @@ const TOOLBAR_ACTIONS: ReadonlyMap<string, ToolbarAction> = new Map<
   ToolbarAction
 >([
   ['done-placing', donePlacing],
+  ['clear-palette-filters', clearPaletteFilters],
   ['oval', (app) => app.loadSample(buildOvalLayout, 'oval')],
   ['figure8', (app) => app.loadSample(buildFigureEightLayout, 'figure-8')],
   ['ramp', (app) => app.loadSample(buildRampDemoLayout, 'ramp')],
@@ -353,13 +380,15 @@ const TOOLBAR_ACTIONS: ReadonlyMap<string, ToolbarAction> = new Map<
   ['apply-table', applyTableSize],
   ['toggle-left', (app) => toggleSidePanel(app, 'left')],
   ['toggle-right', (app) => toggleSidePanel(app, 'right')],
+  [SHOW_SHORTFALL_ACTION, showShortfall],
   ['open-collection', openCollection],
   ['close-collection', (app) => app.ui.collectionDialog.close()],
   [
     'open-sets',
     (app) => {
+      const opener = focusOrigin();
       app.ui.collectionDialog.close();
-      app.panels.openSets();
+      app.panels.openSets(opener);
     },
   ],
   ['close-sets', (app) => app.ui.setsDialog.close()],
@@ -371,8 +400,9 @@ const TOOLBAR_ACTIONS: ReadonlyMap<string, ToolbarAction> = new Map<
   [
     'sets-to-suggest',
     (app) => {
+      const opener = focusOrigin();
       app.ui.setsDialog.close();
-      app.panels.openSuggest();
+      app.panels.openSuggest(opener);
     },
   ],
   ['open-suggest', (app) => app.panels.openSuggest()],
@@ -393,9 +423,9 @@ const TOOLBAR_ACTIONS: ReadonlyMap<string, ToolbarAction> = new Map<
         Number(target.closest<HTMLElement>('[data-unlock]')?.dataset.unlock ?? '-1'),
       ),
   ],
-  ['help', (app) => dialog(app, '[data-help]')?.showModal()],
+  ['help', (app) => openDialog(app, '[data-help]')],
   ['close-help', (app) => dialog(app, '[data-help]')?.close()],
-  ['settings', (app) => dialog(app, '[data-settings]')?.showModal()],
+  ['settings', (app) => openDialog(app, '[data-settings]')],
   ['close-settings', (app) => dialog(app, '[data-settings]')?.close()],
 ]);
 
