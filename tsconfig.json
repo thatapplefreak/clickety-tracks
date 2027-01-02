@@ -16,5 +16,13 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": ["build", "src", "mcp", "tests", "vite.config.ts", "vitest.config.ts"]
+  "include": [
+    "build",
+    "scripts",
+    "src",
+    "mcp",
+    "tests",
+    "vite.config.ts",
+    "vitest.config.ts"
+  ]
 }

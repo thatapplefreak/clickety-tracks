@@ -5,42 +5,49 @@ import { TRACK_HEIGHT_MM } from '../catalog/dimensions';
 import type { ConsistPose } from '../train/follower';
 import type { Layout } from '../layout/types';
 import { consistCenterHeight, poseToMesh } from './coords';
-import { CAR_RED, GREY_FRONT, paintMaterial } from './materials';
-import { ball, block, carve, ModelCache, turned, type Part } from './model';
-import { PAINT } from './paint';
+import { CAR_RED, paintMaterial } from './materials';
+import { carve, ModelCache } from './model';
 import { toppledVehiclePose } from './topplePose';
+import {
+  ball,
+  block,
+  BODY_WIDTH,
+  BRASS,
+  GREY_FRONT,
+  PAINT,
+  QUARTER,
+  runningGear,
+  turned,
+  type Part,
+} from './vehicleParts';
 import { VEHICLE_SIZE } from './vehicleSize';
 import { BODIES, knownBody, type VehicleBody } from '../train/designs';
+import { hexToColor } from '../vehicles/parts';
+import { getCatalogVehicle } from '../vehicles/registry';
+import type { CatalogVehicle } from '../vehicles/types';
+
+/** The parts kit, for catalog vehicles and other models drawn like the trains. */
+export {
+  ball,
+  block,
+  BODY_WIDTH,
+  BRASS,
+  buildPartsGroup,
+  GREY_FRONT,
+  PAINT,
+  runningGear,
+  turned,
+  type Part,
+} from './vehicleParts';
 
 const ENGINE_LENGTH = VEHICLE_SIZE.engine.lengthMm;
 const CAR_LENGTH = VEHICLE_SIZE.car.lengthMm;
-const BODY_WIDTH = VEHICLE_SIZE.engine.widthMm;
-const BRASS = 0xd9a93f;
-const MAGNET = 0xc3c7cb;
-const QUARTER = Math.PI / 2;
 
 /** One model for each kind and colour. All vehicles share the paint material. */
 const models = new ModelCache();
 
 export interface TrainMeshPose extends ConsistPose {
   pitch?: number;
-}
-
-/** Frame, wheels over the grooves, and a round magnet at each end. */
-function runningGear(length: number, axles: number[]): Part[] {
-  const parts: Part[] = [block([length - 8, 5, 22], PAINT.dark, { y: 8 })];
-  for (const side of [-1, 1]) {
-    parts.push(
-      turned(4, 4, MAGNET, { rz: QUARTER, x: side * (length / 2 - 2), y: 9 }, 14),
-    );
-    for (const x of axles) {
-      parts.push(
-        turned(6, 4, PAINT.dark, { rx: QUARTER, x, y: 6, z: side * 13 }, 16),
-        turned(2.4, 1, BRASS, { rx: QUARTER, x, y: 6, z: side * 15.3 }, 10),
-      );
-    }
-  }
-  return parts;
 }
 
 /** Small tank engine with a plain grey disc for a front. */
@@ -193,12 +200,32 @@ function drawnBody(kind: ConsistPose['kind'], body?: string): VehicleBody | null
   return known && BODIES[known].kind === kind ? known : null;
 }
 
+/** The catalog vehicle drawn for a vehicle of this kind, if its id is known. */
+function drawnCatalogVehicle(
+  kind: ConsistPose['kind'],
+  vehicleId?: string,
+): CatalogVehicle | undefined {
+  const found = getCatalogVehicle(vehicleId);
+  return found && (found.role === 'engine') === (kind === 'engine') ? found : undefined;
+}
+
 function vehicle(
   kind: ConsistPose['kind'],
   color: number,
   empty = false,
   body?: string,
+  vehicleId?: string,
 ): THREE.Group {
+  const catalog = drawnCatalogVehicle(kind, vehicleId);
+  if (catalog) {
+    const geometry = models.get(`catalog:${catalog.id}:${color}`, () =>
+      carve(catalog.buildParts(color)),
+    );
+    const mesh = new THREE.Mesh(geometry, paintMaterial);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return new THREE.Group().add(mesh);
+  }
   const shape = drawnBody(kind, body);
   const geometry = models.get(`${kind}:${shape ?? ''}:${color}:${empty}`, () =>
     carve(bodyParts(kind, shape, color, empty)),
@@ -209,16 +236,35 @@ function vehicle(
   return new THREE.Group().add(mesh);
 }
 
-export function createEngineMesh(color: number, body?: string): THREE.Group {
-  return vehicle('engine', color, false, body);
+export function createEngineMesh(
+  color: number,
+  body?: string,
+  vehicleId?: string,
+): THREE.Group {
+  return vehicle('engine', color, false, body, vehicleId);
 }
 
 export function createCarMesh(
   color = CAR_RED,
   empty = false,
   body?: string,
+  vehicleId?: string,
 ): THREE.Group {
-  return vehicle('car', color, empty, body);
+  return vehicle('car', color, empty, body, vehicleId);
+}
+
+/**
+ * The mesh of a catalog vehicle, in `color` or its own colour, or null for an unknown
+ * id. Used by the train builder's previews and the contact-sheet script.
+ */
+export function createVehicleMesh(vehicleId: string, color?: number): THREE.Group | null {
+  const found = getCatalogVehicle(vehicleId);
+  if (!found) return null;
+  const kind = found.role === 'engine' ? 'engine' : 'car';
+  const paint = color ?? hexToColor(found.defaultColor, BODIES[found.baseBody].color);
+  const mesh = vehicle(kind, paint, false, found.baseBody, found.id);
+  mesh.userData.vehicleId = found.id;
+  return mesh;
 }
 
 /** Place an upright vehicle on the rails. */
@@ -259,6 +305,8 @@ export interface VehicleMeshSpec {
   empty?: boolean;
   /** Body from the train builder. Missing means the tank engine or log wagon. */
   body?: string;
+  /** Catalog vehicle drawn in place of the body, when this version knows it. */
+  vehicleId?: string;
 }
 
 /**
@@ -272,17 +320,20 @@ export function syncVehicleMeshes(
 ): THREE.Group[] {
   const previous = root.children as THREE.Group[];
   const next = specs.map((spec, index) => {
-    const stamp = `${spec.trainId}:${spec.kind}:${spec.body ?? ''}:${spec.color}:${spec.empty ?? false}`;
+    const stamp = `${spec.trainId}:${spec.kind}:${spec.body ?? ''}:${spec.vehicleId ?? ''}:${spec.color}:${spec.empty ?? false}`;
     const existing = previous[index];
     if (existing?.userData.stamp === stamp) return existing;
     const mesh =
       spec.kind === 'engine'
-        ? createEngineMesh(spec.color, spec.body)
-        : createCarMesh(spec.color, spec.empty, spec.body);
+        ? createEngineMesh(spec.color, spec.body, spec.vehicleId)
+        : createCarMesh(spec.color, spec.empty, spec.body, spec.vehicleId);
     mesh.userData.stamp = stamp;
     mesh.userData.trainId = spec.trainId;
     mesh.userData.kind = spec.kind;
     if (spec.body) mesh.userData.body = spec.body;
+    if (drawnCatalogVehicle(spec.kind, spec.vehicleId)) {
+      mesh.userData.vehicleId = spec.vehicleId;
+    }
     return mesh;
   });
   const kept = new Set<THREE.Object3D>(next);

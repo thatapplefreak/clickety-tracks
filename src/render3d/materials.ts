@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { createGrainTexture } from './woodTexture';
 
+export { GREY_FRONT } from '../paint';
+
 export const WOOD = 0xf0cf9c;
 export const WOOD_TABLE = 0xb78f68;
 export const WOOD_TABLE_EDGE = 0x8a6242;
@@ -12,7 +14,6 @@ export const PIER = 0xdbb27c;
 export const SOCKET = 0x6a4a30;
 export const SELECT = 0x2f6fed;
 export const SNAP = 0x2e9d57;
-export const GREY_FRONT = 0x9aa0a6;
 export const CAR_RED = 0xc8412f;
 export const ENGINE_BLUE = 0x3d6ea8;
 
