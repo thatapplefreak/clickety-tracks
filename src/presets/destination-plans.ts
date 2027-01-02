@@ -367,8 +367,8 @@ export const PLANS: Plan[] = [
     id: 'turntable-yard',
     name: 'Classic Sodor turntable yard',
     description:
-      'A branch runs from the main loop on to a turntable, with two engine sheds and a buffer stop round it. Pieces to add: 2 engine shed tracks.',
-    piecesToAdd: [{ typeId: 'engine_shed_track', quantity: 2 }],
+      'A short branch leaves the main loop for a turntable with three engine sheds round it, past a water tower. A barrel loader stands by the main line. Pieces to add: 3 engine shed tracks.',
+    piecesToAdd: [{ typeId: 'engine_shed_track', quantity: 3 }],
     track: (line) =>
       line
         .lay(
@@ -395,25 +395,25 @@ export const PLANS: Plan[] = [
           ],
           { to: 'start.a' },
         )
-        .lay(['left', '8in', ['turntable', 'table'], 'shed track'], {
+        .lay(['left', '3in', ['turntable', 'table'], 'shed track'], {
           from: 'yard.diverge',
         })
         .lay(['shed track'], { from: 'table.s' })
-        .lay(['buffer'], { from: 'table.n' }),
+        .lay(['two pegs', 'shed track'], { from: 'table.n' }),
     things: [
-      ['barrel_loader', 79, 78],
-      ['water_tower_yellow', -200, 32],
+      ['barrel_loader', 120, -279, 90],
+      ['water_tower_yellow', -300, 60],
       ['station', -220, -317],
       ['hill', 270, 250],
       ['tree', 120, 260],
-      ['pine', -80, 270],
-      ['pine', -200, 190],
-      ['tree', -300, 270],
+      ['pine', -20, 270],
+      ['pine', -250, 190],
+      ['tree', -320, 270],
       ['sign_stop', 60, -80],
-      ['sign_light', -120, -90],
-      ['tree', 300, -230],
-      ['tree', 200, -290],
-      ['pine', 400, -160],
+      ['sign_light', -60, -140],
+      ['tree', 330, -200],
+      ['tree', 250, -120],
+      ['pine', 400, -60],
     ],
     trains: [{ name: 'Yard train', cars: 1 }],
   },
