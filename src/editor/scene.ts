@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { outlinedRect, rect } from './plan-shapes';
 import { destinationPlan } from '../catalog/destinations';
 import { geometryOf } from '../catalog/geometry';
+import { solidBodyOutline } from '../catalog/tswitchBody';
 import { TRACK_WIDTH_MM } from '../catalog/dimensions';
 import { worldConnectors } from '../geometry/pose';
 import { pieceLengthMm, sampleElevatedRoute } from '../geometry/elevatedRoute';
@@ -54,6 +55,7 @@ import {
   makeMarker,
   rampShade,
   ribbonMesh,
+  solidBodyMesh,
   trainMaterial,
   tunnelMark,
   whereCovered,
@@ -443,10 +445,19 @@ export class TrackScene {
           ...type.routes.slice(1).map(ribbonOf),
         ]
       : type.routes.map(ribbonOf);
+    const outline = span ? null : solidBodyOutline(type);
+    const opacity = ghost ? 0.55 : 1;
+    if (outline && ribbons[0]?.[0]) {
+      // One block of wood, with the grooves of every route drawn on it.
+      const z = ribbons[0][0].z;
+      parent.add(solidBodyMesh(piece, outline, z, color, opacity, selected && !ghost));
+    }
     for (const points of ribbons) {
-      parent.add(
-        ribbonMesh(points, TRACK_WIDTH_MM, color, ghost ? 0.55 : 1, selected && !ghost),
-      );
+      if (!outline) {
+        parent.add(
+          ribbonMesh(points, TRACK_WIDTH_MM, color, opacity, selected && !ghost),
+        );
+      }
       parent.add(grooveLines(points));
     }
     const height = pieceHeightMm(piece);
