@@ -662,48 +662,47 @@ export const PLANS: Plan[] = [
     id: 'whole-island',
     name: 'Classic Sodor whole island',
     description:
-      'The big one, for a whole play table: a cut-off runs under the stone bridge and back to the loop, past a short siding where the cargo crane stands against the sawmill. Also a passing loop, tunnel, grain mill, airfield, farm, station, and water towers.',
+      'The big one, for a whole play table: a cut-off runs under the stone bridge and back to the loop, past a short siding where the cargo crane stands against the sawmill. A second siding turns back off the top of the loop and climbs a ramp to the top level of the sawmill. Also a passing loop, tunnel, grain mill, airfield, farm, station, and water towers.',
     piecesToAdd: [],
     track: (line) =>
       line
         .lay(
           [
             ['signal house', 'start'],
-            '2in',
             ['T split left', 'south'],
-            '8in',
+            'water tower',
+            '4in',
             '5.75in',
             '3in',
+            '2in',
             'left',
             'left',
             'grain mill',
-            'two pegs',
-            ['join from left', 'rejoin'],
+            ['merge from left', 'rejoin'],
+            'long two pegs',
             'left',
             'left',
             ['small split left', 'in'],
-            '4in',
-            'two sockets',
-            ['small merge from left', 'out'],
-            '2in',
-            ['T merge from left', 'north'],
-            'two pegs',
-            '4in',
-            'left',
-            'left',
-            ['split left', 'cutoff'],
             '5.75in',
-            '2in',
+            ['small join from left', 'out'],
+            ['small split left', 'climb'],
+            ['T split left', 'north'],
+            '4in',
+            'left',
+            'left',
+            'mini',
+            ['split left', 'cutoff'],
+            'medium',
             'left',
             'left',
           ],
           { to: 'start.a' },
         )
-        .lay(['small right', 'two sockets', 'small right'], {
+        .lay(['small right', '2in', 'small right'], {
           from: 'in.diverge',
           to: 'out.diverge',
         })
-        .lay(['2in', 'stone bridge', 'two pegs', '3in'], {
+        .lay(['stone bridge', '2in', 'two pegs', '3in'], {
           from: 'south.diverge',
           to: 'north.diverge',
         })
@@ -711,45 +710,51 @@ export const PLANS: Plan[] = [
         .lay(
           [
             'left',
-            '4in',
-            '8in',
-            ['small split left', 'spur'],
-            'water tower',
-            '8in',
+            'long',
             '3in',
+            ['small split left', 'spur'],
+            'two sockets',
+            '5.75in',
+            '5.75in',
+            '2in',
             'left',
           ],
           { from: 'cutoff.diverge', to: 'rejoin.diverge' },
         )
-        // The crane stands against the sawmill, one lane into each of its tracks.
-        .lay(['small right', ['crane', 'crane'], ['sawmill', 'mill']], {
+        // The crane stands against the sawmill, one lane into each of its low tracks.
+        .lay(['2in', 'small right', ['crane', 'crane'], ['sawmill', 'mill']], {
           from: 'spur.diverge',
         })
         .lay(['buffer'], { from: 'crane.a2' })
-        .lay(['riser', 'buffer'], { from: 'mill.a_upper' })
+        // A siding turns back off the top of the loop and climbs to the sawmill's top
+        // level. The far end of that level stops at a buffer.
+        .lay(['small left', 'small left', 'small left', 'up'], {
+          from: 'climb.diverge',
+          to: 'mill.a_upper',
+        })
         .lay(['riser', 'buffer'], { from: 'mill.b_upper' }),
     tunnels: [['tunnel_straight', 150, -373]],
     things: [
-      ['airfield', 250, -200],
-      ['barn', -10, -180],
-      ['station', -300, -310],
+      ['airfield', 330, -225],
+      ['barn', 20, -215],
+      ['station', 213, 252],
       ['barrel_loader', -330, 273, 270],
       ['water_tower_yellow', -410, -300],
-      ['water_tower_yellow', -200, 130],
+      ['water_tower_yellow', -500, 80],
       ['hill', -350, 100],
       ['tree', 480, -120],
-      ['tree', 420, -150],
+      ['tree', 500, -175],
       ['tree', -420, -180],
       ['pine', -250, -180],
       ['pine', -330, -140],
       ['pine', -460, 200],
       ['pine', -250, 220],
-      ['pine', -60, 280],
+      ['pine', -125, 200],
       ['pine', 20, 200],
       ['sign_crossing', -60, 40],
-      ['sign_stop', 300, -75],
-      ['sign_light', -210, -300],
-      ['tree', 100, -100],
+      ['sign_stop', 40, 90],
+      ['sign_light', -130, -200],
+      ['tree', 130, -135],
       ['pine', 590, 395],
       ['tree', -590, -385],
     ],

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { geometryOf } from '../src/catalog/geometry';
+import { findConnection, otherEnd } from '../src/layout/connections';
 import { tunnelsOverTrack } from '../src/layout/cover';
-import { leadsOn, unusedConnectors } from '../src/layout/graph';
+import { facingBranches, leadsOn, nextHop, unusedConnectors } from '../src/layout/graph';
 import { buildOvalLayout } from '../src/layout/samples';
-import type { Layout } from '../src/layout/types';
+import type { Layout, PlacedPiece } from '../src/layout/types';
 import { validateLayout } from '../src/layout/validate';
 import { READY_LAYOUTS } from '../src/presets/ready';
 import { createTrainsOnLayout } from '../src/train/follower';
-import { TrackLayer, Table } from './train-layouts';
+import { setTrainDirection } from '../src/train/roster';
+import { CAR, ENGINE, TrackLayer, Table, trainAt } from './train-layouts';
 
 /**
  * The most dead ends each preset may have. A dead end is a branch a train can only leave
@@ -23,11 +25,9 @@ const ALLOWED_DEAD_ENDS: Record<string, number> = {
   'engine-shed-yard': 1, // throat past the water tower to a Y and two shed roads
   'turntable-yard': 1, // branch to the turntable and its three shed roads
   'tidmouth-sheds': 1, // throat to the turntable and its three shed roads
-  'whole-island': 1, // short siding to the crane and the sawmill, ends buffered
-  // Not yet realistic: the crane's spare lane is closed by a buffer at each end and
-  // serves nothing. Route track through both lanes, as quarry-line does, then set 0.
-  'cargo-yard': 2,
-  'lifting-bridge-harbour': 2,
+  // Siding to the crane and the sawmill's low tracks, and the climb to its top track.
+  'whole-island': 2,
+  'lifting-bridge-harbour': 2, // wagon parking under the crane's spare lane
 };
 
 /** Pieces that are track, leaving out tunnels that stand over other track. */
@@ -239,5 +239,95 @@ describe('preset realism', () => {
     expect(table.trains).toHaveLength(layout.trains.length);
     expect(table.events).toEqual([]);
     for (const train of table.trains) expect(train.motion).toBe('running');
+  });
+});
+
+describe('whole-island sawmill top level', () => {
+  const layout = () => READY_LAYOUTS.find((item) => item.id === 'whole-island')!.build();
+  const pieceOf = (built: Layout, id: string) =>
+    built.pieces.find((piece) => piece.id === id)!;
+  const across = (built: Layout, pieceId: string, connectorId: string) => {
+    const joint = findConnection(built.connections, pieceId, connectorId);
+    return joint ? otherEnd(joint, pieceId, connectorId) : null;
+  };
+
+  /** The switch setting that sends a train from the stem out by this branch. */
+  const branchState = (piece: PlacedPiece, branch: string) =>
+    facingBranches(piece, 'stem').find((item) => item.exitConnectorId === branch)!.state;
+
+  /** Back along the track from the top track's west end to the switch off the loop. */
+  function climbSwitch(built: Layout) {
+    const mill = built.pieces.find((piece) => piece.typeId === 'dest_sawmill')!;
+    let at = across(built, mill.id, 'a_upper');
+    while (at) {
+      const piece = pieceOf(built, at.pieceId);
+      if (geometryOf(piece).switchable) return { mill, piece, branch: at.connectorId };
+      const out = geometryOf(piece).connectors.find(({ id }) => id !== at!.connectorId)!;
+      at = across(built, piece.id, out.id);
+    }
+    throw new Error('The top track does not lead back to a switch');
+  }
+
+  it('leaves the loop for the top track by one switch', () => {
+    const built = layout();
+    const { mill, piece, branch } = climbSwitch(built);
+    expect(piecesOnCycles(built).has(piece.id)).toBe(true);
+    // Set that switch to its branch and follow the track in by its stem.
+    piece.switchState = branchState(piece, branch);
+    const before = across(built, piece.id, 'stem')!;
+    let hop = nextHop(built, before.pieceId, before.connectorId);
+    const path: string[] = [];
+    while (hop && hop.pieceId !== mill.id && path.length < 20) {
+      path.push(hop.pieceId);
+      hop = nextHop(built, hop.pieceId, hop.toConnectorId);
+    }
+    expect(path[0]).toBe(piece.id);
+    expect(hop).toMatchObject({ pieceId: mill.id, routeId: 'upper' });
+    // The far end of the top track is a buffered stop held up on a riser.
+    const far = across(built, mill.id, 'b_upper')!;
+    expect(pieceOf(built, far.pieceId).typeId).toBe('riser_64');
+  });
+
+  it('runs a train up to the top track and back out to the loop', () => {
+    const built = layout();
+    const { mill, piece, branch } = climbSwitch(built);
+    piece.switchState = branchState(piece, branch);
+    const loop = across(built, piece.id, 'stem')!.pieceId;
+    // Start on plain track on the loop, a little before the switch, heading for it.
+    let at = across(built, piece.id, 'stem')!;
+    while (geometryOf(pieceOf(built, at.pieceId)).switchable) {
+      const back = geometryOf(pieceOf(built, at.pieceId)).routes.find(
+        (route) => route.via === 'main' || route.via === 'through',
+      )!;
+      const other = back.from === at.connectorId ? back.to : back.from;
+      at = across(built, at.pieceId, other)!;
+    }
+    const start = pieceOf(built, at.pieceId);
+    const route = geometryOf(start).routes[0]!;
+    const direction = route.to === at.connectorId ? 1 : -1;
+    const table = new Table(built, [
+      trainAt('goods', start.id, 20, { direction, cars: [ENGINE, CAR] }),
+    ]);
+    const wrecks = () =>
+      table.events.filter((event) => event.type !== 'dump').map((event) => event.type);
+
+    table.until(() => {
+      const { pieceId, routeId } = table.train('goods');
+      return pieceId === mill.id && routeId === 'upper';
+    }, 60);
+    table.until(() => table.train('goods').motion === 'stopped', 60);
+    expect(wrecks()).toEqual([]);
+
+    // Reverse at the buffer and drive back down to the loop.
+    const goods = table.train('goods');
+    table.trains = setTrainDirection(
+      table.trains,
+      'goods',
+      goods.direction === 1 ? -1 : 1,
+    );
+    table.until(() => table.train('goods').pieceId === piece.id, 60);
+    table.until(() => table.train('goods').pieceId === loop, 60);
+    expect(wrecks()).toEqual([]);
+    expect(table.train('goods').motion).toBe('running');
   });
 });

@@ -153,9 +153,10 @@ describe('destination layouts', () => {
       const missed = layout.pieces.filter(
         (piece) => !visited.has(piece.id) && geometryOf(piece).category !== 'tunnel',
       );
-      // Through trains skip the dead-end branches and buffers on spare crane lanes.
+      // Through trains skip the dead-end branches and buffers on spare crane lanes:
+      // in whole-island the crane siding and the climb to the sawmill's top track.
       const branch: Record<string, number> = {
-        'whole-island': 8,
+        'whole-island': 11,
       };
       expect(missed.length, id).toBe(branch[id] ?? 0);
     }
