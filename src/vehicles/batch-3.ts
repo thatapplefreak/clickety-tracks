@@ -6,135 +6,25 @@ import {
   BODY_WIDTH,
   GREY_FRONT,
   hexToColor,
-  MAGNET,
   PAINT,
   QUARTER,
   turned,
   type Part,
 } from './parts';
+import {
+  dieselShunter,
+  SPECIAL_BLACK,
+  SPECIAL_CHARCOAL,
+  specialGear,
+} from './families';
 import type { CatalogVehicle } from './types';
 
-const BLACK = 0x202226;
-const CHARCOAL = 0x2f3236;
-const SLATE_GREY = 0x404448;
+const BLACK = SPECIAL_BLACK;
+const CHARCOAL = SPECIAL_CHARCOAL;
 const MEDIUM_GREY = 0x505458;
-const LIGHT_TRIM = 0xd6d9dc;
 const WINDOW_DARK = 0x25282c;
 
-interface WheelSpec {
-  x: number;
-  radius?: number;
-  width?: number;
-  z?: number;
-}
-
-/**
- * Custom running gear when a toy uses black, red, grey, or mixed-diameter wheels, or a
- * front cowcatcher in place of a front magnet. Keeps rail clearance at y = 0.
- */
-function customGear(
-  length: number,
-  wheels: WheelSpec[],
-  options: {
-    wheelColor?: number;
-    hubColor?: number;
-    chassisColor?: number;
-    frontMagnet?: boolean;
-    rearMagnet?: boolean;
-    chassisRange?: [start: number, end: number];
-  } = {},
-): Part[] {
-  const wheelColor = options.wheelColor ?? BLACK;
-  const hubColor = options.hubColor ?? CHARCOAL;
-  const chassisColor = options.chassisColor ?? BLACK;
-  const [start, end] = options.chassisRange ?? [-(length / 2 - 4), length / 2 - 4];
-  const parts: Part[] = [
-    block([end - start, 5.5, 21], chassisColor, {
-      x: (start + end) / 2,
-      y: 8.2,
-    }),
-  ];
-  if (options.frontMagnet ?? true) {
-    parts.push(
-      turned(4.2, 3.6, BLACK, { rz: QUARTER, x: length / 2 - 4.4, y: 9 }, 14),
-      turned(4, 3.6, MAGNET, { rz: QUARTER, x: length / 2 - 1.8, y: 9 }, 14),
-    );
-  }
-  if (options.rearMagnet ?? true) {
-    parts.push(
-      turned(4.2, 3.6, BLACK, { rz: QUARTER, x: -(length / 2 - 4.4), y: 9 }, 14),
-      turned(4, 3.6, MAGNET, { rz: QUARTER, x: -(length / 2 - 1.8), y: 9 }, 14),
-    );
-  }
-  for (const side of [-1, 1]) {
-    for (const wheel of wheels) {
-      const r = wheel.radius ?? 6.2;
-      const w = wheel.width ?? 4;
-      const z = wheel.z ?? 13;
-      parts.push(
-        turned(r, w, wheelColor, { rx: QUARTER, x: wheel.x, y: r, z: side * z }, 18),
-        turned(
-          r * 0.44,
-          1.2,
-          hubColor,
-          { rx: QUARTER, x: wheel.x, y: r, z: side * (z + w / 2 + 0.3) },
-          14,
-        ),
-      );
-    }
-  }
-  return parts;
-}
-
-/** Shared BR Class 08 diesel shunter body for Splatter and Dodge. */
-function shunterParts(body: number, boardColor: number): Part[] {
-  const length = 78;
-  const parts: Part[] = [
-    ...customGear(length, [{ x: -19 }, { x: 0 }, { x: 19 }], {
-      wheelColor: BLACK,
-      hubColor: CHARCOAL,
-    }),
-    // Full-length running board.
-    block([70, 3.8, 31], boardColor, { y: 13.5 }, 0.9),
-    // Front coloured hood collar framing the grey front panel.
-    block([9, 17, 23], body, { x: 24.5, y: 23.5 }, 1.1),
-    block([2.4, 13.2, 16.4], GREY_FRONT, { x: 29.4, y: 23.2 }, 0.5),
-    // Grey main hood behind the coloured collar.
-    block([32, 16.8, 22.6], SLATE_GREY, { x: 4.5, y: 23.4 }, 1.0),
-    // Thin coloured lower hood trim strip.
-    block([32.4, 2.2, 23.1], body, { x: 4.5, y: 16.4 }, 0.4),
-    // Raised top louver hatch on hood.
-    block([20, 1.2, 14], CHARCOAL, { x: 5, y: 31.8 }, 0.4),
-    // Rear cab in main body colour with crowned roof.
-    block([21, 21.5, 27], body, { x: -21.5, y: 25.5 }, 1.2),
-    block([22, 3.2, 27.6], body, { x: -21.5, y: 36.2 }, 1.1),
-    block([21.4, 2.2, 21], body, { x: -21.5, y: 37.6 }, 0.9),
-  ];
-
-  for (const side of [-1, 1]) {
-    // 2x2 geometric side vent louvers near the cab (no text).
-    for (const vx of [-8, -3.5]) {
-      for (const vy of [22.2, 26.8]) {
-        parts.push(
-          block([3.4, 3.6, 0.8], LIGHT_TRIM, { x: vx, y: vy, z: side * 11.4 }, 0.2),
-          block([2.2, 2.4, 1.1], CHARCOAL, { x: vx, y: vy, z: side * 11.5 }, 0.2),
-        );
-      }
-    }
-    // Lower side equipment boxes along the hood.
-    for (const bx of [-2, 4, 10]) {
-      parts.push(
-        block([4.6, 2.6, 0.8], CHARCOAL, { x: bx, y: 17.6, z: side * 11.5 }, 0.2),
-      );
-    }
-    // Cab side windows and door panel recesses.
-    parts.push(
-      block([5, 6.2, 0.9], WINDOW_DARK, { x: -17.5, y: 29.8, z: side * 13.5 }, 0.2),
-      block([6.4, 12.2, 0.9], WINDOW_DARK, { x: -25.2, y: 27, z: side * 13.5 }, 0.2),
-    );
-  }
-  return parts;
-}
+const customGear = specialGear;
 
 /** Diesel 10: long olive-green 8-wheel diesel with hazard stripes and roof claw. */
 function diesel10Parts(tint?: number): Part[] {
@@ -669,7 +559,7 @@ export const BATCH_3_VEHICLES: CatalogVehicle[] = [
     sourceItemIds: ['TWR-0024'],
     buildParts: (tint) => {
       const body = tint ?? hexToColor('#4e406b');
-      return shunterParts(body, body);
+      return dieselShunter({ body, board: body });
     },
     silhouette2d: {
       bodyColor: '#4e406b',
@@ -694,7 +584,7 @@ export const BATCH_3_VEHICLES: CatalogVehicle[] = [
       'Learning Curve Dodge (LC99165) olive and grey 0-6-0 diesel shunter with grey running board, originally sold with Splatter (LC99157).',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0025'],
-    buildParts: (tint) => shunterParts(tint ?? hexToColor('#4c5425'), MEDIUM_GREY),
+    buildParts: (tint) => dieselShunter({ body: tint ?? hexToColor('#4c5425'), board: MEDIUM_GREY }),
     silhouette2d: {
       bodyColor: '#4c5425',
       accentColor: '#505458',

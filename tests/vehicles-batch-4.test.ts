@@ -56,13 +56,13 @@ describe('vehicle batch 4', () => {
     for (const id of IDS) expect(getCatalogVehicle(id)).toBeDefined();
   });
 
-  it('imports only the parts kit, the types and the paint', () => {
+  it('imports only the parts kit, the families, the types and the paint', () => {
     const source = readFileSync(
       new URL('../src/vehicles/batch-4.ts', import.meta.url),
       'utf8',
     );
     const imports = [...source.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
-    for (const from of imports) expect(['./parts', './types', '../paint']).toContain(from);
+    for (const from of imports) expect(['./parts', './families', './types', '../paint']).toContain(from);
   });
 
   it.each(BATCH_4_VEHICLES.map((item) => [item.id, item] as const))(

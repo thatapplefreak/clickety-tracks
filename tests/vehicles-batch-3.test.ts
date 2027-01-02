@@ -62,7 +62,7 @@ describe('batch 3 catalog vehicles', () => {
     }
   });
 
-  it('imports only ./types, ./parts, and ../paint', () => {
+  it('imports only ./types, ./parts, ./families and ../paint', () => {
     const source = readFileSync(
       new URL('../src/vehicles/batch-3.ts', import.meta.url),
       'utf8',
@@ -71,7 +71,7 @@ describe('batch 3 catalog vehicles', () => {
       ([, from]) => from,
     );
     for (const from of imports) {
-      expect(['./types', './parts', '../paint']).toContain(from);
+      expect(['./types', './parts', './families', '../paint']).toContain(from);
     }
   });
 

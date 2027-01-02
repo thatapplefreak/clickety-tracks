@@ -1,12 +1,12 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
+import { crawler, drawbar, roadGear } from './families';
 import type { CatalogVehicle } from './types';
 import {
   block,
   turned,
   dowel,
   runningGear,
-  MAGNET,
   QUARTER,
   GREY_FRONT,
   PAINT,
@@ -25,63 +25,8 @@ function lamps(x: number, y: number) {
   return sides.map((s) => turned(1.8, 1.6, silver, { x, y, z: s * 11, rz: QUARTER }));
 }
 
-// A narrow drawbar clears the blade, bucket and helicopter skids.
-function frame(length: number, color: number = black): Part[] {
-  return [
-    block([length - 8, 5, 7], color, { y: 8 }),
-    ...sides.map((s) =>
-      turned(4, 4, MAGNET, { x: s * (length / 2 - 2), y: 9, rz: QUARTER }),
-    ),
-  ];
-}
-
-function road(
-  length: number,
-  axles: number[],
-  radius = 7,
-  hub: number = black,
-  rearRadius = radius,
-): Part[] {
-  return [
-    ...frame(length),
-    block([length - 24, 5, 22], black, { y: 8 }),
-    ...sides.flatMap((s) =>
-      axles.flatMap((x, i) => {
-        const r = i === 0 ? rearRadius : radius;
-        const at = { x, y: r, rx: QUARTER };
-        return [
-          turned(r, 5, black, { ...at, z: s * 13 }, 24),
-          turned(r * 0.73, 1, 0x37373a, { ...at, z: s * 15.5 }, 20),
-          turned(r * 0.41, 1, hub, { ...at, z: s * 16 }),
-        ];
-      }),
-    ),
-  ];
-}
-
-function crawler(length: number, center: number, hub: number, belt: number): Part[] {
-  return [
-    ...frame(length),
-    block([length - 24, 5, 22], black, { y: 8 }),
-    ...sides.flatMap((s) => {
-      const z = s * 13;
-      return [
-        block([30, 15, 6], belt, { x: center, y: 8, z }),
-        ...[-15, 0, 15].flatMap((dx) => {
-          const at = { x: center + dx, y: 8, rx: QUARTER };
-          return [
-            turned(7.5, 6, belt, { ...at, z }),
-            turned(5.7, 1, hub, { ...at, z: s * 16 }),
-            turned(3, 1, black, { ...at, z: s * 16.5 }),
-          ];
-        }),
-        ...Array.from({ length: 8 }, (_, i) =>
-          block([2, 16, 6.4], belt, { x: center - 14 + i * 4, y: 8, z }, 0.4),
-        ),
-      ];
-    }),
-  ];
-}
+const frame = drawbar;
+const road = roadGear;
 
 function circus(c: number, l: number): Part[] {
   const gold = 0xeeb049;
@@ -164,7 +109,7 @@ function bus(c: number, l: number): Part[] {
 
 function tractor(c: number, l: number): Part[] {
   return [
-    ...crawler(l, 0, c, 0x392f29),
+    ...crawler({ length: l, center: 0 }, { hub: c, belt: 0x392f29 }),
     block([50, 3, 34], c, { y: 17.5 }),
     block([38, 16, 23], c, { x: 6, y: 26 }, 3),
     block([31, 10, 23.4], black, { x: 7, y: 26 }),
@@ -177,7 +122,7 @@ function tractor(c: number, l: number): Part[] {
 
 function bulldozer(c: number, l: number): Part[] {
   return [
-    ...crawler(l, -7, steel, 0x515459),
+    ...crawler({ length: l, center: -7 }, { hub: steel, belt: 0x515459 }),
     block([48, 4, 32], c, { x: -7, y: 18 }),
     block([22, 21, 26], black, { x: -20, y: 30 }),
     block([16, 10, 26.4], PAINT.slate, { x: -20, y: 33 }),

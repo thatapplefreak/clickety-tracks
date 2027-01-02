@@ -5,12 +5,12 @@ import {
   block,
   GREY_FRONT,
   hexToColor,
-  MAGNET,
   PAINT,
   QUARTER,
   turned,
   type Part,
 } from './parts';
+import { boxCabDiesel, longBoilerEngine, lotGear, lotKit } from './families';
 import type { CatalogVehicle } from './types';
 
 /**
@@ -24,71 +24,8 @@ const LOT_NOTE =
   'Unknown product; item number and original set unknown. Non-Thomas, track-compatible wooden engine.';
 const LOT_MAKER = 'Unknown; no maker marking assumed (underside not confirmed by Byron).';
 
-/**
- * Chunky running gear of today's unbranded wooden engines: a black frame, big black
- * wheels with bright hubs, and a round magnet at each end on a short stem.
- */
-function gear(
-  length: number,
-  axles: number[],
-  options: {
-    radius?: number;
-    wheel?: number;
-    hub?: number;
-    frame?: number;
-    frameTop?: number;
-    frameWidth?: number;
-  } = {},
-): Part[] {
-  const {
-    radius = 8.5,
-    wheel = PAINT.black,
-    hub = PAINT.silver,
-    frame = PAINT.black,
-    frameTop = 14,
-    frameWidth = 22,
-  } = options;
-  const parts: Part[] = [
-    block([length - 10, frameTop - 3, frameWidth], frame, { y: (frameTop + 3) / 2 }),
-  ];
-  for (const side of [-1, 1]) {
-    parts.push(
-      block([6, 4, 6], frame, { x: side * (length / 2 - 6), y: 10 }),
-      turned(4, 4, MAGNET, { rz: QUARTER, x: side * (length / 2 - 2), y: 10 }, 14),
-    );
-    for (const x of axles) {
-      parts.push(
-        turned(radius, 3.6, wheel, { rx: QUARTER, x, y: radius, z: side * 14 }, 20),
-        turned(radius * 0.45, 1.2, hub, { rx: QUARTER, x, y: radius, z: side * 16.2 }, 14),
-      );
-    }
-  }
-  return parts;
-}
-
-/** A thin painted panel on both sides of a body `width` across. */
-function sides(
-  size: [x: number, y: number],
-  width: number,
-  color: number,
-  x: number,
-  y: number,
-): Part {
-  return block([size[0], size[1], width + 0.6], color, { x, y }, 0.3);
-}
-
-/** A boiler band or painted ring around a boiler lying along X. */
-function ring(radius: number, color: number, x: number, y: number): Part {
-  return turned(radius + 0.2, 0.8, color, { rz: QUARTER, x, y }, 24);
-}
-
-/** Round front: a ring of `rim` with a plain grey disc where a face would be. */
-function roundFront(radius: number, rim: number, x: number, y: number): Part[] {
-  return [
-    turned(radius, 1.4, rim, { rz: QUARTER, x, y }, 24),
-    turned(radius * 0.62, 1.4, GREY_FRONT, { rz: QUARTER, x: x + 0.6, y }, 24),
-  ];
-}
+const gear = lotGear;
+const { sides, ring, roundFront } = lotKit;
 
 // ─── Playskool red battery engine ───────────────────────────────────────────────
 
@@ -272,11 +209,9 @@ const GREEN_21_LINE = 0x1c4f25;
 
 function green21Parts(tint?: number): Part[] {
   const green = tint ?? hexToColor(GREEN_21);
-  const length = 100;
   return [
-    ...gear(length, [-28, 0, 28], { frameTop: 16 }),
     // Body with sloped top edges at both ends, and the raised centre cab.
-    block([94, 20, 32], green, { y: 26 }, 4),
+    ...boxCabDiesel({ axle: 28, edge: 4, frontY: 25 }, { body: green }),
     block([28, 9, 30], green, { y: 39.5 }, 1.6),
     block([26, 1, 28], PAINT.silver, { y: 44.2 }, 0.3),
     // Printed lines, doors, louvred windows and wheel arches.
@@ -289,8 +224,6 @@ function green21Parts(tint?: number): Part[] {
       turned(4, 32.4, 0x317a3e, { rx: QUARTER, x, y: 21.6 }, 16),
     ),
     ...[-42, 42].map((x) => sides([4.5, 10], 32, GREEN_21_LINE, x, 26)),
-    // Plain grey front.
-    block([1.2, 12, 22], GREY_FRONT, { x: 47.2, y: 25 }, 0.3),
   ];
 }
 
@@ -301,11 +234,9 @@ const BAND_YELLOW = 0xf0d43a;
 
 function blueYellowParts(tint?: number): Part[] {
   const blue = tint ?? hexToColor(BLUE_21);
-  const length = 100;
   return [
-    ...gear(length, [-26, 0, 26], { frameTop: 16 }),
     // Blue body, rounded blue cab ends and the silver roof between them.
-    block([94, 20, 32], blue, { y: 26 }, 2),
+    ...boxCabDiesel({ axle: 26, edge: 2, frontY: 27 }, { body: blue }),
     ...[-1, 1].map((side) =>
       turned(8, 30, blue, { rx: QUARTER, x: side * 39, y: 36 }, 20),
     ),
@@ -317,8 +248,6 @@ function blueYellowParts(tint?: number): Part[] {
     // Cab windows and the row of small windows along the top.
     ...[-40, 40].map((x) => sides([8, 5], 32, PAINT.black, x, 32.5)),
     ...[-20, -14, -8, -2, 4, 10, 16].map((x) => sides([4, 3], 32, PAINT.black, x, 33)),
-    // Plain grey front.
-    block([1.2, 12, 22], GREY_FRONT, { x: 47.2, y: 27 }, 0.3),
   ];
 }
 
@@ -328,22 +257,16 @@ const LIME = '#8fd13f';
 
 function limeParts(tint?: number): Part[] {
   const lime = tint ?? hexToColor(LIME);
-  const length = 102;
   return [
-    ...gear(length, [-33, -11, 11, 33]),
-    // Running board with its black line.
-    block([96, 6, 32], lime, { y: 17 }),
-    sides([96, 1], 32, PAINT.black, 0, 16.5),
-    // Long boiler with dotted rivet bands, a black panel and a silver knob.
-    turned(10.5, 66, lime, { rz: QUARTER, x: 14, y: 30.5 }, 24),
+    ...longBoilerEngine(
+      { line: [1, 16.5] },
+      { body: lime, line: PAINT.black, front: PAINT.black, roof: PAINT.black },
+    ),
+    // Dotted rivet bands on the boiler, a black panel and a silver knob.
     ...[-6, 6, 18, 30].map((x) => ring(10.5, 0x3d5a1c, x, 30.5)),
     block([11, 9, 21.6], PAINT.black, { x: 39, y: 27 }, 0.4),
     ball(3.2, PAINT.silver, { x: 40, y: 41.5 }),
-    // Black smokebox front with a plain grey centre.
-    ...roundFront(10.6, PAINT.black, 47.3, 30.5),
-    // Cab with a black roof, window frame and plain plate.
-    block([26, 24, 32], lime, { x: -36, y: 32 }),
-    block([28, 3, 33], PAINT.black, { x: -36, y: 45.5 }, 1.4),
+    // Cab window frame and plain plate.
     sides([11, 9], 32, PAINT.black, -36, 36),
     sides([4, 7.4], 32.4, lime, -38.4, 36),
     sides([4, 7.4], 32.4, lime, -33.6, 36),
@@ -359,28 +282,22 @@ const PALE_BLUE = 0xa9d5d8;
 
 function blackSteamParts(tint?: number): Part[] {
   const black = tint ?? hexToColor(BLACK_STEAM);
-  const length = 102;
   return [
-    ...gear(length, [-33, -11, 11, 33]),
-    // Running board with its orange line.
-    block([96, 6, 32], black, { y: 17 }),
-    sides([96, 1.2], 32, 0xc8742b, 0, 18),
-    // Glossy boiler with white bands and piping, pale blue grilles, two domes.
-    turned(10.5, 66, black, { rz: QUARTER, x: 14, y: 30.5 }, 24),
+    ...longBoilerEngine(
+      { line: [1.2, 18] },
+      { body: black, line: 0xc8742b, front: PALE_BLUE, roof: black },
+    ),
+    // White bands and piping on the boiler, pale blue grilles, two domes.
     ...[-6, 10, 26].map((x) => ring(10.5, PAINT.white, x, 30.5)),
     block([44, 0.6, 21.2], PAINT.white, { x: 14, y: 33 }, 0.2),
     ...[4, 20].map((x) => block([8, 3, 21.4], PALE_BLUE, { x, y: 25.5 }, 0.3)),
     ball(3.3, black, { x: 38, y: 40.5 }, 0.7),
     ball(3, black, { x: 8, y: 40.5 }, 0.7),
-    // Pale blue smokebox front with a plain grey centre.
-    ...roundFront(10.6, PALE_BLUE, 47.3, 30.5),
-    // Cab: red-brown band, white-framed windows, plain silver plate, round roof.
-    block([26, 24, 32], black, { x: -36, y: 32 }),
+    // Cab: red-brown band, white-framed windows, plain silver plate.
     sides([26, 9], 32, CAB_BAND, -36, 27.5),
     sides([11, 8], 32, PAINT.white, -36, 38),
     sides([9.6, 6.6], 32.4, 0x8d979c, -36, 38),
     sides([10, 3.5], 32.6, PAINT.silver, -36, 26),
-    block([28, 3, 33], black, { x: -36, y: 45.5 }, 1.4),
   ];
 }
 
