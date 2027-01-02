@@ -8,6 +8,7 @@ import type { Layout, PlacedPiece, TrainState } from '../layout/types';
 import { isDrag } from '../ui/gestures';
 import type { ThemeName } from '../ui/prefs';
 import { activeTheme } from '../ui/theme';
+import { SwitchDirectionLayer } from '../ui/switch-overlay';
 import { batchMeshes, clearBatches } from './batch';
 import {
   clampTarget,
@@ -116,7 +117,16 @@ export interface TrackView3DState {
   liftShare?: (piece: PlacedPiece) => number;
   /** Logs on their way through the sawmills. Left out, every sawmill is at rest. */
   sawmills?: SawmillRuns;
+  /** Draw the way each switch is set on top of the track. Off when left out. */
+  switchDirections?: boolean;
 }
+
+/** The marks lie on the top of the track, a little apart so each covers the last. */
+const SWITCH_DIRECTION_LIFTS = {
+  muted: TRACK_HEIGHT_MM + 0.4,
+  casing: TRACK_HEIGHT_MM + 0.7,
+  active: TRACK_HEIGHT_MM + 1,
+};
 
 /** The sky and fog behind the table, matched to the 2D stage of each theme. */
 export const SCENE_BACKGROUNDS: Record<ThemeName, number> = {
@@ -143,6 +153,9 @@ export class TrackView3D {
   private readonly sawmillMoves = new SawmillMoves();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
+  private readonly switchDirections = new SwitchDirectionLayer(SWITCH_DIRECTION_LIFTS);
+  /** Turns the marks, drawn in layout millimetres with z up, to lie on the table. */
+  private readonly switchDirectionRoot = new THREE.Group();
   private readonly tableRoot = new THREE.Group();
   private table: { mesh: THREE.Mesh; floor: THREE.Group; key: string } | null = null;
   private theme: ThemeName = 'warm';
@@ -213,12 +226,17 @@ export class TrackView3D {
     this.pickRoot.add(this.trackRoot, this.objectRoot);
     this.pickRoot.visible = false;
     this.pickRoot.matrixWorldAutoUpdate = false;
+    // Layout (x, y, z) is Three (x, z, -y): a quarter turn about X. Not in `pickRoot`,
+    // so the raycaster never sees the marks.
+    this.switchDirectionRoot.rotation.x = -Math.PI / 2;
+    this.switchDirectionRoot.add(this.switchDirections.root);
     this.scene.add(
       this.tableRoot,
       this.pickRoot,
       this.batchRoot,
       this.liftSpans.root,
       this.sawmillMoves.root,
+      this.switchDirectionRoot,
       this.ghostRoot,
       this.trainRoot,
     );
@@ -340,6 +358,7 @@ export class TrackView3D {
     if (this.liftSpans.turn(state.liftShare ?? settledShare)) this.redrawShadows();
     const { sawmills } = state;
     if (this.sawmillMoves.move((id) => sawmills?.runOf(id) ?? null)) this.redrawShadows();
+    this.switchDirections.sync(layout, this.theme, state.switchDirections ?? false);
     this.updateOrbit();
     this.syncGhost(ghost, snapOk);
     this.syncTrains(layout, trains, sawmills);
@@ -354,9 +373,15 @@ export class TrackView3D {
     }));
   }
 
+  /** The route each switch shows while switch directions are on, by piece id. */
+  shownSwitchRoutes(): Record<string, string | null> {
+    return this.switchDirections.shownRoutes();
+  }
+
   /** Free every GPU resource and listener. The view cannot be used afterwards. */
   dispose(): void {
     this.listeners.abort();
+    this.switchDirections.dispose();
     this.controls.dispose();
     if (this.table) disposeTable(this.table.mesh, this.table.floor);
     clearBatches(this.batchRoot);

@@ -52,6 +52,7 @@ Some modules are split so that no two import each other:
 - `src/ui/shell.ts` keeps the shell state and events; `shell-dom.ts` builds its static DOM and `shell-render.ts` redraws its panels.
 - `src/render3d/view.ts` is the 3D view; `lighting.ts` adds its lights and `resources.ts` frees the caches shared by every view.
 - `src/layout/object-presets.ts` lists the table objects; `objects.ts` places, moves, and attaches them.
+- `src/layout/switch-routes.ts` finds the route each switch, T-switch, and turntable is set for, from `chooseRoute` in `graph.ts`. `src/ui/switch-overlay.ts` draws it for both views when Show switch directions is on, and keeps each piece's marks until that piece changes.
 - `src/presets/destination-plans.ts` has the destination layouts as data; `destinations.ts` builds them.
 
 ## Data model

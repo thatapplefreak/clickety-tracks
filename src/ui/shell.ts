@@ -209,6 +209,18 @@ export function mountShell(root: HTMLElement): EditorDom {
     button('view2d', '2D', { 'aria-pressed': 'true' }),
     button('view3d', '3D', { 'aria-pressed': 'false' }),
   );
+  // Works in both views, so it sits with the view buttons. Kept in step with Settings.
+  const directionsButton = button('toggle-switch-directions', '', {
+    'aria-pressed': 'false',
+    'aria-label': 'Show switch directions',
+    title: 'Show switch directions',
+    class: 'directions-toggle',
+  });
+  directionsButton.append(
+    icon('route'),
+    el('span', { class: 'btn-label' }, 'Directions'),
+  );
+  viewToggle.append(directionsButton);
   const layoutTools = el('div', { class: 'tool-group layout-tools' });
   const layoutItems = [
     button('add-layout', 'New'),
@@ -445,6 +457,7 @@ export function mountShell(root: HTMLElement): EditorDom {
   );
   const motion = el('input', { type: 'checkbox', 'data-reduced-motion': '' });
   const hints = el('input', { type: 'checkbox', 'data-show-hints': '' });
+  const directions = el('input', { type: 'checkbox', 'data-show-switch-directions': '' });
   // Turning hints on in the settings shows the navigation hint again, even if closed.
   hints.addEventListener('change', () => {
     if (hints.checked) hintBubble.restore();
@@ -453,6 +466,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     labeled('Theme', themeSelect),
     checkLabel('Reduce motion', motion),
     checkLabel('Show table hints', hints),
+    checkLabel('Show switch directions', directions),
     modalActions(
       button('show-welcome', 'Show welcome card'),
       button('open-agent', 'Use with AI'),
@@ -702,6 +716,11 @@ export function mountShell(root: HTMLElement): EditorDom {
     if (redoBtn) redoBtn.disabled = !state.canRedo;
     themeSelect.value = state.prefs.theme;
     motion.checked = state.prefs.reducedMotion;
+    directions.checked = state.prefs.showSwitchDirections;
+    directionsButton.setAttribute(
+      'aria-pressed',
+      String(state.prefs.showSwitchDirections),
+    );
     ownedBox.checked = state.palette.ownedOnly;
     if (document.activeElement !== searchInput) {
       searchInput.value = state.palette.search;
