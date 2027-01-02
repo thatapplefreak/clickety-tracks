@@ -13,6 +13,8 @@ import {
   validateSuggestedLayout,
 } from '../src/suggest';
 import { DEFAULT_TABLE } from '../src/suggest/types';
+import { createTrainsOnLayout } from '../src/train/follower';
+import { Table } from './train-layouts';
 
 const LARGE_TABLE = { widthMm: 1400, depthMm: 1000 };
 
@@ -67,6 +69,24 @@ describe('layout suggestions', () => {
       for (const [typeId, quantity] of Object.entries(suggestion.used)) {
         expect(quantity).toBeLessThanOrEqual(owned[typeId as keyof typeof owned] ?? 0);
       }
+    }
+  });
+
+  it('starts every suggestion with one train that keeps running', () => {
+    const result = suggest(defaultCollection(), {
+      seed: 3,
+      table: LARGE_TABLE,
+      timeBudgetMs: 600,
+      maxResults: 8,
+    });
+    const all = [...result.layouts, ...result.setLayouts];
+    expect(all.length).toBeGreaterThan(0);
+    for (const { layout, name } of all) {
+      expect(layout.trains, name).toHaveLength(1);
+      const table = new Table(layout, createTrainsOnLayout(layout));
+      table.run(40);
+      expect(table.events, name).toEqual([]);
+      expect(table.trains[0]!.motion, name).toBe('running');
     }
   });
 

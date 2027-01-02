@@ -5,6 +5,7 @@ import { newId } from '../layout/ids';
 import { addScenery, setObjectRotation } from '../layout/objects';
 import { makePlacedPiece } from '../layout/piece';
 import type { Layout, TrainDef } from '../layout/types';
+import { oneDefaultTrain } from '../suggest/default-train';
 import { PLANS, type Plan, type TrainPlan } from './destination-plans';
 import { TrackLine } from './track-line';
 
@@ -36,14 +37,8 @@ function build(plan: Plan): Layout {
     table: { ...PLAY_TABLE },
     pieces: all,
     connections,
-    trains: plan.trains.map((train, i) =>
-      // A train starts on this piece. Send it the way the track was laid.
-      trainDef(
-        train,
-        line.directionOf(Math.floor((all.length * i) / plan.trains.length)),
-      ),
-    ),
-    safeRunning: plan.trains.length > 1,
+    // The train starts on the first piece. Send it the way the track was laid.
+    trains: [trainDef(plan.train, line.directionOf(0))],
   };
   const placed = addScenery(
     layout,
@@ -56,7 +51,7 @@ function build(plan: Plan): Layout {
         : current,
     placed,
   );
-  return { ...turned, revision: layout.revision };
+  return oneDefaultTrain({ ...turned, revision: layout.revision });
 }
 
 function trainDef({ name, cars, routing }: TrainPlan, direction: 1 | -1): TrainDef {

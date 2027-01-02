@@ -39,6 +39,12 @@ export interface OfficialLayout extends ClassicSet {
   unconfirmed?: boolean;
   notes?: string;
   first: OfficialStep;
+  /**
+   * The first piece is a switch where two ways round part. The built layout, ready-made
+   * or suggested, sets it to send trains each way in turn, so its trains use all of the
+   * loop.
+   */
+  alternateFirst?: boolean;
   /** Turn of the first piece in degrees, so the layout lies the way it is pictured. */
   turnDeg?: number;
   runs: OfficialRun[];
@@ -365,6 +371,7 @@ export const OFFICIAL_LAYOUTS: OfficialLayout[] = [
     notes:
       'Follows the track plan, which shows two switches with sockets on the branches. The contents list names only one.',
     first: left('switch_right_short_sockets'),
+    alternateFirst: true,
     turnDeg: 90,
     runs: [
       {
@@ -433,6 +440,7 @@ export const OFFICIAL_LAYOUTS: OfficialLayout[] = [
     notes:
       'The Knapford bridge is mapped to the arch bridge deck, and the track in the Stop and Go Station to a 4 inch straight.',
     first: left('switch_left_short'),
+    alternateFirst: true,
     turnDeg: -45,
     runs: [
       {

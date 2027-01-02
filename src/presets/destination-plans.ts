@@ -23,7 +23,8 @@ export interface Plan {
   /** Tunnels that stand over laid track: type, middle, and a turn in degrees. */
   tunnels?: [typeId: string, x: number, y: number, degrees?: number][];
   things: Thing[];
-  trains: TrainPlan[];
+  /** The one train the layout starts with. */
+  train: TrainPlan;
 }
 
 export const PLANS: Plan[] = [
@@ -82,67 +83,68 @@ export const PLANS: Plan[] = [
       ['pine', -580, 350],
       ['pine', 575, -350],
     ],
-    trains: [{ name: 'Log train', cars: 2 }],
+    train: { name: 'Log train', cars: 2 },
   },
   {
     id: 'cargo-yard',
     name: 'Classic Sodor cargo yard',
     description:
-      'A harbour loop with a goods siding. The cargo crane stands over the siding, so one train can load while another goes by.',
+      'A harbour line pinched in the middle, so the cargo crane stands over both of its tracks. Trains load under the crane on the way out and again on the way back.',
     piecesToAdd: [],
     track: (line) =>
       line
+        // Both lanes carry the line: it leaves the crane on one lane, turns back round a
+        // loop at the far end, and comes under the crane again on the other lane.
         .lay(
           [
-            ['split left', 'in'],
-            '4in',
+            ['crane', 'crane'],
+            'right',
             'signal house',
-            '5.75in',
-            'two sockets',
-            ['merge from left', 'out'],
+            'left',
+            'small left',
+            'small left',
             'two pegs',
-            'left',
-            'left',
             '6in',
+            'small left',
+            'small left',
             'left',
-            'left',
-            '8in',
-            '8in',
-            '8in',
-            '3in',
-            '3in',
-            'left',
-            'left',
-            'water tower',
-            '2in',
-            'left',
-            'left',
+            '4in',
+            'right',
           ],
-          { to: 'in.stem' },
+          { to: 'crane.b2' },
         )
-        .lay(['right', ['crane', 'crane'], 'right'], {
-          from: 'in.diverge',
-          to: 'out.diverge',
-        })
-        .closeCraneLane('crane'),
+        .lay(
+          [
+            'right',
+            'water tower',
+            'left',
+            'small left',
+            'small left',
+            'two pegs',
+            '6in',
+            'small left',
+            'small left',
+            'left',
+            '4in',
+            'right',
+          ],
+          { from: 'crane.a2', to: 'crane.a1' },
+        ),
     things: [
-      ['barrel_loader', 110, 178, 270],
-      ['station', -210, 217, 180],
-      ['sign_light', 270, -110],
-      ['stop', 90, -60],
+      ['barrel_loader', 395, -314, 270],
+      ['station', -459, 0, 270],
+      ['stop', 190, -185],
+      ['sign_light', 0, -90],
       ['hill', 400, 60],
-      ['tree', 300, 170],
-      ['tree', -40, 20],
+      ['tree', 420, -110],
+      ['tree', -200, 0],
       ['pine', -330, 90],
       ['pine', -270, 40],
-      ['tree', 180, 30],
+      ['tree', 200, 0],
       ['tree', -590, 370],
       ['pine', 590, -370],
     ],
-    trains: [
-      { name: 'Cargo train', cars: 2, routing: 'alternate' },
-      { name: 'Barrel train', cars: 1 },
-    ],
+    train: { name: 'Cargo train', cars: 2 },
   },
   {
     id: 'airfield-run',
@@ -191,7 +193,7 @@ export const PLANS: Plan[] = [
       ['sign_crossing', 560, 90],
       ['tree', 130, -140],
     ],
-    trains: [{ name: 'Airfield express', cars: 2 }],
+    train: { name: 'Airfield express', cars: 2 },
   },
   {
     id: 'farm-line',
@@ -243,7 +245,7 @@ export const PLANS: Plan[] = [
       ['tree', -350, -370],
       ['tree', 540, -330],
     ],
-    trains: [{ name: 'Farm train', cars: 2, routing: 'alternate' }],
+    train: { name: 'Farm train', cars: 2, routing: 'alternate' },
   },
   {
     id: 'station-passing-loop',
@@ -299,10 +301,7 @@ export const PLANS: Plan[] = [
       ['tree', 590, -370],
       ['pine', -590, 370],
     ],
-    trains: [
-      { name: 'Express', cars: 2 },
-      { name: 'Local train', cars: 1, routing: 'alternate' },
-    ],
+    train: { name: 'Local train', cars: 1, routing: 'alternate' },
   },
   {
     id: 'engine-shed-yard',
@@ -361,14 +360,14 @@ export const PLANS: Plan[] = [
       ['tree', 570, 340],
       ['pine', -570, -350],
     ],
-    trains: [{ name: 'Shed train', cars: 1 }],
+    train: { name: 'Shed train', cars: 1 },
   },
   {
     id: 'turntable-yard',
     name: 'Classic Sodor turntable yard',
     description:
-      'A branch runs from the main loop on to a turntable, with two engine sheds and a buffer stop round it. Pieces to add: 2 engine shed tracks.',
-    piecesToAdd: [{ typeId: 'engine_shed_track', quantity: 2 }],
+      'A short branch leaves the main loop for a turntable with three engine sheds round it, past a water tower. A barrel loader stands by the main line. Pieces to add: 3 engine shed tracks.',
+    piecesToAdd: [{ typeId: 'engine_shed_track', quantity: 3 }],
     track: (line) =>
       line
         .lay(
@@ -395,27 +394,27 @@ export const PLANS: Plan[] = [
           ],
           { to: 'start.a' },
         )
-        .lay(['left', '8in', ['turntable', 'table'], 'shed track'], {
+        .lay(['left', '3in', ['turntable', 'table'], 'shed track'], {
           from: 'yard.diverge',
         })
         .lay(['shed track'], { from: 'table.s' })
-        .lay(['buffer'], { from: 'table.n' }),
+        .lay(['two pegs', 'shed track'], { from: 'table.n' }),
     things: [
-      ['barrel_loader', 79, 78],
-      ['water_tower_yellow', -200, 32],
+      ['barrel_loader', 120, -279, 90],
+      ['water_tower_yellow', -300, 60],
       ['station', -220, -317],
       ['hill', 270, 250],
       ['tree', 120, 260],
-      ['pine', -80, 270],
-      ['pine', -200, 190],
-      ['tree', -300, 270],
+      ['pine', -20, 270],
+      ['pine', -250, 190],
+      ['tree', -320, 270],
       ['sign_stop', 60, -80],
-      ['sign_light', -120, -90],
-      ['tree', 300, -230],
-      ['tree', 200, -290],
-      ['pine', 400, -160],
+      ['sign_light', -60, -140],
+      ['tree', 330, -200],
+      ['tree', 250, -120],
+      ['pine', 400, -60],
     ],
-    trains: [{ name: 'Yard train', cars: 1 }],
+    train: { name: 'Yard train', cars: 1 },
   },
   {
     id: 'stone-bridge-eight',
@@ -467,10 +466,7 @@ export const PLANS: Plan[] = [
       ['sign_light', 50, -60],
       ['sign_crossing', -50, 60],
     ],
-    trains: [
-      { name: 'Bridge train', cars: 2 },
-      { name: 'Valley train', cars: 1 },
-    ],
+    train: { name: 'Bridge train', cars: 2 },
   },
   {
     id: 'mountain-line',
@@ -524,7 +520,7 @@ export const PLANS: Plan[] = [
       ['pine', 590, 370],
       ['pine', -590, -370],
     ],
-    trains: [{ name: 'Mountain train', cars: 2 }],
+    train: { name: 'Mountain train', cars: 2 },
   },
   {
     id: 'water-stop-loop',
@@ -585,7 +581,7 @@ export const PLANS: Plan[] = [
       ['tree', -350, -160],
       ['sign_stop', 90, 48],
     ],
-    trains: [{ name: 'Water train', cars: 2 }],
+    train: { name: 'Water train', cars: 2 },
   },
   {
     id: 'lifting-bridge-harbour',
@@ -649,96 +645,109 @@ export const PLANS: Plan[] = [
       ['sign_light', 50, -60],
       ['sign_stop', -52, 60],
     ],
-    trains: [
-      { name: 'Harbour train', cars: 2 },
-      { name: 'Quay train', cars: 1 },
-    ],
+    train: { name: 'Harbour train', cars: 2 },
   },
   {
     id: 'whole-island',
     name: 'Classic Sodor whole island',
     description:
-      'The big one, for a whole play table: sawmill siding under the stone bridge, passing loop, tunnel, grain mill, cargo crane, airfield, farm, station, and water towers.',
+      'The big one, for a whole play table: a cut-off runs under the stone bridge and back to the loop, past a short siding where the cargo crane stands against the sawmill. A second siding turns back off the top of the loop and climbs a ramp to the top level of the sawmill. Also a passing loop, tunnel, grain mill, airfield, farm, station, and water towers.',
     piecesToAdd: [],
     track: (line) =>
       line
         .lay(
           [
             ['signal house', 'start'],
-            '2in',
             ['T split left', 'south'],
-            '8in',
-            '6in',
+            'water tower',
+            '4in',
+            '5.75in',
+            '3in',
+            '2in',
             'left',
             'left',
             'grain mill',
-            'two pegs',
-            '4in',
-            '3in',
+            ['merge from left', 'rejoin'],
+            'long two pegs',
             'left',
             'left',
             ['small split left', 'in'],
-            '4in',
-            'two sockets',
-            ['small merge from left', 'out'],
-            ['T merge from left', 'north'],
-            'two pegs',
+            '5.75in',
+            ['small join from left', 'out'],
+            ['small split left', 'climb'],
+            ['T split left', 'north'],
             '4in',
             'left',
             'left',
-            ['split left', 'siding'],
-            '6in',
-            '3in',
+            'mini',
+            ['split left', 'cutoff'],
+            'medium',
             'left',
             'left',
           ],
           { to: 'start.a' },
         )
-        .lay(['small right', 'two sockets', 'small right'], {
+        .lay(['small right', '2in', 'small right'], {
           from: 'in.diverge',
           to: 'out.diverge',
         })
-        .lay(['3in', 'stone bridge', 'two pegs', '3in'], {
+        .lay(['stone bridge', '2in', 'two pegs', '3in'], {
           from: 'south.diverge',
           to: 'north.diverge',
         })
+        // The cut-off runs under the stone bridge and rejoins the loop.
         .lay(
-          ['left', '2in', ['crane', 'crane'], '8in', 'water tower', ['sawmill', 'mill']],
-          {
-            from: 'siding.diverge',
-          },
+          [
+            'left',
+            'long',
+            '3in',
+            ['small split left', 'spur'],
+            'two sockets',
+            '5.75in',
+            '5.75in',
+            '2in',
+            'left',
+          ],
+          { from: 'cutoff.diverge', to: 'rejoin.diverge' },
         )
-        .closeSawmillTracks('mill')
-        .closeCraneLane('crane'),
-    tunnels: [['tunnel_straight', 566, 66, 90]],
+        // The crane stands against the sawmill, one lane into each of its low tracks.
+        .lay(['2in', 'small right', ['crane', 'crane'], ['sawmill', 'mill']], {
+          from: 'spur.diverge',
+        })
+        .lay(['buffer'], { from: 'crane.a2' })
+        // A siding turns back off the top of the loop and climbs to the sawmill's top
+        // level. The far end of that level stops at a buffer.
+        .lay(['small left', 'small left', 'small left', 'up'], {
+          from: 'climb.diverge',
+          to: 'mill.a_upper',
+        })
+        .lay(['riser', 'buffer'], { from: 'mill.b_upper' }),
+    tunnels: [['tunnel_straight', 150, -373]],
     things: [
-      ['airfield', 280, -260],
-      ['barn', 90, -296],
-      ['station', 176, 261, 180],
-      ['barrel_loader', -330, 286, 270],
+      ['airfield', 330, -225],
+      ['barn', 20, -215],
+      ['station', 213, 252],
+      ['barrel_loader', -330, 273, 270],
       ['water_tower_yellow', -410, -300],
-      ['water_tower_yellow', -190, 130],
-      ['hill', 400, 250],
-      ['tree', 460, -40],
-      ['tree', 420, -150],
+      ['water_tower_yellow', -500, 80],
+      ['hill', -350, 100],
+      ['tree', 480, -120],
+      ['tree', 500, -175],
       ['tree', -420, -180],
       ['pine', -250, -180],
       ['pine', -330, -140],
-      ['pine', -300, 110],
-      ['pine', -380, 180],
-      ['pine', 280, 210],
-      ['pine', 20, 190],
-      ['sign_crossing', -50, 30],
-      ['sign_stop', 320, -50],
-      ['sign_light', -180, -290],
-      ['tree', 0, -140],
+      ['pine', -460, 200],
+      ['pine', -250, 220],
+      ['pine', -125, 200],
+      ['pine', 20, 200],
+      ['sign_crossing', -60, 40],
+      ['sign_stop', 40, 90],
+      ['sign_light', -130, -200],
+      ['tree', 130, -135],
       ['pine', 590, 395],
       ['tree', -590, -385],
     ],
-    trains: [
-      { name: 'Island express', cars: 2, routing: 'alternate' },
-      { name: 'Goods train', cars: 1 },
-    ],
+    train: { name: 'Island express', cars: 2, routing: 'alternate' },
   },
   {
     id: 'knapford-station',
@@ -794,10 +803,7 @@ export const PLANS: Plan[] = [
       ['pine', 580, 370],
       ['tree', -580, 370],
     ],
-    trains: [
-      { name: 'Express', cars: 2, routing: 'alternate' },
-      { name: 'Branch train', cars: 1, routing: 'alternate' },
-    ],
+    train: { name: 'Express', cars: 2, routing: 'alternate' },
   },
   {
     id: 'tidmouth-sheds',
@@ -856,14 +862,14 @@ export const PLANS: Plan[] = [
       ['pine', 590, 390],
       ['tree', -590, -390],
     ],
-    trains: [{ name: 'Shed train', cars: 1 }],
+    train: { name: 'Shed train', cars: 1 },
   },
   {
     id: 'quarry-line',
     name: 'Classic Sodor quarry line',
     description:
-      'The cargo crane loads stone on a quarry siding while trains pass on two tracks beside it, then run through the tunnel. Pieces to add: 1 switch with socket branches.',
-    piecesToAdd: [{ typeId: 'switch_right_sockets', quantity: 1 }],
+      'A passing loop runs round the inside of the oval and up beside the main line, so the double-track cargo crane spans both tracks. Stone trains load on one side while trains pass on the other, then run through the tunnel.',
+    piecesToAdd: [],
     track: (line) =>
       line
         .lay(
@@ -873,51 +879,52 @@ export const PLANS: Plan[] = [
             'signal house',
             '5.75in',
             '5.75in',
-            ['join from left', 'out'],
             'left',
             'left',
-            '4in',
-            'left',
-            'left',
-            '8in',
-            '8in',
-            '8in',
-            '4in',
             '3in',
+            '2in',
+            ['crane', 'crane'],
+            '3in',
+            '2in',
+            'left',
+            'left',
+            '5.75in',
+            '5.75in',
+            ['merge from left', 'rejoin'],
+            '8in',
             'left',
             'left',
             'water tower',
+            '8in',
+            'two pegs',
             'left',
             'left',
           ],
           { to: 'in.stem' },
         )
-        .lay(['right', ['split left', 'quarry'], '3in', 'right'], {
+        .lay(['right', '8in', '4in', 'left', 'left'], {
           from: 'in.diverge',
-          to: 'out.diverge',
+          to: 'crane.a2',
         })
-        .lay(['right', '4in', ['crane', 'crane'], '2in', 'buffer'], {
-          from: 'quarry.diverge',
-        })
-        .closeCraneLane('crane'),
-    tunnels: [['tunnel_straight', 0, 253]],
+        .lay(['left', 'left', '4in', 'right'], {
+          from: 'crane.b2',
+          to: 'rejoin.diverge',
+        }),
+    tunnels: [['tunnel_straight', 174, 378]],
     things: [
-      ['hill', 90, 150],
-      ['hill', -120, 150],
-      ['hill', -290, 50],
-      ['barrel_loader', 299, 153, 270],
-      ['sign_stop', 480, -90],
+      ['hill', -330, 0],
+      ['hill', -130, 40],
+      ['hill', 80, 0],
+      ['barrel_loader', 165, -158, 90],
+      ['sign_stop', 575, -100],
       ['sign_crossing', -470, -60],
-      ['pine', -260, 170],
-      ['pine', -400, 150],
-      ['pine', 0, 60],
-      ['tree', 400, 170],
+      ['pine', -380, 160],
+      ['pine', -250, 170],
+      ['pine', 300, 60],
+      ['tree', -20, 170],
       ['tree', -590, 370],
       ['pine', 590, 370],
     ],
-    trains: [
-      { name: 'Quarry train', cars: 2, routing: 'alternate' },
-      { name: 'Stone train', cars: 1 },
-    ],
+    train: { name: 'Quarry train', cars: 2, routing: 'alternate' },
   },
 ];
