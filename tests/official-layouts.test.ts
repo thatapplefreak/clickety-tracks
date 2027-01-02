@@ -193,13 +193,13 @@ describe('official set layouts', () => {
   });
 
   it.each(OFFICIAL_LAYOUTS.filter((entry) => entry.alternateFirst))(
-    'suggests $id with trains taking both ways round in turn',
+    'suggests $id with its one train taking both ways round in turn',
     (entry) => {
       const layout = suggested(entry);
       const fork = layout.pieces[0]!;
       expect(fork.switchMode).toBe('alternate');
-      expect(layout.safeRunning).toBe(true);
-      expect(layout.trains).toHaveLength(2);
+      expect(layout.safeRunning).toBeUndefined();
+      expect(layout.trains).toHaveLength(1);
       // The first piece past the switch on each way round.
       const ways = (['main', 'diverge'] as const).map((exit) => {
         const joint = layout.connections.find(
@@ -222,7 +222,7 @@ describe('official set layouts', () => {
       });
       expect(table.events).toEqual([]);
       for (const train of table.trains) expect(train.motion).toBe('running');
-      // Trains leave the switch by both ways round, taking turns.
+      // The train leaves the switch by both ways round, taking turns.
       for (const way of ways) expect(taken).toContain(way);
     },
   );
@@ -233,6 +233,7 @@ describe('official set layouts', () => {
       const layout = suggested(entry);
       for (const piece of layout.pieces) expect(piece.switchMode).toBeUndefined();
       expect(layout.safeRunning).toBeUndefined();
+      expect(layout.trains).toHaveLength(1);
       expect(layout.trains.map((train) => train.direction)).toEqual(
         build(entry).trains.map((train) => train.direction),
       );

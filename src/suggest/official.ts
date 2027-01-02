@@ -5,7 +5,7 @@ import type { WorldConnector } from '../geometry/pose';
 import { angleDelta, rotate, vec, type Vec2 } from '../geometry/vec';
 import type { Layout, PlacedPiece, TableSize } from '../layout/types';
 import { TrackBuilder, rekeyConnections, type BuilderIds } from './builder';
-import { followEachOther } from './follow';
+import { oneDefaultTrain } from './default-train';
 import { countOf } from './inventory';
 import { finishMotif, type BuiltMotif } from './motifs';
 import { OFFICIAL_LAYOUTS, type OfficialLayout } from './official-layouts';
@@ -49,22 +49,15 @@ export function buildOfficialLayout(
   if (!layout) return null;
   const needed = layoutExtent(layout);
   if (needed.widthMm > table.widthMm || needed.depthMm > table.depthMm) return null;
-  const copy = copyLayout(layout, table, ids);
-  return { name: entry.name, templateId: id, layout: alternateFirst(entry, copy) };
+  const copy = oneDefaultTrain(alternateFirst(entry, copyLayout(layout, table, ids)));
+  return { name: entry.name, templateId: id, layout: copy };
 }
 
-/**
- * Trains take each way round in turn where the first switch splits the loop. They
- * follow each other with safe running on, so taking turns never sends one into the
- * other.
- */
+/** The train takes each way round in turn where the first switch splits the loop. */
 function alternateFirst(entry: OfficialLayout, layout: Layout): Layout {
   const [first, ...rest] = layout.pieces;
   if (!entry.alternateFirst || !first) return layout;
-  return followEachOther({
-    ...layout,
-    pieces: [{ ...first, switchMode: 'alternate' }, ...rest],
-  });
+  return { ...layout, pieces: [{ ...first, switchMode: 'alternate' }, ...rest] };
 }
 
 /** Each layout is the same every time, and suggestions ask for them many times over. */

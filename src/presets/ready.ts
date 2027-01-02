@@ -3,7 +3,6 @@
 import { newId } from '../layout/ids';
 import type { Layout } from '../layout/types';
 import { buildOfficialLayout, officialCredit } from '../suggest/official';
-import { followEachOther } from '../suggest/follow';
 import { OFFICIAL_LAYOUTS, type OfficialLayout } from '../suggest/official-layouts';
 import type { OfficialCredit, UnlockAdd } from '../suggest/types';
 import { DESTINATION_LAYOUTS, PLAY_TABLE } from './destinations';
@@ -59,7 +58,7 @@ function readyOfficial(entry: OfficialLayout): ReadyOfficialLayout {
       );
       const built = buildOfficialLayout(id, pieces, PLAY_TABLE, { next: newId });
       if (!built) throw new Error(`Could not build ${name}`);
-      return followEachOther({ ...built.layout, name });
+      return { ...built.layout, name };
     },
   };
 }

@@ -233,11 +233,12 @@ describe('preset realism', () => {
     },
   );
 
-  it.each(READY_LAYOUTS)('$id runs every default train round two laps', (item) => {
+  it.each(READY_LAYOUTS)('$id starts with one train that runs two laps', (item) => {
     const layout = item.build();
+    expect(layout.trains).toHaveLength(1);
     const table = runLaps(layout, 2);
-    expect(table.trains).toHaveLength(layout.trains.length);
+    expect(table.trains).toHaveLength(1);
     expect(table.events).toEqual([]);
-    for (const train of table.trains) expect(train.motion).toBe('running');
+    expect(table.trains[0]!.motion).toBe('running');
   });
 });
