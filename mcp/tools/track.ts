@@ -23,7 +23,7 @@ export function registerTrackTools(server: ToolServer, store: WorkspaceStore): v
     {
       title: 'Set switch',
       description:
-        'Set a switch or turntable to an explicit state: main/diverge for curved switches and the 4-way turntable, left/right for a Y switch.',
+        'Set a switch or turntable to an explicit state: main/diverge for curved switches and the 4-way turntable, left/right for a Y switch, and main/left/right for the T-switch (main joins stem and main by the straight, left joins stem and diverge, right joins main and diverge).',
       inputSchema: z.object({
         pieceId: z.string(),
         state: z.enum(['main', 'diverge', 'left', 'right']),
@@ -126,7 +126,7 @@ export function registerTrackTools(server: ToolServer, store: WorkspaceStore): v
     {
       title: 'Toggle switch',
       description:
-        'Toggle a switch or turntable on the active layout. Curved switches flip main/diverge; Y switches flip left/right; the 4-way turntable flips east-west / north-south.',
+        'Toggle a switch or turntable on the active layout. Curved switches flip main/diverge; Y switches flip left/right; the T-switch goes main, left, right, then main again; the 4-way turntable flips east-west / north-south.',
       inputSchema: z.object({ pieceId: z.string() }),
     },
     async ({ pieceId }) => {

@@ -38,8 +38,7 @@ describe('catalog', () => {
       'station_track',
       'engine_shed_track',
       'adapter_lionel_2in',
-      'switch_t_left',
-      'switch_t_right',
+      'switch_t',
       'crossing_curved',
     ]) {
       expect(ids).toContain(id);
@@ -86,7 +85,7 @@ describe('catalog', () => {
   });
 
   it('keeps T-switch and curved-crossing connectors distinct', () => {
-    const tee = getPieceType('switch_t_left');
+    const tee = getPieceType('switch_t');
     expect(tee.connectors.find((item) => item.id === 'diverge')?.heading).toBeCloseTo(
       Math.PI / 2,
     );

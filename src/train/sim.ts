@@ -501,11 +501,11 @@ function applySwitchMotion(
   if (!piece?.geometry.switchable) {
     return maybeAlternate(layout, previousPieceId);
   }
-  const enteredFrom =
-    train.direction > 0
-      ? piece.geometry.routes.find((route) => route.id === train.routeId)?.from
-      : piece.geometry.routes.find((route) => route.id === train.routeId)?.to;
-  const sprung = enteredFrom ? trailingSwitchState(piece, enteredFrom) : null;
+  const route = piece.geometry.routes.find((item) => item.id === train.routeId);
+  const enteredFrom = train.direction > 0 ? route?.from : route?.to;
+  const sprung = enteredFrom
+    ? trailingSwitchState(piece, enteredFrom, train.routeId)
+    : null;
   let next = layout;
   if (sprung && piece.switchState !== sprung) {
     next = setSwitch(next, piece.id, sprung);

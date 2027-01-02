@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { z } from '../zod';
 import { tryGetPieceType } from '../catalog/catalog';
-import { CATALOG_REVISION, geometryFromTypeId } from '../catalog/geometry';
+import { CATALOG_REVISION, currentTypeId, geometryFromTypeId } from '../catalog/geometry';
 import {
   hadOldDeckEnds,
   oldBridgeGeometry,
@@ -12,6 +12,7 @@ import { defaultCollection, emptyCollection } from './collection';
 import { rebuildConnections, validateConnections } from './connections';
 import { newId } from './ids';
 import { detachOrphans } from './objects';
+import { upgradeTSwitchCollection, upgradeTSwitches } from './tswitchUpgrade';
 import { upgradeSawmills } from './upgrade';
 import type {
   Collection,
@@ -330,8 +331,13 @@ function migrateV1(raw: Record<string, unknown>): WorkspaceDocument {
         console.warn(`Skipping unknown v1 collection type ${item.typeId}`);
         continue;
       }
-      const product = collection.products.find((entry) => entry.typeId === item.typeId);
-      if (product) product.quantity = Math.floor(item.quantity);
+      // Both hands of the first T-switch count as the one T-switch there is now.
+      const typeId = currentTypeId(item.typeId);
+      const product = collection.products.find((entry) => entry.typeId === typeId);
+      if (product) {
+        const before = typeId === item.typeId ? 0 : product.quantity;
+        product.quantity = before + Math.floor(item.quantity);
+      }
     }
   }
 
@@ -399,7 +405,10 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
   const parsed = result.data;
   const layoutIds = new Set<string>();
   const ids = new Set<string>();
-  const productIds = new Set(parsed.collection.products.map((product) => product.id));
+  const { collection, renamed } = upgradeTSwitchCollection(
+    parsed.collection as Collection,
+  );
+  const productIds = new Set(collection.products.map((product) => product.id));
   for (const layout of parsed.layouts) {
     if (layoutIds.has(layout.id)) {
       throw new Error('Two layouts have the same identifier.');
@@ -416,14 +425,19 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
         throw new Error(`A piece has an unknown track type "${piece.typeId}".`);
       }
       if (!piece.geometry) throw new Error('A piece is missing its track shape.');
-      if (piece.productId && !productIds.has(piece.productId)) {
+      if (
+        piece.productId &&
+        !productIds.has(renamed.get(piece.productId) ?? piece.productId)
+      ) {
         throw new Error(
           `A piece in the layout "${layout.name}" refers to a product that is not in the collection.`,
         );
       }
     }
   }
-  const layouts = (parsed.layouts as Layout[]).map(upgradeSawmills);
+  const layouts = (parsed.layouts as Layout[]).map((layout) =>
+    upgradeTSwitches(upgradeSawmills(layout), renamed),
+  );
   for (const layout of layouts) {
     const errors = validateConnections(layout);
     if (errors.length > 0) {
@@ -436,6 +450,7 @@ export function parseWorkspace(raw: unknown, byteLength?: number): WorkspaceDocu
   const workspace = parsed as WorkspaceDocument;
   return {
     ...workspace,
+    collection,
     layouts: layouts.map((layout) => upgradeLiftingBridges(detachOrphans(layout))),
   };
 }
