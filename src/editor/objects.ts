@@ -4,6 +4,7 @@ import { replaceActiveLayout } from '../layout/document';
 import {
   clampToTable,
   duplicateObject,
+  faceLoaderToTrack,
   moveObject,
   placeObject,
   removeObject,
@@ -20,7 +21,9 @@ import type { EditorRuntime } from './runtime';
 export function placeObjectAt(app: EditorRuntime, x: number, y: number): boolean {
   if (!app.placingObjectId) return false;
   try {
-    const next = placeObject(app.layout(), app.placingObjectId, x, y);
+    const placed = placeObject(app.layout(), app.placingObjectId, x, y);
+    // Only a new loader turns to the track; one the user turns later stays as set.
+    const next = faceLoaderToTrack(placed, placed.objects.at(-1)!.id);
     app.pushUndo();
     app.selectedId = next.objects.at(-1)!.id;
     void app.commit(replaceActiveLayout(app.workspace, next));
