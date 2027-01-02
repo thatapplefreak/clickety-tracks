@@ -5,6 +5,7 @@ import { replaceActiveLayout } from '../layout/document';
 import { PathHistory } from '../train/follower';
 import { hitWreck, rerailTrain } from '../train/wreck';
 import { isPressable, isTypingTarget } from './dom';
+import { dismissOnBackdrop } from '../ui/dialogs';
 import { shortcutFor, type ShortcutId } from '../ui/shortcuts';
 import {
   isDrag,
@@ -309,7 +310,10 @@ export function bindInput(app: EditorRuntime): void {
     if (shortcut === 'help') {
       event.preventDefault();
       if (help?.open) help.close();
-      else if (!app.root.querySelector('dialog[open]')) help?.showModal();
+      else if (help && !app.root.querySelector('dialog[open]')) {
+        dismissOnBackdrop(help);
+        help.showModal();
+      }
       return;
     }
     // A dialog covers the table, so its keys must not edit what is behind it.
