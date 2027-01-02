@@ -545,13 +545,13 @@
       "maker": "BRIO",
       "name": "T-Switch",
       "itemNumber": "33463",
-      "typeId": "switch_t_left",
+      "typeId": "switch_t",
       "wikiUrl": "https://woodenrailway.info/track/brio-track-guide",
-      "aliases": ["T switch", "T-Switch track", "tee switch"],
+      "aliases": ["T switch", "T-Switch track", "tee switch", "3-way switch"],
       "measured": {
         "lengthMm": 216,
         "radiusMm": 108,
-        "notes": "Inner curve radius about 88 mm."
+        "notes": "Inner curve radius about 88 mm. A curve from each end of the straight meets at the branch end."
       }
     },
     {
@@ -2156,7 +2156,7 @@
           "productId": "brio.33464"
         },
         {
-          "typeId": "switch_t_left",
+          "typeId": "switch_t",
           "quantity": 1,
           "productId": "brio.33463"
         },
@@ -2654,7 +2654,7 @@
       "wikiUrl": "https://www.ebay.com/itm/372969171719",
       "pieces": [
         {
-          "typeId": "switch_t_left",
+          "typeId": "switch_t",
           "quantity": 6
         }
       ],

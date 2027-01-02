@@ -1,6 +1,6 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import { geometryOf, isYSwitch } from '../catalog/geometry';
+import { geometryOf, isTSwitch, isYSwitch } from '../catalog/geometry';
 import type { RouteDef } from '../catalog/types';
 import { reverseSegments, routeLength } from '../geometry/paths';
 import { transformSegments } from '../geometry/pose';
@@ -35,8 +35,28 @@ export function routesForTravel(
   }
 
   const state = piece.switchState ?? type.defaultSwitch;
+  if (isTSwitch(type.typeId)) {
+    const chosen = tSwitchRoute(matches, state);
+    return chosen ? [chosen] : [];
+  }
   return matches.filter(({ route, reversed }) =>
     switchAllows(type.typeId, state, route, reversed, fromConnectorId),
+  );
+}
+
+/**
+ * A T-switch joins two of its three ends at a time. A train at one of them leaves by the
+ * other. A train at the third end is sprung through: along the straight from the stem or
+ * the main end, or round the curve to the stem from the branch end.
+ */
+function tSwitchRoute(
+  matches: { route: RouteDef; reversed: boolean }[],
+  state: SwitchState | undefined,
+): { route: RouteDef; reversed: boolean } | undefined {
+  return (
+    matches.find(({ route }) => route.via === state) ??
+    matches.find(({ route }) => route.via === 'main') ??
+    matches.find(({ route }) => route.via === 'left')
   );
 }
 
@@ -70,12 +90,24 @@ export function chooseRoute(
   return options[0] ?? null;
 }
 
-/** Trailing entry connector for a switch branch, or null on a facing move. */
+/**
+ * The state a switch springs to when a train enters it by a trailing move, or null on a
+ * facing move. A T-switch is left set for the two ends the train runs between, taken
+ * from `routeId` when it is given.
+ */
 export function trailingSwitchState(
   piece: PlacedPiece,
   fromConnectorId: string,
+  routeId?: string,
 ): PlacedPiece['switchState'] | null {
   if (!piece.geometry.switchable) return null;
+  if (isTSwitch(piece.typeId)) {
+    const route = routeId
+      ? geometryOf(piece).routes.find(({ id }) => id === routeId)
+      : chooseRoute(piece, fromConnectorId)?.route;
+    const via = route?.via;
+    return via === 'main' || via === 'left' || via === 'right' ? via : null;
+  }
   if (fromConnectorId === 'stem') return null;
   if (isYSwitch(piece.typeId)) {
     return fromConnectorId === 'right' ? 'right' : 'left';
@@ -83,25 +115,41 @@ export function trailingSwitchState(
   return fromConnectorId === 'diverge' ? 'diverge' : 'main';
 }
 
-export function nextAlternateState(piece: PlacedPiece): PlacedPiece['switchState'] {
+export function nextAlternateState(piece: PlacedPiece): SwitchState {
+  if (isTSwitch(piece.typeId)) return nextTSwitchState(piece.switchState);
   if (isYSwitch(piece.typeId)) {
     return piece.switchState === 'right' ? 'left' : 'right';
   }
   return piece.switchState === 'diverge' ? 'main' : 'diverge';
 }
 
-/** Branches a train entering here can be sent down; empty unless this is a facing switch. */
+/** T-switch states in turn: the straight, the stem's curve, then the main end's curve. */
+export function nextTSwitchState(state: SwitchState | undefined): SwitchState {
+  if (state === 'left') return 'right';
+  if (state === 'right') return 'main';
+  return 'left';
+}
+
+/**
+ * Branches a train entering here can be sent down; empty unless this is a facing switch.
+ * Routes count in either direction, so every end of a T-switch has two.
+ */
 export function facingBranches(
   piece: PlacedPiece,
   fromConnectorId: string,
 ): { state: SwitchState; exitConnectorId: string }[] {
   const type = geometryOf(piece);
   if (!type.switchable) return [];
-  const branches = type.routes.flatMap((route) =>
-    route.from === fromConnectorId && route.via !== 'through'
-      ? [{ state: route.via, exitConnectorId: route.to }]
-      : [],
-  );
+  const branches = type.routes.flatMap((route) => {
+    if (route.via === 'through') return [];
+    if (route.from === fromConnectorId) {
+      return [{ state: route.via, exitConnectorId: route.to }];
+    }
+    if (route.to === fromConnectorId) {
+      return [{ state: route.via, exitConnectorId: route.from }];
+    }
+    return [];
+  });
   return branches.length > 1 ? branches : [];
 }
 

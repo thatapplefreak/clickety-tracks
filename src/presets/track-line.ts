@@ -16,6 +16,8 @@ interface StepDef {
   right?: boolean;
   /** Go down the ramp instead of up. */
   down?: boolean;
+  /** Lay the piece turned over, such as a T-switch with its branch on the other side. */
+  flip?: boolean;
 }
 
 /** One piece of track for each short name. Curves and switches turn as the train sees it. */
@@ -54,12 +56,13 @@ const STEPS = {
   buffer: { typeId: 'buffer_40_male', enter: 'a' },
   'split left': { typeId: 'switch_left', enter: 'stem', exit: 'main' },
   'small split left': { typeId: 'switch_left_short', enter: 'stem', exit: 'main' },
-  'T split left': { typeId: 'switch_t_left', enter: 'stem', exit: 'main' },
+  'T split left': { typeId: 'switch_t', enter: 'stem', exit: 'main' },
   'Y split': { typeId: 'switch_y', enter: 'stem', exit: 'left' },
   // Going the other way through a switch, the branch on the left is a right-hand one.
   'merge from left': { typeId: 'switch_right', enter: 'main', exit: 'stem' },
   'small merge from left': { typeId: 'switch_right_short', enter: 'main', exit: 'stem' },
-  'T merge from left': { typeId: 'switch_t_right', enter: 'main', exit: 'stem' },
+  // The T-switch has one hand, so it is turned over to have its branch on this side.
+  'T merge from left': { typeId: 'switch_t', enter: 'main', exit: 'stem', flip: true },
   // With sockets on its branches, a switch joins two tracks without an adapter.
   'join from left': { typeId: 'switch_right_sockets', enter: 'main', exit: 'stem' },
   'small join from left': {
@@ -118,11 +121,12 @@ export class TrackLine {
       }
       const reversed = enter !== ends[0];
       const turned = def.right ?? def.down ?? false;
+      const over = isTurnable(def) && reversed ? !turned : turned;
       const moving = makePlacedPiece(def.typeId, {
         x: 0,
         y: 0,
         id: `${this.idPrefix}_p${this.pieces.length + 1}`,
-        flipped: isTurnable(def) && reversed ? !turned : turned,
+        flipped: def.flip ? !over : over,
       });
       const piece = last
         ? { ...moving, ...poseToMate(moving, enter, this.connector(last)) }

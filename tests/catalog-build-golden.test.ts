@@ -6,9 +6,9 @@ import { buildPieceTypes } from '../src/catalog/build';
 
 test('the complete catalog matches the pre-split output byte for byte', () => {
   const pieces = buildPieceTypes();
-  expect(pieces).toHaveLength(70);
+  expect(pieces).toHaveLength(71);
   // Hash the entire array without sorting or filtering any fields.
   expect(createHash('sha256').update(JSON.stringify(pieces)).digest('hex')).toBe(
-    '4be6602bcbf96fa5ae0c237aa01e489040eca6a9ceac9a254f420c0ef4fbb3ad',
+    'fd6734db82559439c933a1b912ab76f62ecd51cd4a7cb3bed213862604c701c3',
   );
 });

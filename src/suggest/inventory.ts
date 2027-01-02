@@ -1,6 +1,7 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
 import { tryGetPieceType } from '../catalog/catalog';
+import { currentTypeId } from '../catalog/geometry';
 import type { Collection } from '../layout/types';
 import type { CollectionInput, Inventory } from './types';
 
@@ -83,7 +84,8 @@ export function totalPieces(inventory: Inventory): number {
   return Object.values(inventory).reduce((sum, quantity) => sum + quantity, 0);
 }
 
-function addCount(inventory: Inventory, typeId: string, quantity: number): void {
+function addCount(inventory: Inventory, oldTypeId: string, quantity: number): void {
+  const typeId = currentTypeId(oldTypeId);
   if (!tryGetPieceType(typeId)) return;
   if (!Number.isFinite(quantity) || quantity <= 0) return;
   inventory[typeId] = countOf(inventory, typeId) + Math.floor(quantity);

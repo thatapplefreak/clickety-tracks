@@ -86,10 +86,79 @@ export function makeCurvedSwitch(
 }
 
 /**
- * T-switch: 216 mm straight with a 90° curve. Source: woodenrailway.info
- * track T, inner radius about 88 mm.
+ * BRIO T-switch (33463): a 216 mm straight with a 90° curve from each end to one branch
+ * end in the middle, so a train can go between any two of its three ends. Source:
+ * woodenrailway.info track T, inner radius about 88 mm. The ends follow a photo of the
+ * loose toy: sockets on the stem and the branch, a peg on the far end of the straight.
+ *
+ * Its states name the two ends that are joined: `main` is the straight, `left` the curve
+ * from the stem and `right` the curve from the main end.
  */
-export function makeTSwitch(side: 'left' | 'right'): PieceType {
+export function makeTSwitch(): PieceType {
+  const half = T_SWITCH_LENGTH_MM / 2;
+  const radius = T_SWITCH_CENTERLINE_RADIUS_MM;
+  return {
+    id: 'switch_t',
+    name: 'T-Switch',
+    shortName: 'T-switch',
+    aka: '216 mm / 3-way',
+    category: 'switch',
+    connectors: [
+      connectorEnd('stem', -half, 0, Math.PI, 'female'),
+      connectorEnd('main', half, 0, 0, 'male'),
+      connectorEnd('diverge', 0, radius, Math.PI / 2, 'female'),
+    ],
+    routes: [
+      {
+        id: 'main',
+        from: 'stem',
+        to: 'main',
+        via: 'main',
+        segments: [{ kind: 'line', x1: -half, y1: 0, x2: half, y2: 0 }],
+      },
+      {
+        id: 'left',
+        from: 'stem',
+        to: 'diverge',
+        via: 'left',
+        segments: [
+          {
+            kind: 'arc',
+            cx: -half,
+            cy: radius,
+            radius,
+            startAngle: -Math.PI / 2,
+            sweep: Math.PI / 2,
+          },
+        ],
+      },
+      {
+        id: 'right',
+        from: 'main',
+        to: 'diverge',
+        via: 'right',
+        segments: [
+          {
+            kind: 'arc',
+            cx: half,
+            cy: radius,
+            radius,
+            startAngle: -Math.PI / 2,
+            sweep: -Math.PI / 2,
+          },
+        ],
+      },
+    ],
+    switchable: true,
+    defaultSwitch: 'main',
+  };
+}
+
+/**
+ * The first T-switches: a straight with one 90° curve, in a left and a right hand. Kept
+ * retired so old files still read; loading turns them into `switch_t`.
+ */
+export function makeOldTSwitch(side: 'left' | 'right'): PieceType {
   const length = T_SWITCH_LENGTH_MM;
   const half = length / 2;
   const radius = T_SWITCH_CENTERLINE_RADIUS_MM;
@@ -145,6 +214,7 @@ export function makeTSwitch(side: 'left' | 'right'): PieceType {
     ],
     switchable: true,
     defaultSwitch: 'main',
+    retired: true,
   };
 }
 
