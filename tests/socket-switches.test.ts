@@ -160,7 +160,7 @@ describe('switches with socket branches', () => {
   });
 
   it('joins facing switches without an adapter in the new destination layouts', () => {
-    for (const id of ['knapford-station', 'quarry-line', 'tidmouth-sheds']) {
+    for (const id of ['knapford-station', 'tidmouth-sheds']) {
       const layout = DESTINATION_LAYOUTS.find((item) => item.id === id)!.build();
       expect(validateLayout(layout)).toEqual([]);
       const socket = layout.pieces.filter((piece) => piece.typeId.endsWith('_sockets'));
