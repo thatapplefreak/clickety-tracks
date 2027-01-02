@@ -96,6 +96,8 @@ export interface TrackView3DEditor {
   /** Stop placing a piece or object. False when none is being placed. */
   stopPlacing(): boolean;
   rerailAt(x: number, y: number): boolean;
+  /** The user turned, panned or zoomed the view. Fitting the layout does not count. */
+  viewMoved?(): void;
 }
 
 export interface TrackView3DState {
@@ -158,6 +160,8 @@ export class TrackView3D {
   /** Where the orbit target may go. Set with the other limits of the view. */
   private bounds = new THREE.Box3();
   private fittedLayoutId: string | null = null;
+  /** The camera is being fitted to the layout, which is not the user's move. */
+  private fitting = false;
   private size = { width: 0, height: 0 };
   private impacts = new Map<string, ImpactMemory>();
   private readonly ghostMaterials = {
@@ -214,6 +218,7 @@ export class TrackView3D {
       this.trainRoot,
     );
     this.sun = addSceneLights(this.scene);
+    this.watchUserMoves();
     this.bindEditor();
     // A restored context starts with an empty shadow map.
     canvas.addEventListener('webglcontextrestored', () => this.redrawShadows(), {
@@ -260,7 +265,9 @@ export class TrackView3D {
     this.setLimits(frame);
     this.camera.position.copy(frame.fit.position);
     this.controls.target.copy(clampTarget(frame.fit.target, frame.bounds));
+    this.fitting = true;
     this.controls.update();
+    this.fitting = false;
     this.fit = {
       position: this.camera.position.clone(),
       target: this.controls.target.clone(),
@@ -476,6 +483,34 @@ export class TrackView3D {
       speedMmS: 90,
       heading: origin.heading,
       kind: train.motion === 'crashing' ? 'crash' : 'derail',
+    });
+  }
+
+  /**
+   * The orbit controls mark each press, wheel turn or key with `start` and `end`. Only a
+   * camera change between the two is the user's doing: fits and clamps come outside.
+   */
+  private watchUserMoves(): void {
+    const editor = this.editor;
+    if (!editor?.viewMoved) return;
+    let active = false;
+    const start = (): void => {
+      active = true;
+    };
+    const end = (): void => {
+      active = false;
+    };
+    const change = (): void => {
+      if (active && !this.fitting && this.controls.enabled && !this.dragging)
+        editor.viewMoved?.();
+    };
+    this.controls.addEventListener('start', start);
+    this.controls.addEventListener('end', end);
+    this.controls.addEventListener('change', change);
+    this.listeners.signal.addEventListener('abort', () => {
+      this.controls.removeEventListener('start', start);
+      this.controls.removeEventListener('end', end);
+      this.controls.removeEventListener('change', change);
     });
   }
 

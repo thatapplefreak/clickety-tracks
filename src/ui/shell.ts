@@ -22,6 +22,7 @@ import { visiblePanels, type UiPrefs } from './prefs';
 import { watchRoom } from './room';
 import { shortfallWarning } from './shortfall';
 import { ToastHost } from './toasts';
+import { HintBubble } from './hint-bubble';
 import { PASTE_EXAMPLE } from './collection-model';
 import { GOAL_SLIDERS, defaultGoals } from './suggest-view';
 import { type EditorIssue } from './validation';
@@ -107,6 +108,8 @@ export interface EditorDom {
   prompt: (title: string, label: string, value: string) => Promise<string | null>;
   setPaletteQuery: (query: Partial<PaletteQuery>) => void;
   getPaletteQuery: () => PaletteQuery;
+  /** The user panned or zoomed the table, so the navigation hint is no longer needed. */
+  viewMovedByUser: () => void;
 }
 
 const HINT_2D =
@@ -330,7 +333,16 @@ export function mountShell(root: HTMLElement): EditorDom {
   const compactHint = el('span', { class: 'compact-hint' });
   doneButton.setAttribute('aria-label', 'Done placing');
   doneButton.replaceChildren('Done', el('span', {}, ' placing'));
-  hintBar.append(hint, compactHint, doneButton);
+  const hintView = { showHints: true, placing: false, view3d: false };
+  const hintBubble = new HintBubble(() => {
+    const focused = document.activeElement === hintBubble.close;
+    syncHint();
+    // The button is gone now, so keyboard focus moves to the table.
+    if (focused) (hintView.view3d ? canvas3d : canvas).focus();
+  });
+  const hintPair = el('div', { class: 'hint-bubble' });
+  hintPair.append(hint, hintBubble.close);
+  hintBar.append(hintPair, compactHint, doneButton);
   const dock = el('div', {
     class: 'train-dock',
     role: 'group',
@@ -434,6 +446,10 @@ export function mountShell(root: HTMLElement): EditorDom {
   );
   const motion = el('input', { type: 'checkbox', 'data-reduced-motion': '' });
   const hints = el('input', { type: 'checkbox', 'data-show-hints': '' });
+  // Turning hints on in the settings shows the navigation hint again, even if closed.
+  hints.addEventListener('change', () => {
+    if (hints.checked) hintBubble.restore();
+  });
   settings.append(
     labeled('Theme', themeSelect),
     checkLabel('Reduce motion', motion),
@@ -609,6 +625,16 @@ export function mountShell(root: HTMLElement): EditorDom {
 
   const toast = new ToastHost(toastRoot);
 
+  /** The navigation hint shows until dismissed. What is being placed always shows. */
+  function syncHint(): void {
+    const { showHints, placing } = hintView;
+    const shown = showHints && (placing || !hintBubble.dismissed);
+    hint.classList.toggle('hidden', !shown);
+    hintBubble.close.classList.toggle('hidden', !shown || placing);
+    hintPair.classList.toggle('closable', shown && !placing);
+    hints.checked = showHints && !hintBubble.dismissed;
+  }
+
   function render(state: ShellState): void {
     renderLayouts(layoutSelect, state.workspace);
     renderPalette(palette, state);
@@ -649,7 +675,10 @@ export function mountShell(root: HTMLElement): EditorDom {
       'hidden',
       state.layout.pieces.length > 0 || placing || state.view3d,
     );
-    hint.classList.toggle('hidden', !state.prefs.showHints);
+    hintView.showHints = state.prefs.showHints;
+    hintView.placing = placing;
+    hintView.view3d = state.view3d;
+    syncHint();
     const name = placingName(state);
     compactHint.textContent = name ? `Placing ${name}` : '';
     hint.textContent = name
@@ -674,7 +703,6 @@ export function mountShell(root: HTMLElement): EditorDom {
     if (redoBtn) redoBtn.disabled = !state.canRedo;
     themeSelect.value = state.prefs.theme;
     motion.checked = state.prefs.reducedMotion;
-    hints.checked = state.prefs.showHints;
     ownedBox.checked = state.palette.ownedOnly;
     if (document.activeElement !== searchInput) {
       searchInput.value = state.palette.search;
@@ -729,5 +757,6 @@ export function mountShell(root: HTMLElement): EditorDom {
       paletteQuery = { ...paletteQuery, ...query };
     },
     getPaletteQuery: () => paletteQuery,
+    viewMovedByUser: () => hintBubble.dismiss(),
   };
 }
