@@ -5,10 +5,21 @@
  * breakpoint can know. These measure it, and the stylesheet uses the result.
  */
 
-/** Lay the More menu out as plain toolbar buttons only when they all fit. */
+/**
+ * Lay the More menu out as plain toolbar buttons only when they all fit. When even the
+ * folded menu leaves too little room, mark the toolbar compact, so that the buttons
+ * that have icons show only their icons, and crowded if that is still not enough, so
+ * that it wraps onto a second row as it does in narrower windows.
+ */
 export function fitToolbar(topbar: HTMLElement): void {
+  const fits = (): boolean => topbar.scrollWidth <= topbar.clientWidth;
+  topbar.classList.remove('compact', 'crowded');
   topbar.classList.add('roomy');
-  topbar.classList.toggle('roomy', topbar.scrollWidth <= topbar.clientWidth);
+  if (fits()) return;
+  topbar.classList.remove('roomy');
+  if (fits()) return;
+  topbar.classList.add('compact');
+  topbar.classList.toggle('crowded', !fits());
 }
 
 /** Publish the table's height, and the part of it that the train controls take up. */

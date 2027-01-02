@@ -191,6 +191,14 @@ export class EditorRuntime {
     });
   }
 
+  /** Show or hide the way each switch is set, and remember it. */
+  setSwitchDirections(show: boolean): void {
+    if (show === this.prefs.showSwitchDirections) return;
+    this.prefs = { ...this.prefs, showSwitchDirections: show };
+    this.persistPrefs();
+    this.drawUi();
+  }
+
   persistPrefs(): void {
     savePrefs(this.prefs);
     applyTheme(this.prefs.theme, this.prefs.reducedMotion);
@@ -538,10 +546,12 @@ export class EditorRuntime {
         ),
         liftShare: this.lifts.share,
         sawmills: this.sawmills,
+        switchDirections: this.prefs.showSwitchDirections,
       });
     } else {
       this.scene.liftShare = this.lifts.share;
       this.scene.sawmills = this.sawmills;
+      this.scene.showSwitchDirections = this.prefs.showSwitchDirections;
       this.scene.render(this.layout(), this.selectedIds, this.ghost, this.snapOk, drawn);
       drawIssueOverlay(
         this.ui.overlay,
