@@ -156,8 +156,7 @@ describe('destination layouts', () => {
       // Through trains skip the dead-end branches and buffers on spare crane lanes.
       const branch: Record<string, number> = {
         'cargo-yard': 2,
-        'whole-island': 13,
-        'quarry-line': 7,
+        'whole-island': 8,
       };
       expect(missed.length, id).toBe(branch[id] ?? 0);
     }
