@@ -61,6 +61,13 @@ export function bindToolbar(app: EditorRuntime): void {
       app.drawUi();
       return;
     }
+    if (
+      input instanceof HTMLInputElement &&
+      input.dataset.showSwitchDirections !== undefined
+    ) {
+      app.setSwitchDirections(input.checked);
+      return;
+    }
     if (input instanceof HTMLInputElement && input.dataset.productQty) {
       try {
         const row = catalogProductRow(input.dataset.productQty, Number(input.value));

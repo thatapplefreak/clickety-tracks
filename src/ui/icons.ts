@@ -10,6 +10,8 @@ const PATHS = {
   chevron: 'm6 8 4 4 4-4',
   more: 'M4 10h.01M10 10h.01M16 10h.01',
   train: 'M3 13V6h6v3h7v4zM6 16h.01M13 16h.01M13 9V5',
+  /** A track that forks, with an arrow on the branch it is set for. */
+  route: 'M7 18v-6L4 4m3 8 7-7m0 0h-4.5M14 5v4.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

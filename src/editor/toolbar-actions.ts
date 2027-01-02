@@ -356,6 +356,10 @@ const TOOLBAR_ACTIONS: ReadonlyMap<string, ToolbarAction> = new Map<
   ['reload-mcp', (app) => app.reloadMcpFile()],
   ['view3d', (app) => app.setView(true)],
   ['view2d', (app) => app.setView(false)],
+  [
+    'toggle-switch-directions',
+    (app) => app.setSwitchDirections(!app.prefs.showSwitchDirections),
+  ],
   ['play', togglePlay],
   ['rerail', rerailAllTrains],
   ['add-train', addTrainAction],

@@ -27,6 +27,7 @@ import type { Layout, PlacedPiece } from '../layout/types';
 import { OBJECT_LIFT_MM } from './pick';
 import { consistPoses, type PathHistory } from '../train/follower';
 import { fitView } from './fit';
+import { SwitchDirectionLayer } from '../ui/switch-overlay';
 import { drawLiftSpan } from './lift-span';
 import { drawSawmill } from './sawmill-plan';
 import { drawSignal } from './signal-plan';
@@ -80,6 +81,10 @@ const SURFACES = {
   dusk: { floor: 0x1f1813, table: 0x463a2f, grid: 0x54473a, edge: 0x8a735c },
 };
 
+function planTheme(): 'warm' | 'dusk' {
+  return document.documentElement.dataset.theme === 'dusk' ? 'dusk' : 'warm';
+}
+
 export class TrackScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly camera: THREE.OrthographicCamera;
@@ -89,6 +94,8 @@ export class TrackScene {
   private readonly sawmillRoot = new THREE.Group();
   private readonly trainRoot = new THREE.Group();
   private readonly ghostRoot = new THREE.Group();
+  /** Which way each switch is set, drawn over the track when turned on. */
+  private readonly switchDirections = new SwitchDirectionLayer();
   private readonly pieceGroups = new Map<string, THREE.Group>();
   private grid: THREE.LineSegments | null = null;
   private viewHeight = 900;
@@ -102,6 +109,8 @@ export class TrackScene {
   /** How far up a lifting bridge, or round from go to stop a signal, is, 0 to 1. */
   liftShare: (piece: PlacedPiece) => number = (piece) =>
     isRaised(piece) || isSignalStop(piece) ? 1 : 0;
+  /** Draw the way each switch is set over the track. */
+  showSwitchDirections = false;
   /** Pixels at the bottom of the canvas that the train controls cover. */
   coveredPx: () => number = () => 0;
   /** Canvas size at the last fit. Null once the view has been panned or zoomed. */
@@ -116,6 +125,7 @@ export class TrackScene {
     this.ghostRoot.position.z = GHOST_LIFT;
     this.scene.add(
       this.trackRoot,
+      this.switchDirections.root,
       this.liftRoot,
       this.sawmillRoot,
       this.trainRoot,
@@ -123,6 +133,11 @@ export class TrackScene {
     );
     this.scene.add(new THREE.AmbientLight(0xffffff, 1));
     this.resize();
+  }
+
+  /** The route each switch shows while switch directions are on, by piece id. */
+  shownSwitchRoutes(): Record<string, string | null> {
+    return this.switchDirections.shownRoutes();
   }
 
   resize(): void {
@@ -226,6 +241,7 @@ export class TrackScene {
     this.syncTrack(layout, selectedIds);
     this.syncLifts(layout, selectedIds);
     this.syncSawmills(layout);
+    this.switchDirections.sync(layout, planTheme(), this.showSwitchDirections);
     this.clear(this.ghostRoot);
     this.clear(this.trainRoot);
     if (ghost) this.drawPiece(this.ghostRoot, ghost, snapOk, true);
@@ -302,7 +318,7 @@ export class TrackScene {
           `${item.id}:${item.name}:${item.x}:${item.y}:${item.z}:${item.rotation}`,
       )
       .join('|');
-    const theme = document.documentElement.dataset.theme === 'dusk' ? 'dusk' : 'warm';
+    const theme = planTheme();
     const key = `${theme}:${layout.table.widthMm}x${layout.table.depthMm}:${layout.id}:${selectedIds.join()}:${poseHash}:${layout.connections.length}:${objects}`;
     if (key === this.lastTrackKey) return;
     this.lastTrackKey = key;
