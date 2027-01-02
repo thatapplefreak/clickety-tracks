@@ -24,9 +24,11 @@ export interface Silhouette2d {
  * One real wooden railway vehicle, modelled for the table in 40 mm wooden railway
  * scale. Vehicles are added in the `batch-N.ts` files and listed by `registry.ts`.
  *
- * A batch file may import only `./types`, `./parts` and `../paint` (and types from
- * elsewhere). `./parts` draws nothing until the 3D view has loaded, which keeps the 3D
- * code out of the page's first load; `buildParts` is only ever called by the 3D view.
+ * A batch file may import only `./types`, `./parts`, `./families` and `../paint` (and
+ * types from elsewhere). `./parts` and `./families` draw nothing until the 3D view has
+ * loaded, which keeps the 3D code out of the page's first load; `buildParts` is only
+ * ever called by the 3D view. Vehicles of one shape are drawn from a family in
+ * `./families`, in their own paint and with their own details.
  */
 export interface CatalogVehicle {
   /** Stable id, kebab or snake case, matching the collection manifest: `james_engine`. */

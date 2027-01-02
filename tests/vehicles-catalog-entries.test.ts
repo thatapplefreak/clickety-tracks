@@ -23,8 +23,17 @@ describe('collection catalog entries', () => {
     expect(Object.keys(VEHICLE_BATCHES).map(Number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
-  it('keeps the 3D view out of the batch files', () => {
-    for (const name of readdirSync(new URL('../src/vehicles/', import.meta.url))) {
+  it('keeps the 3D view out of the batch files and the shape families', () => {
+    const names = [
+      ...readdirSync(new URL('../src/vehicles/', import.meta.url)).filter((name) =>
+        name.endsWith('.ts'),
+      ),
+      ...readdirSync(new URL('../src/vehicles/families/', import.meta.url)).map(
+        (name) => `families/${name}`,
+      ),
+    ];
+    expect(names).toContain('families/index.ts');
+    for (const name of names) {
       const source = readFileSync(
         new URL(`../src/vehicles/${name}`, import.meta.url),
         'utf8',

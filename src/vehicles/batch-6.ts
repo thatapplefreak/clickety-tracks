@@ -1,24 +1,9 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import {
-  ball,
-  block,
-  dowel,
-  hexToColor,
-  MAGNET,
-  QUARTER,
-  turned,
-  type Part,
-} from './parts';
+import { ball, block, dowel, hexToColor, type Part } from './parts';
+import { barrelCar, crateCar, logCar, tanker, wagonGear } from './families';
 import type { CatalogVehicle } from './types';
 
-const CHASSIS_BLACK = 0x1d1f23;
-const WHEEL_BLACK = 0x1b1d20;
-const WHEEL_DISH = 0x131518;
-const WHEEL_HUB = 0x282b30;
-const RIVET_METAL = 0x9aa1a8;
-const CRATE_MAGNET = 0x202226;
-const CRATE_MAGNET_CORE = 0x121416;
 const GRAIN_YELLOW = 0xf0be1c;
 const GRAIN_YELLOW_LIGHT = 0xfbd848;
 const GRAIN_YELLOW_SHADE = 0xd69f12;
@@ -30,143 +15,6 @@ const CRATE_WOOD = 0xdeb47a;
 const CRATE_TRIM = 0xa87646;
 const CRATE_YELLOW = 0xf0c834;
 
-interface GearOptions {
-  chassisLength?: number;
-  chassisHeight?: number;
-  chassisWidth?: number;
-  chassisY?: number;
-  wheelRadius?: number;
-  magnetY?: number;
-}
-
-/**
- * Learning Curve wooden-railway running gear: black chassis block, black spoked-look
- * wheels with dark center hubs, black magnet collars, and silver round magnets reaching
- * `±length / 2`.
- */
-function woodenCarGear(
-  length: number,
-  axles: readonly number[],
-  options: GearOptions = {},
-): Part[] {
-  const wheelR = options.wheelRadius ?? 6;
-  const chassisLength = options.chassisLength ?? length - 12;
-  const chassisHeight = options.chassisHeight ?? 6.8;
-  const chassisWidth = options.chassisWidth ?? 22;
-  const chassisY = options.chassisY ?? wheelR + 2.8;
-  const magnetY = options.magnetY ?? wheelR + 2.8;
-
-  const parts: Part[] = [
-    block([chassisLength, chassisHeight, chassisWidth], CHASSIS_BLACK, { y: chassisY }, 0.9),
-  ];
-
-  for (const side of [-1, 1] as const) {
-    parts.push(
-      turned(4.4, 3.6, CHASSIS_BLACK, { rz: QUARTER, x: side * (length / 2 - 3.2), y: magnetY }, 16),
-      turned(4.1, 2.2, MAGNET, { rz: QUARTER, x: side * (length / 2 - 1.1), y: magnetY }, 16),
-    );
-    for (const x of axles) {
-      parts.push(
-        turned(wheelR, 4.0, WHEEL_BLACK, { rx: QUARTER, x, y: wheelR, z: side * 13.0 }, 20),
-        turned(wheelR * 0.72, 0.5, WHEEL_DISH, { rx: QUARTER, x, y: wheelR, z: side * 14.85 }, 16),
-        turned(2.2, 1.4, WHEEL_HUB, { rx: QUARTER, x, y: wheelR, z: side * 15.2 }, 12),
-      );
-    }
-  }
-  return parts;
-}
-
-/**
- * Closed-ended 8-wheel wooden log car with a hollowed-out rectangular trough and
- * horizontal fluted molding along both long sides (Henry's Forest & Sawmill Log Cars).
- */
-function flutedLogCarParts(color: number): Part[] {
-  const length = 78;
-  const bodyLen = 70;
-  const parts: Part[] = [
-    ...woodenCarGear(length, [-25.5, -8.5, 8.5, 25.5], {
-      chassisLength: 66,
-      chassisHeight: 6.6,
-      chassisWidth: 23,
-      chassisY: 9.0,
-      magnetY: 8.6,
-    }),
-    // Solid trough base forming the recessed log bed floor at y = 17.6
-    block([bodyLen, 5.4, 30.0], color, { y: 14.9 }, 0.8),
-  ];
-
-  // Closed end walls and smooth top end rims
-  for (const side of [-1, 1] as const) {
-    parts.push(
-      block([4.8, 10.2, 30.0], color, { x: side * (bodyLen / 2 - 2.4), y: 21.8 }, 0.8),
-      block([5.0, 2.2, 31.8], color, { x: side * (bodyLen / 2 - 2.5), y: 26.0 }, 0.6),
-    );
-  }
-
-  // Long trough side walls, flush smooth top rim, and 4 horizontal fluted ribs per side
-  for (const side of [-1, 1] as const) {
-    parts.push(
-      block([bodyLen, 10.2, 3.6], color, { y: 21.8, z: side * 13.2 }, 0.8),
-      block([bodyLen + 0.4, 2.2, 4.4], color, { y: 26.0, z: side * 13.7 }, 0.6),
-    );
-    for (const ry of [14.2, 17.0, 19.8, 22.6]) {
-      parts.push(
-        block([bodyLen + 0.2, 1.7, 1.8], color, { y: ry, z: side * 15.0 }, 0.45),
-      );
-    }
-  }
-
-  return parts;
-}
-
-/** One horizontal ribbed wooden barrel along X with 4 raised hoops. */
-function barrelParts(x: number, y: number, z: number, color: number): Part[] {
-  const len = 21.4;
-  const r = 9.0;
-  const parts: Part[] = [
-    turned(r, len, color, { rz: QUARTER, x, y, z }, 22),
-  ];
-  for (const hx of [-9.9, -3.4, 3.4, 9.9]) {
-    parts.push(
-      turned(r + 0.7, 1.5, color, { rz: QUARTER, x: x + hx, y, z }, 22),
-    );
-  }
-  return parts;
-}
-
-/**
- * Open-ended asymmetric cradle barrel car: tall curved backstop wall on -Z, concave
- * floor with metal fastener, low retaining lip on +Z, and two ribbed barrels end-to-end.
- */
-function barrelCarParts(bodyColor: number, barrelColor: number): Part[] {
-  const length = 62;
-  const cradleLen = 55;
-  return [
-    ...woodenCarGear(length, [-16, 16], {
-      chassisLength: 49,
-      chassisHeight: 7.4,
-      chassisWidth: 22,
-      chassisY: 9.0,
-      magnetY: 8.8,
-    }),
-    // Cradle floor deck
-    block([cradleLen, 3.0, 30.0], bodyColor, { y: 13.8 }, 0.7),
-    // Front low retaining lip (+Z, facing camera) with outer lower sill
-    block([cradleLen, 2.2, 2.6], bodyColor, { y: 14.3, z: 14.6 }, 0.5),
-    block([cradleLen, 4.0, 2.8], bodyColor, { y: 15.8, z: 13.6 }, 0.6),
-    block([cradleLen, 2.4, 3.2], bodyColor, { y: 15.0, z: 11.4, rx: -0.42 }, 0.5),
-    // Tall curved backstop wall (-Z)
-    block([cradleLen, 4.4, 4.4], bodyColor, { y: 16.6, z: -10.5, rx: 0.45 }, 0.6),
-    block([cradleLen, 7.8, 3.4], bodyColor, { y: 20.6, z: -13.1, rx: 0.16 }, 0.6),
-    block([cradleLen, 3.4, 3.0], bodyColor, { y: 25.0, z: -14.1 }, 0.6),
-    // Subtle silver cradle floor fastener visible in the gap between the barrels
-    turned(2.2, 0.9, RIVET_METAL, { x: 0, y: 15.4, z: 1.0 }, 14),
-    // Two distinct ribbed barrels resting end-to-end inside the curved cradle
-    ...barrelParts(-13.4, 23.8, 0.5, barrelColor),
-    ...barrelParts(13.4, 23.8, 0.5, barrelColor),
-  ];
-}
-
 /**
  * 8-wheel green grain hopper car with brown vertical/chevron side framing, flared
  * top hopper rim, and a bumpy crowned yellow grain mound.
@@ -175,7 +23,7 @@ function grainMillCarParts(bodyColor: number): Part[] {
   const length = 70;
   const bodyLen = 58;
   const parts: Part[] = [
-    ...woodenCarGear(length, [-21, -7, 7, 21], {
+    ...wagonGear(length, [-21, -7, 7, 21], {
       chassisLength: 58,
       chassisHeight: 6.4,
       chassisWidth: 22,
@@ -236,119 +84,6 @@ function grainMillCarParts(bodyColor: number): Part[] {
   return parts;
 }
 
-/**
- * Classic Learning Curve wooden cylindrical tanker: tall black wooden base block,
- * horizontal cylinder tank flush with chassis ends, central rounded dome, and two
- * silver dome-headed top fasteners.
- */
-function woodenTankerParts(tankColor: number): Part[] {
-  const length = 62;
-  const tankLen = 50;
-  const tankRadius = 12.4;
-  const tankCenterY = 25.6;
-  const tankTopY = tankCenterY + tankRadius;
-
-  return [
-    ...woodenCarGear(length, [-15, 15], {
-      chassisLength: tankLen,
-      chassisHeight: 10.6,
-      chassisWidth: 22.8,
-      chassisY: 10.8,
-      magnetY: 9.2,
-    }),
-    // Main horizontal wooden cylinder tank
-    turned(tankRadius, tankLen, tankColor, { rz: QUARTER, y: tankCenterY }, 28),
-    // Central rounded top filler dome
-    turned(4.4, 2.4, tankColor, { y: tankTopY + 0.6 }, 18),
-    ball(4.3, tankColor, { y: tankTopY + 1.6 }, 0.45),
-    // Two metal dome-headed top fasteners flanking the dome
-    turned(2.4, 1.0, RIVET_METAL, { x: -14.5, y: tankTopY + 0.1 }, 14),
-    ball(2.3, RIVET_METAL, { x: -14.5, y: tankTopY + 0.45 }, 0.4),
-    turned(2.4, 1.0, RIVET_METAL, { x: 14.5, y: tankTopY + 0.1 }, 14),
-    ball(2.3, RIVET_METAL, { x: 14.5, y: tankTopY + 0.45 }, 0.4),
-  ];
-}
-
-/**
- * Open-slatted 4-wheel Learning Curve cargo car (3 side bays per side, solid low ends)
- * carrying a rectangular wooden crate with a flush circular black crane-pickup magnet.
- */
-function slattedCrateCarParts(
-  bedColor: number,
-  crateColor: number,
-  crateTrimColor?: number,
-): Part[] {
-  const length = 62;
-  const bedLen = 53;
-  const crateLen = 46.8;
-  const crateW = 25.0;
-  const crateH = 19.2;
-  const crateCenterY = 26.6;
-  const crateTopY = crateCenterY + crateH / 2;
-
-  const parts: Part[] = [
-    ...woodenCarGear(length, [-15.5, 15.5], {
-      chassisLength: 49,
-      chassisHeight: 9.2,
-      chassisWidth: 23.6,
-      chassisY: 9.8,
-      magnetY: 9.0,
-    }),
-    // Cargo car base floor overhanging chassis to 32 mm width
-    block([bedLen, 3.0, 32.0], bedColor, { y: 15.6 }, 0.7),
-  ];
-
-  // Solid low front and back end walls
-  for (const side of [-1, 1] as const) {
-    parts.push(
-      block([2.8, 9.6, 32.0], bedColor, { x: side * (bedLen / 2 - 1.4), y: 20.0 }, 0.6),
-    );
-  }
-
-  // Open slatted side rails: top rail + 4 stanchion posts (3 open window bays per side)
-  for (const side of [-1, 1] as const) {
-    const zRail = side * 14.7;
-    parts.push(
-      block([bedLen, 2.7, 2.6], bedColor, { y: 23.4, z: zRail }, 0.5),
-    );
-    for (const px of [-25.0, -8.5, 8.5, 25.0]) {
-      parts.push(
-        block([3.0, 7.6, 2.6], bedColor, { x: px, y: 19.6, z: zRail }, 0.45),
-      );
-    }
-  }
-
-  // Rectangular wooden cargo crate sitting snugly inside the slatted frame
-  parts.push(
-    block([crateLen, crateH, crateW], crateColor, { y: crateCenterY }, 1.1),
-  );
-
-  // Optional crate end battens and horizontal slat bands (no text/logos)
-  if (crateTrimColor !== undefined) {
-    for (const side of [-1, 1] as const) {
-      parts.push(
-        block([3.0, crateH - 1.0, crateW + 0.5], crateTrimColor, {
-          x: side * (crateLen / 2 - 2.6),
-          y: crateCenterY,
-        }, 0.35),
-      );
-    }
-    for (const py of [21.6, 26.6, 31.6]) {
-      parts.push(
-        block([crateLen - 1.2, 0.7, crateW + 0.35], crateTrimColor, { y: py }, 0.15),
-      );
-    }
-  }
-
-  // Flush round black crane-pickup magnet centered on top of the crate
-  parts.push(
-    turned(5.0, 0.8, CRATE_MAGNET, { y: crateTopY + 0.05 }, 22),
-    turned(1.4, 0.9, CRATE_MAGNET_CORE, { y: crateTopY + 0.08 }, 12),
-  );
-
-  return parts;
-}
-
 /** Catalog vehicles of batch 6. See `./types.ts` for what a batch file may import. */
 export const BATCH_6_VEHICLES: CatalogVehicle[] = [
   {
@@ -367,7 +102,7 @@ export const BATCH_6_VEHICLES: CatalogVehicle[] = [
       "Learning Curve Henry's Forest Log Car (LC99051), green closed-ended 8-wheel wooden log car.",
     ownedQuantity: 2,
     sourceItemIds: ['TWR-0009', 'TWR-0007'],
-    buildParts: (tint) => flutedLogCarParts(tint ?? hexToColor('#1d5e3f')),
+    buildParts: (tint) => logCar({ body: tint ?? hexToColor('#1d5e3f') }),
     silhouette2d: {
       bodyColor: '#1d5e3f',
       accentColor: '#14442d',
@@ -390,7 +125,7 @@ export const BATCH_6_VEHICLES: CatalogVehicle[] = [
       'Learning Curve Sawmill Log Car (LC99094), red eight-wheeled closed-ended wooden log car.',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0014'],
-    buildParts: (tint) => flutedLogCarParts(tint ?? hexToColor('#c41e2c')),
+    buildParts: (tint) => logCar({ body: tint ?? hexToColor('#c41e2c') }),
     silhouette2d: {
       bodyColor: '#c41e2c',
       accentColor: '#8e1520',
@@ -413,7 +148,7 @@ export const BATCH_6_VEHICLES: CatalogVehicle[] = [
       'Learning Curve Barrel Car with Barrels (LC99083), purple cradle car carrying two red barrels.',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0012'],
-    buildParts: (tint) => barrelCarParts(tint ?? hexToColor('#4c226b'), BARREL_RED),
+    buildParts: (tint) => barrelCar({ body: tint ?? hexToColor('#4c226b'), barrel: BARREL_RED }),
     silhouette2d: {
       bodyColor: '#4c226b',
       roofColor: '#ce1e24',
@@ -437,7 +172,7 @@ export const BATCH_6_VEHICLES: CatalogVehicle[] = [
       'Learning Curve Barrel Loader (LC99322), blue cradle barrel car carrying yellow barrels.',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0011'],
-    buildParts: (tint) => barrelCarParts(tint ?? hexToColor('#1f4f9c'), BARREL_YELLOW),
+    buildParts: (tint) => barrelCar({ body: tint ?? hexToColor('#1f4f9c'), barrel: BARREL_YELLOW }),
     silhouette2d: {
       bodyColor: '#1f4f9c',
       roofColor: '#e4a318',
@@ -461,7 +196,7 @@ export const BATCH_6_VEHICLES: CatalogVehicle[] = [
       'Learning Curve Sodor Dairy Farm (LC99341/LC99356), blue barrel car carrying two white milk barrels.',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0008'],
-    buildParts: (tint) => barrelCarParts(tint ?? hexToColor('#2963ae'), BARREL_WHITE),
+    buildParts: (tint) => barrelCar({ body: tint ?? hexToColor('#2963ae'), barrel: BARREL_WHITE }),
     silhouette2d: {
       bodyColor: '#2963ae',
       roofColor: '#f3f0e8',
@@ -509,7 +244,7 @@ export const BATCH_6_VEHICLES: CatalogVehicle[] = [
       'Learning Curve Tidmouth Milk Tanker (LC99054), white cylindrical wooden tanker with white dome on black chassis.',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0044'],
-    buildParts: (tint) => woodenTankerParts(tint ?? hexToColor('#f3efe6')),
+    buildParts: (tint) => tanker({ tank: tint ?? hexToColor('#f3efe6') }),
     silhouette2d: {
       bodyColor: '#f3efe6',
       roofColor: '#ffffff',
@@ -533,7 +268,7 @@ export const BATCH_6_VEHICLES: CatalogVehicle[] = [
       'Learning Curve Tar Tanker, from Tar Tanker and Fuel Car (LC99063), black cylindrical wooden tanker with black dome.',
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0045'],
-    buildParts: (tint) => woodenTankerParts(tint ?? hexToColor('#23262a')),
+    buildParts: (tint) => tanker({ tank: tint ?? hexToColor('#23262a') }),
     silhouette2d: {
       bodyColor: '#23262a',
       roofColor: '#363a40',
@@ -557,7 +292,7 @@ export const BATCH_6_VEHICLES: CatalogVehicle[] = [
     ownedQuantity: 2,
     sourceItemIds: ['TWR-0089', 'TWR-0090'],
     buildParts: (tint) =>
-      slattedCrateCarParts(tint ?? hexToColor('#e23424'), CRATE_WOOD, CRATE_TRIM),
+      crateCar({ bed: tint ?? hexToColor('#e23424'), crate: CRATE_WOOD, trim: CRATE_TRIM }),
     silhouette2d: {
       bodyColor: '#e23424',
       roofColor: '#deb47a',
@@ -581,7 +316,7 @@ export const BATCH_6_VEHICLES: CatalogVehicle[] = [
     ownedQuantity: 1,
     sourceItemIds: ['TWR-0052'],
     buildParts: (tint) =>
-      slattedCrateCarParts(tint ?? hexToColor('#222428'), CRATE_YELLOW),
+      crateCar({ bed: tint ?? hexToColor('#222428'), crate: CRATE_YELLOW }),
     silhouette2d: {
       bodyColor: '#222428',
       roofColor: '#f0c834',

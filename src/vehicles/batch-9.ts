@@ -5,137 +5,23 @@ import {
   block,
   GREY_FRONT,
   hexToColor,
-  MAGNET,
   PAINT,
   QUARTER,
   turned,
   type Part,
 } from './parts';
+import { CAR_BLACK, carGear } from './families';
 import type { CatalogVehicle } from './types';
 
-const BLACK = 0x1e2022;
+const BLACK = CAR_BLACK;
 const CHARCOAL = 0x2c3035;
 const SILVER = 0xc8ccd0;
-const SILVER_DARK = 0x8f949a;
 const OFF_WHITE = 0xf2efe8;
 
 const FIRE_RED = '#b81a24';
 const BANANA_YELLOW = '#e5a11a';
 const MAROON = '#6b1e2b';
 const APPLE_RED = '#c91c22';
-
-/** Front and rear round magnetic couplers positioned at ±length/2. */
-function magnets(length: number, y = 9.5, collar = BLACK): Part[] {
-  const half = length / 2;
-  const parts: Part[] = [];
-  for (const side of [-1, 1]) {
-    parts.push(
-      turned(4.2, 2.8, collar, { rz: QUARTER, x: side * (half - 3.0), y }, 14),
-      turned(3.9, 3.0, MAGNET, { rz: QUARTER, x: side * (half - 1.5), y }, 16),
-    );
-  }
-  return parts;
-}
-
-/** BRIO-style thick coloured wheel with a prominent shiny silver metal hub. */
-function brioWheels(axles: number[], wheelColor: number, radius = 7.4): Part[] {
-  const parts: Part[] = [];
-  for (const side of [-1, 1]) {
-    for (const x of axles) {
-      parts.push(
-        turned(radius, 4.8, wheelColor, { rx: QUARTER, x, y: radius, z: side * 13.3 }, 24),
-        // Subtle recessed ring around the bright domed metal hub.
-        turned(
-          radius * 0.62,
-          0.6,
-          0x242628,
-          { rx: QUARTER, x, y: radius, z: side * 15.6 },
-          20,
-        ),
-        turned(
-          radius * 0.56,
-          1.1,
-          SILVER,
-          { rx: QUARTER, x, y: radius, z: side * 15.85 },
-          20,
-        ),
-        turned(
-          radius * 0.36,
-          0.7,
-          0xdde1e5,
-          { rx: QUARTER, x, y: radius, z: side * 16.25 },
-          16,
-        ),
-      );
-    }
-  }
-  return parts;
-}
-
-/** Rubber-look black tire with bright silver rimmed hubcap (Hometown Roadway). */
-function roadWheels(axles: number[], radius = 7.2): Part[] {
-  const parts: Part[] = [];
-  for (const side of [-1, 1]) {
-    for (const x of axles) {
-      parts.push(
-        turned(radius, 4.8, BLACK, { rx: QUARTER, x, y: radius, z: side * 13.2 }, 24),
-        turned(
-          radius * 0.65,
-          0.9,
-          SILVER,
-          { rx: QUARTER, x, y: radius, z: side * 15.55 },
-          20,
-        ),
-        turned(
-          radius * 0.42,
-          1.0,
-          SILVER_DARK,
-          { rx: QUARTER, x, y: radius, z: side * 15.75 },
-          16,
-        ),
-        turned(
-          radius * 0.24,
-          1.2,
-          SILVER,
-          { rx: QUARTER, x, y: radius, z: side * 15.95 },
-          12,
-        ),
-      );
-    }
-  }
-  return parts;
-}
-
-/** Classic 1993 Learning Curve black spoked train wheels. */
-function spokedWheels(axles: number[], radius = 7.4): Part[] {
-  const parts: Part[] = [];
-  for (const side of [-1, 1]) {
-    for (const x of axles) {
-      parts.push(
-        turned(radius, 4.4, BLACK, { rx: QUARTER, x, y: radius, z: side * 13.4 }, 24),
-        turned(
-          radius * 0.72,
-          0.5,
-          0x0d0e10,
-          { rx: QUARTER, x, y: radius, z: side * 15.5 },
-          20,
-        ),
-        turned(2.2, 1.2, BLACK, { rx: QUARTER, x, y: radius, z: side * 15.9 }, 12),
-      );
-      for (let i = 0; i < 6; i += 1) {
-        parts.push(
-          block(
-            [radius * 1.48, 1.0, 0.5],
-            BLACK,
-            { x, y: radius, z: side * 15.75, rz: (i * Math.PI) / 6 },
-            0.15,
-          ),
-        );
-      }
-    }
-  }
-  return parts;
-}
 
 /**
  * Hometown Roadway Red Ladder Fire Truck: articulated red cab tractor + ladder
@@ -148,10 +34,14 @@ function fireTruckParts(tint?: number): Part[] {
   const length = 108;
 
   const parts: Part[] = [
-    ...magnets(length, 9.5, BLACK),
-    ...roadWheels([-34, 11, 34], 7.2),
     // Underbody chassis bar tying tractor and trailer neatly over the rails.
-    block([94, 5.0, 20], BLACK, { x: 0, y: 8.6 }, 0.8),
+    ...carGear(length, [-34, 11, 34], {
+      wheel: 'road',
+      radius: 7.2,
+      magnetY: 9.5,
+      collar: BLACK,
+      chassis: { size: [94, 5.0, 20], y: 8.6, bevel: 0.8 },
+    }),
 
     // --- Front cab tractor (+X) ---
     // Lower cab apron and tucked curved silver front bumper.
@@ -242,8 +132,13 @@ function bananamobileParts(tint?: number): Part[] {
   const length = 68;
 
   const parts: Part[] = [
-    ...magnets(length, 9.5, body),
-    ...brioWheels([-16.5, 16.5], wheelTan, 7.4),
+    ...carGear(length, [-16.5, 16.5], {
+      wheel: 'brio',
+      radius: 7.4,
+      wheelColor: wheelTan,
+      magnetY: 9.5,
+      collar: body,
+    }),
     // Lower tapered wooden chassis between the wheels.
     block([52, 8.8, 22.0], body, { x: 0, y: 11.0 }, 1.6),
     block([12, 8.4, 19.2], body, { x: 25.5, y: 10.6, rz: -0.22 }, 1.6),
@@ -316,10 +211,14 @@ function crosbyCargoTruckParts(tint?: number): Part[] {
   const length = 68;
 
   const parts: Part[] = [
-    ...magnets(length, 9.0, BLACK),
-    ...spokedWheels([-17, 17], 7.4),
     // Underbody chassis and full-length maroon lower body skirt.
-    block([58, 5.2, 20.5], BLACK, { x: 0, y: 8.5 }, 0.8),
+    ...carGear(length, [-17, 17], {
+      wheel: 'spoked',
+      radius: 7.4,
+      magnetY: 9.0,
+      collar: BLACK,
+      chassis: { size: [58, 5.2, 20.5], y: 8.5, bevel: 0.8 },
+    }),
     block([60, 8.2, 28.0], body, { x: 0, y: 14.5 }, 1.1),
 
     // --- Maroon pickup hood & cab (+X) ---
@@ -384,8 +283,13 @@ function appleCarParts(tint?: number): Part[] {
   const length = 60;
 
   const parts: Part[] = [
-    ...magnets(length, 10.0, body),
-    ...brioWheels([-13.5, 13.5], wheelGreen, 7.5),
+    ...carGear(length, [-13.5, 13.5], {
+      wheel: 'brio',
+      radius: 7.5,
+      wheelColor: wheelGreen,
+      magnetY: 10.0,
+      collar: body,
+    }),
     // Pale natural beechwood underside strip visible between the green wheels.
     block([40, 4.0, 21.0], PAINT.beech, { x: 0, y: 8.6 }, 0.7),
 

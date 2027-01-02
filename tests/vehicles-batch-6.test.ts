@@ -43,7 +43,7 @@ describe('vehicle catalog batch 6', () => {
       ...source.matchAll(/^import\s+(?!type\b)[^;]*?from\s+'([^']+)'/gms),
     ].map((match) => match[1]);
     for (const target of imports) {
-      expect(['./types', './parts', '../paint']).toContain(target);
+      expect(['./types', './parts', './families', '../paint']).toContain(target);
     }
   });
 

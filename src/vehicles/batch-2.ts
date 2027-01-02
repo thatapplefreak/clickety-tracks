@@ -1,94 +1,19 @@
 // Copyright (c) 2026-2027 Byron Zaharako
 // SPDX-License-Identifier: LGPL-3.0-only
-import type { CatalogVehicle } from './types';
 import {
-  ball,
-  block,
-  turned,
-  QUARTER,
-  GREY_FRONT,
-  MAGNET,
-  hexToColor,
-  type Part,
-} from './parts';
+  domedTankEngine,
+  ladyTankEngine,
+  MOULDED_BLACK as black,
+  mouldedGear as chassis,
+  mouldedKit,
+  narrowGaugeTankEngine,
+} from './families';
+import { ball, block, turned, GREY_FRONT, hexToColor, type Part } from './parts';
+import type { CatalogVehicle } from './types';
 
-const black = 0x19181c;
+const { barrel, cab, dome, linedTank } = mouldedKit;
 const red = 0xd22e32;
-const gold = 0xc99a50;
-const plum = 0x531735;
 const sides = [-1, 1];
-
-function barrel(from: number, to: number, r: number, color: number, y = 30) {
-  return turned(r, to - from, color, { x: (from + to) / 2, y, rz: QUARTER }, 24);
-}
-
-// Thick moulded wheels with a recessed field between rim and spokes.
-function chassis(length: number, axles: number[], deck: number, wheel = black): Part[] {
-  const parts = [
-    block([length - 10, 13, 21], black, { y: 10 }),
-    block([length - 10, 4, 32], deck, { y: 18 }, 0.7),
-  ];
-  for (const side of sides) {
-    parts.push(barrelForMagnet(side, length));
-    for (const x of axles) {
-      const at = { x, y: 8.5, rx: QUARTER };
-      parts.push(
-        turned(8.5, 4.6, wheel, { ...at, z: side * 12.8 }, 24),
-        turned(
-          6.6,
-          0.4,
-          wheel === black ? 0x08090b : (wheel >>> 1) & 0x7f7f7f,
-          { ...at, z: side * 15.1 },
-          24,
-        ),
-        turned(2.8, 1, wheel, { ...at, z: side * 15.5 }),
-      );
-      for (let i = 0; i < 6; i++) {
-        parts.push(
-          block(
-            [13.6, 1.2, 0.5],
-            wheel,
-            { x, y: 8.5, z: side * 15.4, rz: (i * Math.PI) / 6 },
-            0.15,
-          ),
-        );
-      }
-    }
-  }
-  return parts;
-}
-
-function barrelForMagnet(side: number, length: number) {
-  return turned(4.8, 5, MAGNET, { x: side * (length / 2 - 2.5), y: 9, rz: QUARTER });
-}
-
-function dome(x: number, color: number, r = 3.6): Part[] {
-  return [turned(r, 5, color, { x, y: 40 }), ball(r, color, { x, y: 42.5 }, 0.85)];
-}
-
-function cab(x: number, length: number, color: number, roof = black): Part[] {
-  return [
-    block([length, 24, 29], color, { x, y: 31.5 }),
-    block([length + 1, 3, 32], roof, { x, y: 44.5 }),
-    block([length - 6, 10, 29.5], black, { x, y: 37 }, 0.7),
-  ];
-}
-
-// A thin painted border on both sides of a solid tank.
-function linedTank(
-  x: number,
-  length: number,
-  height: number,
-  color: number,
-  line: number,
-): Part[] {
-  const y = 20 + height / 2;
-  return [
-    block([length, height + 0.4, 29], color, { x, y }),
-    block([length - 2, height - 2, 29.3], line, { x, y }, 0.4),
-    block([length - 4, height - 4, 29.6], color, { x, y }, 0.4),
-  ];
-}
 
 function gordon(c: number): Part[] {
   return [
@@ -145,27 +70,6 @@ function tram(c: number): Part[] {
   return parts;
 }
 
-function classic(c: number, ochre: boolean): Part[] {
-  return [
-    ...chassis(78, [-23, 0, 23], c, ochre ? c : black),
-    ...cab(-26, 16, c, ochre ? c : black),
-    barrel(-19, 14, 10, c),
-    barrel(14, 29, 10.2, black),
-    barrel(29, 32, 9.5, GREY_FRONT),
-    ...dome(-5, c),
-    ...dome(22, black, 3.9),
-    ...(ochre
-      ? [
-          ...linedTank(-3, 30, 19, c, 0x205538),
-          block([67, 1.6, 32.2], red, { y: 17 }, 0.3),
-        ]
-      : [
-          block([31, 17, 29], c, { x: -3, y: 28 }, 3),
-          block([8, 18, 26], c, { x: -30, y: 29 }),
-        ]),
-  ];
-}
-
 function neil(c: number): Part[] {
   return [
     ...chassis(68, [-17, 17], c),
@@ -176,55 +80,6 @@ function neil(c: number): Part[] {
     ball(3.5, c, { x: -6, y: 38.5 }),
     block([5, 19, 30], c, { x: -26, y: 29 }),
     ...sides.map((side) => block([14, 19, 5], c, { x: -21, y: 29, z: side * 12.5 })),
-  ];
-}
-
-function lady(c: number, battery: boolean): Part[] {
-  const front = battery ? 31 : 26;
-  const stack = battery ? 23 : 20;
-  return [
-    ...chassis(battery ? 80 : 70, battery ? [-22, 22] : [-17, 17], plum, c),
-    ...cab(battery ? -25 : -21, battery ? 20 : 17, plum, plum),
-    ...linedTank(-3, battery ? 25 : 20, 15, c, gold),
-    barrel(-16, battery ? 11 : 17, 10, c),
-    barrel(battery ? 11 : 17, front, 10.3, gold),
-    barrel(front, front + 3, 9, GREY_FRONT),
-    ...dome(-9, gold, 4),
-    turned([3.6, 2.2], 8, battery ? plum : black, { x: stack, y: 43 }),
-    turned(4, 1, battery ? gold : black, { x: stack, y: 47 }),
-    ...sides.map((side) =>
-      turned(3, 5, gold, { x: front - 3, y: 23, z: side * 11, rz: QUARTER }),
-    ),
-    ...(battery
-      ? [block([11, 2, 13], black, { x: -25, y: 46 }), ...linedTank(-25, 19, 15, c, gold)]
-      : []),
-  ];
-}
-
-function narrow(c: number, freddie: boolean): Part[] {
-  const copper = 0xa75c39;
-  return [
-    ...chassis(76, [-22, 0, 22], c),
-    ...cab(-24, 18, freddie ? black : c),
-    barrel(-16, 16, 10, c),
-    barrel(16, 27, 10, black),
-    barrel(27, 30, 9, GREY_FRONT),
-    ...linedTank(0, 31, freddie ? 14 : 16, c, freddie ? black : red),
-    block([64, 1.4, 32.2], red, { y: 17 }, 0.3),
-    ...(freddie
-      ? [
-          block([18, 14, 29.8], c, { x: -24, y: 26.8 }),
-          block([3, 5, 28], c, { x: -15, y: 40 }),
-          ...dome(-1, copper),
-          turned(3.5, 7, black, { x: 21, y: 42 }),
-          turned(4.5, 2, copper, { x: 21, y: 46 }),
-          ...[-8, 8].map((x) => barrel(x, x + 1, 10.3, gold)),
-        ]
-      : [
-          ball(4, c, { y: 39 }, 0.7),
-          turned([6, 3.5], 9, black, { x: 21, y: 43 }, 4),
-          ...linedTank(-24, 17, 14, c, red),
-        ]),
   ];
 }
 
@@ -323,7 +178,7 @@ export const BATCH_2_VEHICLES: CatalogVehicle[] = [
     lengthMm: 78,
     heightMm: 46,
     colors: ['#c78b16', '#205538', '#c78b16'],
-    model: (c) => classic(c, true),
+    model: (c) => domedTankEngine({ ochre: true }, { body: c }),
   }),
   vehicle({
     id: 'oliver',
@@ -336,7 +191,7 @@ export const BATCH_2_VEHICLES: CatalogVehicle[] = [
     lengthMm: 78,
     heightMm: 46,
     colors: ['#007440', dark, dark],
-    model: (c) => classic(c, false),
+    model: (c) => domedTankEngine({ ochre: false }, { body: c }),
   }),
   vehicle({
     id: 'neil',
@@ -361,7 +216,7 @@ export const BATCH_2_VEHICLES: CatalogVehicle[] = [
     lengthMm: 70,
     heightMm: 48,
     colors: ['#84123e', '#c99a50', '#531735'],
-    model: (c) => lady(c, false),
+    model: (c) => ladyTankEngine({ battery: false }, { body: c }),
   }),
   vehicle({
     id: 'lady_battery',
@@ -374,7 +229,7 @@ export const BATCH_2_VEHICLES: CatalogVehicle[] = [
     lengthMm: 80,
     heightMm: 48,
     colors: ['#831332', '#c99a50', '#531735'],
-    model: (c) => lady(c, true),
+    model: (c) => ladyTankEngine({ battery: true }, { body: c }),
   }),
   vehicle({
     id: 'fearless_freddie',
@@ -387,7 +242,7 @@ export const BATCH_2_VEHICLES: CatalogVehicle[] = [
     lengthMm: 76,
     heightMm: 47,
     colors: ['#e5e3da', lining, dark],
-    model: (c) => narrow(c, true),
+    model: (c) => narrowGaugeTankEngine({ freddie: true }, { body: c }),
   }),
   vehicle({
     id: 'peter_sam',
@@ -400,6 +255,6 @@ export const BATCH_2_VEHICLES: CatalogVehicle[] = [
     lengthMm: 76,
     heightMm: 48,
     colors: ['#07654b', lining, dark],
-    model: (c) => narrow(c, false),
+    model: (c) => narrowGaugeTankEngine({ freddie: false }, { body: c }),
   }),
 ];
