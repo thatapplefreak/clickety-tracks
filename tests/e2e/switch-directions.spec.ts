@@ -97,3 +97,25 @@ test.describe('on a phone', () => {
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+test.describe('in a laptop window', () => {
+  for (const width of [1100, 1000, 961]) {
+    test(`keeps the button in reach at ${width} px`, async ({ page, table }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await expect(table.canvas2d).toBeVisible();
+      await expect(toggle(page)).toBeInViewport({ ratio: 1 });
+      // It may show its icon alone, but keeps its name and tooltip.
+      await expect(toggle(page)).toHaveAttribute('title', 'Show switch directions');
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const bar = document.querySelector<HTMLElement>('.topbar')!;
+            return bar.scrollWidth - bar.clientWidth;
+          }),
+        )
+        .toBeLessThanOrEqual(0);
+      await toggle(page).click();
+      await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
+    });
+  }
+});

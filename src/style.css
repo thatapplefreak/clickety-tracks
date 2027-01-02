@@ -571,6 +571,20 @@ input[type='checkbox'] {
   .topbar.roomy .more-tools .menu-items :focus-visible {
     outline-color: #a8c7ff;
   }
+
+  /* Too tight even with icons alone: wrap, as narrower windows do. */
+  .topbar.crowded {
+    flex-wrap: wrap;
+  }
+
+  /* Too tight even with the menu folded: the icon alone, named by aria-label and title. */
+  .topbar.compact .directions-toggle .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* Each area has a fixed slot, so hiding a panel gives its space to the table. */
