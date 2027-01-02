@@ -428,6 +428,7 @@ export function mountShell(root: HTMLElement): EditorDom {
     inspector,
     el('h2', {}, 'Trains'),
     trainsBox,
+    button('open-train-builder', 'Train builder'),
     el('h2', {}, 'Checks'),
     issuesBox,
     tableFields,

@@ -590,7 +590,8 @@ export class TrackScene {
       group.name = `train:${train.id}`;
       group.position.set(pose.x, pose.y, pose.z + TRAIN_LIFT);
       group.rotation.z = pose.heading;
-      const length = pose.kind === 'engine' ? 78 : 62;
+      const car = train.cars[index];
+      const length = car?.lengthMm ?? (pose.kind === 'engine' ? 78 : 62);
       const width = 32;
       const shape = new THREE.Shape();
       shape.moveTo(-length / 2, -width / 2);
@@ -600,7 +601,7 @@ export class TrackScene {
       shape.lineTo(-length / 2, width / 2);
       shape.closePath();
       const geometry = new THREE.ShapeGeometry(shape);
-      const color = pose.kind === 'engine' ? bodyColor : 0xc45c4a;
+      const color = car?.color ?? (pose.kind === 'engine' ? bodyColor : 0xc45c4a);
       const body = new THREE.Mesh(geometry, trainMaterial(color));
       body.position.z = 1.2;
       body.scale.y = (pose.squash ?? 1) * Math.cos(tipped);
@@ -618,7 +619,7 @@ export class TrackScene {
           new THREE.CircleGeometry(7, 12),
           trainMaterial(0x9aa0a6),
         );
-        nose.position.set(34, 0, 1.3);
+        nose.position.set(length / 2 - 5, 0, 1.3);
         group.add(nose);
       }
       for (const part of group.children) part.renderOrder = TRAIN_ORDER;

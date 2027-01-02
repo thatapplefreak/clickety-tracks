@@ -107,6 +107,10 @@ const pieceSchema = z.object({
   geometry: geometrySchema.optional(),
 });
 
+/** A colour as 0xRRGGBB. */
+const paint = z.number().int().min(0).max(0xffffff);
+const designVehicle = z.object({ body: z.string().max(40), color: paint });
+
 const layoutSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -150,12 +154,16 @@ const layoutSchema = z.object({
         z.object({
           kind: z.enum(['engine', 'car']),
           lengthMm: finite.positive(),
+          // Any name, so a body from a newer version draws as the default one.
+          body: z.string().max(40).optional(),
+          color: paint.optional(),
         }),
       ),
       speedMmS: finite.positive().optional(),
       direction: z.union([z.literal(1), z.literal(-1)]).optional(),
       routing: z.enum(['set', 'alternate', 'random']).optional(),
       parked: z.boolean().optional(),
+      designId: z.string().optional(),
     }),
   ),
   safeRunning: z.boolean().optional(),
@@ -196,6 +204,17 @@ export const workspaceSchemaV2 = z.object({
   }),
   layouts: z.array(layoutSchema).min(1).max(MAX_LAYOUTS),
   activeLayoutId: z.string(),
+  trainDesigns: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string().max(200),
+        engine: designVehicle,
+        cars: z.array(designVehicle).max(100),
+      }),
+    )
+    .max(500)
+    .optional(),
 });
 
 export function emptyLayout(name = 'Untitled layout'): Layout {
