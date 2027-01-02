@@ -587,7 +587,7 @@ export class EditorRuntime {
     const { kind } = status.dataset;
     const starting = before < ALL_WAITING_S && kind !== 'warn';
     if (starting || !kind || kind === 'overuse') {
-      setStatus(status, allWaitingText(this.trains), 'waiting');
+      setStatus(status, allWaitingText(this.trains, this.layout()), 'waiting');
     }
   }
 

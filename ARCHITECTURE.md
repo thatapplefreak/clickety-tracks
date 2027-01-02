@@ -137,7 +137,7 @@ Useful tools for an AI loading a collection:
 - `create_layout`, `list_layouts`, `switch_layout`
 - `place_piece`, `attach_piece`, and `attach_chain` (connector ids, no coordinates required)
 - `list_objects`, `place_object`, `move_object`, `rotate_object`, `remove_object` for table objects
-- `toggle_switch`, `set_switch`, `get_usage`
+- `toggle_switch`, `set_switch`, `set_signal`, `get_usage`
 - `validate_layout` calls core `validateLayout` and returns located issues
 - `suggest_layouts` / `load_suggestion` go through `handleSuggestRequest`
 - `list_ready_layouts` / `load_ready_layout` use `READY_LAYOUTS` in `src/presets/ready.ts`: the official set layouts from `src/suggest/official-layouts.ts`, then the plans in `src/presets/destination-plans.ts`, built by `src/presets/destinations.ts`

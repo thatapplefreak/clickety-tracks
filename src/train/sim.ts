@@ -21,6 +21,7 @@ import {
 } from './follower';
 import { gapAhead, overGap, type OpenTest } from './gap';
 import { approachSpeed, BRAKE_MM_S2 } from './roster';
+import { signalStopAhead } from './signal-stop';
 import { pickBranch, routingOf, usableBranches } from './routing';
 import { clearAhead, occupancyOf, WAIT_GAP_MM, type Clearance } from './safe';
 import { gradeFactor } from './traffic';
@@ -402,7 +403,9 @@ function driveTrain(
   const gap = others ? gapAhead(ahead.steps, isOpen) : null;
   const bridgeMm = gap?.stopMm ?? Infinity;
   const waitMm = Math.min(clear.limitMm, bridgeMm);
-  const heldMm = Math.min(waitMm, trayEdgeAhead(ahead.steps, tipping));
+  // A Stop & Go station at stop holds a train short of it, with or without safe running.
+  const signalMm = signalStopAhead(ahead.steps);
+  const heldMm = Math.min(waitMm, signalMm, trayEdgeAhead(ahead.steps, tipping));
   const stop = Math.min(stationMm ?? Infinity, heldMm);
   const atBuffer = ahead.endMm !== null && endsAtBuffer(ahead);
   const bufferMm = atBuffer ? ahead.endMm! : Infinity;
@@ -427,7 +430,7 @@ function driveTrain(
     };
   }
   if (heldMm <= 0.5) {
-    if (waitMm <= 0.5) train.waiting = true;
+    if (waitMm <= 0.5 || signalMm <= 0.5) train.waiting = true;
     if (bridgeMm <= 0.5) train.waitingForBridge = true;
     return { train, speed: 0, limitMm: 0, ahead };
   }

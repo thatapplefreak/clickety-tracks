@@ -155,7 +155,44 @@ function trackWaterTowerParts(): Part[] {
   return place(enlarged(waterTankParts('red'), 1.13), { z: -62 });
 }
 
-/** White hut whose two round arms are folded back along the track, clear of trains. */
+/** The post of the Stop & Go signal, in the frame of `trackSignalHouseParts`. */
+export const SIGNAL_POST_Z = -23.5;
+/** From the post to the middle of a round sign, which then sits over the track. */
+const SIGNAL_REACH_MM = -SIGNAL_POST_Z;
+
+/** One round arm of the signal, reaching along +X from the post. */
+function signalArm(y: number, color: number): Part[] {
+  const reach = SIGNAL_REACH_MM;
+  const face = (side: number): Part[] =>
+    place([spot(9.8, PAINT.white, { z: 1.9 }, 24), spot(8.8, color, { z: 2.1 }, 24)], {
+      ry: side > 0 ? 0 : Math.PI,
+      x: reach,
+      y,
+    });
+  return [
+    turned(2.8, 36, color, { y }, 12),
+    block([14, 11, 3], color, { x: 8, y }),
+    turned(12, 3.4, color, { rx: QUARTER, x: reach, y }, 24),
+    ...face(1),
+    ...face(-1),
+  ];
+}
+
+/**
+ * The two round arms of the Stop & Go signal, a quarter turn apart on one post, with the
+ * post at the origin. As set to go, the green arm reaches out over the track (+Z), high
+ * enough for trains to pass under, and the red one lies back along the house (+X). A
+ * quarter turn the other way about the post (-90° about Y) swings the red arm out in
+ * front of trains and folds the green one back.
+ */
+export function trackSignalArmParts(): Part[] {
+  return [
+    ...place(signalArm(68, PAINT.roofGreen), { ry: -QUARTER }),
+    ...signalArm(32, PAINT.signRed),
+  ];
+}
+
+/** White hut with two posts in front. The arms on the post between them move apart. */
 function trackSignalHouseParts(): Part[] {
   const wall = (): Part[] =>
     place(
@@ -166,20 +203,11 @@ function trackSignalHouseParts(): Part[] {
       ],
       { y: 12 },
     );
-  const arm = (side: number, y: number, color: number): Part[] => [
-    turned(2.8, 36, color, { y, z: -27 }, 12),
-    block([16, 15, 3], color, { x: side * 9, y, z: -24.5 }),
-    turned(12, 3.4, color, { rx: QUARTER, x: side * 21, y, z: -24.5 }, 24),
-    spot(9.8, PAINT.white, { x: side * 21, y, z: -22.6 }, 24),
-    spot(8.8, color, { x: side * 21, y, z: -22.4 }, 24),
-  ];
   return [
     block([36, 75, 28], PAINT.siding, { y: 49.5, z: -46 }),
     ...onBothSides(18, -46, wall),
-    // Two posts with the hinge of the arms between them.
+    // Two posts with the post of the arms between them.
     ...[-11, 11].map((x) => block([14, 75, 7], PAINT.beech, { x, y: 49.5, z: -29.5 })),
-    ...arm(-1, 68, PAINT.roofGreen),
-    ...arm(1, 32, PAINT.signRed),
     // The gable faces the track.
     ...place(gableRoof(40, 46, 14, PAINT.black, 86), { ry: QUARTER, z: -45 }),
   ];
