@@ -13,7 +13,6 @@ import { addTrain, setSafeRunning, setTrainOptions } from '../src/train/roster';
 import { addCatalogSet } from '../src/ui/collection-model';
 import { setTableSize } from '../src/ui/layout-ops';
 import { DEFAULT_PREFS, savePrefs } from '../src/ui/prefs';
-import { SHORTFALL_KEY } from '../src/ui/shortfall';
 
 // WebGL is not available here. Everything else is the real editor.
 vi.mock('../src/editor/scene', async () => {
@@ -389,72 +388,69 @@ describe('status line', () => {
     expect(status.dataset.kind).toBeUndefined();
   });
 
-  it('shows the wreck over an overuse warning, then the warning again', async () => {
+  const badge = () => find<HTMLButtonElement>('[data-shortfall-badge]');
+
+  it('shows the wreck message alongside the shortfall badge', async () => {
     overuse();
     await wreck();
     const { status } = app.ui;
     expect(status.textContent).toContain('derailed');
+    expect(badge().hidden).toBe(false);
     click('rerail');
-    expect(status.dataset.kind).toBe('overuse');
-    expect(status.textContent).toContain('Using more than you own');
+    expect(status.textContent).toBe('');
+    expect(badge().hidden).toBe(false);
+    expect(badge().textContent).toMatch(/^\d+ short$/);
   });
 
-  it('clears only its own overuse warning', () => {
+  it('keeps shortages out of the status line and leaves its messages alone', () => {
     const { status } = app.ui;
     overuse();
-    expect(status.dataset.kind).toBe('overuse');
-    setCollection(setQuantity(app.workspace.collection, 'straight_long', 12));
     expect(status.textContent).toBe('');
+    expect(status.dataset.kind).toBeUndefined();
+    expect(badge().hidden).toBe(false);
+    setCollection(setQuantity(app.workspace.collection, 'straight_long', 12));
+    expect(badge().hidden).toBe(true);
     status.textContent = 'Import failed';
     status.dataset.kind = 'error';
-    app.drawUi();
+    overuse();
     expect(status.textContent).toBe('Import failed');
   });
 
-  const toggle = () => find<HTMLButtonElement>('[data-shortfall-toggle]');
-
-  it('minimizes the overuse warning to a count and expands it again', () => {
+  it('counts the same pieces short as Checks', () => {
     overuse();
-    const button = toggle();
-    const text = app.ui.status.querySelector('span')!;
-    expect(button.tagName).toBe('BUTTON');
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(button.getAttribute('aria-label')).toMatch(/^Minimize/);
-    expect(text.hidden).toBe(false);
-    button.focus();
-    button.click();
-    app.drawUi();
-    expect(toggle()).toBe(button);
-    expect(document.activeElement).toBe(button);
-    expect(text.hidden).toBe(true);
-    expect(button.textContent).toMatch(/^\d+ short$/);
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(button.getAttribute('aria-label')).toMatch(/^Show .*, \d+ pieces? short$/);
-    button.click();
-    expect(text.hidden).toBe(false);
-    expect(localStorage.getItem(SHORTFALL_KEY)).toBe('0');
-  });
-
-  it('stays minimized while the shortfall changes, clears and returns', () => {
-    overuse();
-    toggle().click();
-    const before = parseInt(toggle().textContent!, 10);
+    const count = parseInt(badge().textContent!, 10);
+    expect(count).toBeGreaterThan(0);
+    expect(badge().getAttribute('aria-label')).toContain(`${count} pieces short`);
+    expect(badge().title).toBe(badge().getAttribute('aria-label'));
+    const summary = find('[data-issue-group="shortfall"] summary').textContent!;
+    expect(summary).toContain(`(${count} pieces short)`);
     setCollection(setQuantity(app.workspace.collection, 'straight_long', 1));
-    expect(toggle().textContent).toBe(`${before - 1} short`);
-    setCollection(setQuantity(app.workspace.collection, 'straight_long', 12));
-    expect(app.ui.status.childNodes).toHaveLength(0);
-    overuse();
-    expect(toggle().textContent).toBe(`${before} short`);
+    expect(badge().textContent).toBe(`${count - 1} short`);
   });
 
-  it('shows other messages in full while the overuse warning is minimized', async () => {
+  it('opens Inspect and the "Not enough owned" checks when pressed', () => {
     overuse();
-    toggle().click();
-    await wreck();
-    expect(app.ui.status.textContent).toContain('derailed');
-    expect(app.ui.status.querySelector('button')).toBeNull();
-    click('rerail');
-    expect(toggle().textContent).toMatch(/ short$/);
+    click('toggle-right');
+    const panel = find('#inspect-panel');
+    expect(panel.classList.contains('collapsed')).toBe(true);
+    const group = find<HTMLDetailsElement>('[data-issue-group="shortfall"]');
+    expect(group.open).toBe(false);
+    badge().click();
+    runFrames(1);
+    expect(panel.classList.contains('collapsed')).toBe(false);
+    expect(find('[data-action="toggle-right"]').getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+    const opened = find<HTMLDetailsElement>('[data-issue-group="shortfall"]');
+    expect(opened.open).toBe(true);
+    expect(document.activeElement).toBe(opened.querySelector('summary'));
+    // It stays open as the checks redraw.
+    app.drawUi();
+    expect(find<HTMLDetailsElement>('[data-issue-group="shortfall"]').open).toBe(true);
+    // Pressing it again keeps Inspect open.
+    badge().click();
+    runFrames(1);
+    expect(panel.classList.contains('collapsed')).toBe(false);
   });
 });
 

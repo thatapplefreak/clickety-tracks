@@ -1,0 +1,43 @@
+/* Compact "N short" badge at the top right of the table. See src/ui/shortfall.ts. */
+.shortfall-badge {
+  flex: none;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 999px;
+  background: #7f4410;
+  box-shadow: var(--shadow);
+  color: #fff8f0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.shortfall-badge[hidden] {
+  display: none;
+}
+
+.shortfall-badge:hover,
+.shortfall-badge:active {
+  border-color: #fff;
+  background: #6a390d;
+}
+
+.shortfall-badge:not([hidden]) + .status:not(:empty),
+.shortfall-badge:not([hidden]) ~ .wreck-badge {
+  margin-top: 8px;
+}
+
+@media (pointer: coarse) {
+  .shortfall-badge {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+}
+
+@media (forced-colors: active) {
+  .shortfall-badge {
+    border-color: ButtonText;
+  }
+}

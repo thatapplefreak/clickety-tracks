@@ -21,7 +21,8 @@ import {
 } from '../ui/layout-ops';
 import { addTrain, removeTrain, setTrainDirection } from '../train/roster';
 import { focusOrigin, openModal } from '../ui/dialogs';
-import { togglePanel } from '../ui/prefs';
+import { togglePanel, visiblePanels } from '../ui/prefs';
+import { SHOW_SHORTFALL_ACTION, revealShortfallGroup } from '../ui/shortfall';
 import { isNarrow, setStatus } from '../ui/shell';
 import type { PieceCategory } from '../catalog/types';
 import {
@@ -305,6 +306,14 @@ function toggleSidePanel(app: EditorRuntime, side: 'left' | 'right'): void {
   app.scene3d?.resize();
 }
 
+/** The shortfall badge: open Inspect, then open and show "Not enough owned". */
+function showShortfall(app: EditorRuntime): void {
+  if (!visiblePanels(app.prefs, isNarrow()).right) toggleSidePanel(app, 'right');
+  else app.drawUi();
+  // Wait a frame so the panel has its size before scrolling inside it.
+  requestAnimationFrame(() => revealShortfallGroup(app.root, !app.prefs.reducedMotion));
+}
+
 function openCollection(app: EditorRuntime): void {
   openModal(app.ui.collectionDialog);
   app.drawUi();
@@ -371,6 +380,7 @@ const TOOLBAR_ACTIONS: ReadonlyMap<string, ToolbarAction> = new Map<
   ['apply-table', applyTableSize],
   ['toggle-left', (app) => toggleSidePanel(app, 'left')],
   ['toggle-right', (app) => toggleSidePanel(app, 'right')],
+  [SHOW_SHORTFALL_ACTION, showShortfall],
   ['open-collection', openCollection],
   ['close-collection', (app) => app.ui.collectionDialog.close()],
   [

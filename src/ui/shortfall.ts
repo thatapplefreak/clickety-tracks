@@ -2,84 +2,69 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 import { el } from '../editor/dom';
 import type { PaletteRow } from './palette-model';
+import './shortfall.css';
 
-export const SHORTFALL_KEY = 'clickety-tracks.shortfall-minimized';
+/** Action the badge runs: open Inspect and show "Not enough owned" in Checks. */
+export const SHOW_SHORTFALL_ACTION = 'show-shortfall';
 
 /** How many pieces the layout uses beyond what is owned. */
 export function shortfallCount(rows: Pick<PaletteRow, 'used' | 'owned'>[]): number {
   return rows.reduce((sum, row) => sum + Math.max(0, row.used - row.owned), 0);
 }
 
-function loadMinimized(): boolean {
-  try {
-    return localStorage.getItem(SHORTFALL_KEY) === '1';
-  } catch {
-    return false;
-  }
+/** Full wording of the badge, for screen readers and the hover tip. */
+export function shortfallLabel(count: number): string {
+  const pieces = `${count} ${count === 1 ? 'piece' : 'pieces'}`;
+  return `${pieces} short: the layout uses more than you own. Show in Checks`;
 }
 
-function saveMinimized(minimized: boolean): void {
-  try {
-    localStorage.setItem(SHORTFALL_KEY, minimized ? '1' : '0');
-  } catch {
-    // Without storage the choice lasts until the page closes.
-  }
+export interface ShortfallBadge {
+  element: HTMLButtonElement;
+  draw(rows: Pick<PaletteRow, 'used' | 'owned'>[]): void;
 }
 
-/** Returns a function that draws the overuse warning into the status line. */
-export function shortfallWarning(status: HTMLElement): (rows: PaletteRow[]) => void {
-  let minimized = loadMinimized();
-  let count = 0;
-  const text = el('span');
-  // One button for both states, so it keeps the focus when pressed.
-  const toggle = el('button', { type: 'button', 'data-shortfall-toggle': '' });
-
-  // Screen readers announce writes to the status line, so write only what changed.
-  const write = (node: HTMLElement, value: string): void => {
-    if (node.textContent !== value) node.textContent = value;
-  };
-
-  // A list too long for its box scrolls, so the keyboard must be able to reach it.
-  const updateScroll = (): void => {
-    if (text.scrollHeight > text.clientHeight) {
-      text.tabIndex = 0;
-      text.setAttribute('role', 'group');
-      text.setAttribute('aria-label', 'Pieces used beyond what you own');
-    } else {
-      for (const name of ['tabindex', 'role', 'aria-label']) text.removeAttribute(name);
-    }
-  };
-  if (typeof ResizeObserver !== 'undefined')
-    new ResizeObserver(updateScroll).observe(text);
-
-  const drawToggle = (): void => {
-    const pieces = `${count} ${count === 1 ? 'piece' : 'pieces'} short`;
-    text.hidden = minimized;
-    status.toggleAttribute('data-minimized', minimized);
-    write(toggle, minimized ? `${count} short` : '−');
-    toggle.setAttribute('aria-expanded', String(!minimized));
-    toggle.setAttribute(
-      'aria-label',
-      minimized
-        ? `Show the 'using more than you own' warning, ${pieces}`
-        : "Minimize the 'using more than you own' warning",
-    );
-  };
-
-  toggle.addEventListener('click', () => {
-    minimized = !minimized;
-    saveMinimized(minimized);
-    drawToggle();
+/**
+ * A compact "N short" badge for the top right of the table. It is a button,
+ * so a click, a tap, Enter or Space all open the shortages in Checks.
+ */
+export function shortfallBadge(): ShortfallBadge {
+  const element = el('button', {
+    type: 'button',
+    class: 'shortfall-badge',
+    'data-action': SHOW_SHORTFALL_ACTION,
+    'data-shortfall-badge': '',
+    'aria-controls': 'inspect-panel',
+    'aria-label': shortfallLabel(0),
+    hidden: '',
   });
-
-  return (rows) => {
-    count = shortfallCount(rows);
-    const list = rows.map((row) => `${row.piece.shortName} ${row.used}/${row.owned}`);
-    write(text, `Using more than you own: ${list.join(', ')}`);
-    drawToggle();
-    // Any other message replaces these nodes.
-    if (toggle.parentElement !== status) status.replaceChildren(text, toggle);
-    status.dataset.kind = 'overuse';
-    updateScroll();
+  const set = (name: string, value: string): void => {
+    if (element.getAttribute(name) !== value) element.setAttribute(name, value);
   };
+  return {
+    element,
+    draw(rows) {
+      const count = shortfallCount(rows);
+      element.hidden = count === 0;
+      // Keep the last wording while hidden, so the button never lacks a name.
+      if (count === 0) return;
+      const text = `${count} short`;
+      if (element.textContent !== text) element.textContent = text;
+      set('aria-label', shortfallLabel(count));
+      set('title', shortfallLabel(count));
+    },
+  };
+}
+
+/**
+ * Opens the "Not enough owned" group in Checks, scrolls it into view and moves
+ * focus to its heading. Returns false when there is no such group.
+ */
+export function revealShortfallGroup(root: ParentNode, smooth: boolean): boolean {
+  const group = root.querySelector<HTMLDetailsElement>('[data-issue-group="shortfall"]');
+  if (!group) return false;
+  group.open = true;
+  const summary = group.querySelector<HTMLElement>('summary');
+  summary?.focus({ preventScroll: true });
+  group.scrollIntoView?.({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+  return true;
 }

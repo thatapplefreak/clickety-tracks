@@ -106,17 +106,17 @@ test.describe('on a phone', () => {
   test('keeps Done in reach while the hint is hidden', async ({ page, table }) => {
     await table.pause();
     const done = doneButton(page);
-    // None of these are owned, so placing one shows a warning.
+    // None of these are owned, so placing one shows the shortfall badge.
     await page.getByRole('button', { name: 'Half straight, used' }).tap();
     await expect(page.getByText('Placing Half straight.')).toBeHidden();
     await expect(done).toBeInViewport({ ratio: 1 });
 
-    // The warning must not cover Done.
+    // The badge must not cover Done.
     const before = await count(page);
     const at = await table.toScreen(0, 0);
     await page.touchscreen.tap(at.x, at.y);
     await expect.poll(() => count(page)).toBe(before + 1);
-    const warning = page.locator('.status[data-kind="overuse"]');
+    const warning = page.getByRole('button', { name: /^\d+ pieces? short/ });
     await expect(warning).toBeVisible();
     const button = (await done.boundingBox())!;
     expect(button.height).toBeGreaterThanOrEqual(44);
