@@ -3,6 +3,7 @@
 /** Helpers that resolve imported and pasted rows into collection changes. */
 import { expandCatalogSet } from '../../src/catalog/api';
 import { tryGetPieceType } from '../../src/catalog/catalog';
+import { currentTypeId } from '../../src/catalog/geometry';
 import { matchCatalogQuery } from '../../src/catalog/match';
 import { getCatalogProduct } from '../../src/catalog/products';
 import {
@@ -99,7 +100,9 @@ export function resolveImportItem(item: {
     return { ok: true, typeId: product.typeId, product };
   }
   if (item.typeId) {
-    if (!tryGetPieceType(item.typeId)) {
+    // A retired type that has a successor, such as the first T-switches, counts as that.
+    const typeId = currentTypeId(item.typeId);
+    if (!tryGetPieceType(typeId)) {
       return {
         ok: false,
         query: item.typeId,
@@ -107,7 +110,7 @@ export function resolveImportItem(item: {
         candidates: [],
       };
     }
-    return { ok: true, typeId: item.typeId };
+    return { ok: true, typeId };
   }
   const query = item.itemNumber ?? item.query;
   if (!query) {

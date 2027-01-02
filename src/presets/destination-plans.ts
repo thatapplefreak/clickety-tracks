@@ -225,7 +225,7 @@ export const PLANS: Plan[] = [
           ],
           { to: 'start.a' },
         )
-        .lay(['8in', 'two sockets'], { from: 'south.diverge', to: 'north.diverge' }),
+        .lay(['8in', 'two pegs'], { from: 'south.diverge', to: 'north.diverge' }),
     things: [
       ['barn', 215, -141],
       ['water_tower_yellow', 86, 20],
@@ -698,7 +698,7 @@ export const PLANS: Plan[] = [
           from: 'in.diverge',
           to: 'out.diverge',
         })
-        .lay(['3in', 'stone bridge', 'two sockets', '3in'], {
+        .lay(['3in', 'stone bridge', 'two pegs', '3in'], {
           from: 'south.diverge',
           to: 'north.diverge',
         })
@@ -713,7 +713,7 @@ export const PLANS: Plan[] = [
     tunnels: [['tunnel_straight', 566, 66, 90]],
     things: [
       ['airfield', 280, -260],
-      ['barn', 70, -296],
+      ['barn', 90, -296],
       ['station', 176, 261, 180],
       ['barrel_loader', -330, 286, 270],
       ['water_tower_yellow', -410, -300],

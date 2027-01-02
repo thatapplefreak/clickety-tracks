@@ -15,12 +15,12 @@ import {
   parseWorkspace,
   replaceActiveLayout,
 } from '../layout/document';
-import { isClosedLoop } from '../layout/graph';
+import { isClosedLoop, nextAlternateState } from '../layout/graph';
 import { duplicateTrack } from '../layout/duplicate';
 import { newId } from '../layout/ids';
 import { syncAllAttachedObjects } from '../layout/objects';
 import { makePlacedPiece } from '../layout/piece';
-import { geometryOf, isYSwitch } from '../catalog/geometry';
+import { OLD_T_SWITCHES, geometryOf, isTSwitch, isYSwitch } from '../catalog/geometry';
 import { worldConnector } from '../geometry/pose';
 import { applySnap, findSnap, poseToMate, sinksBelowTable } from '../layout/snap';
 import type { Layout, PlacedPiece, WorkspaceDocument } from '../layout/types';
@@ -46,6 +46,15 @@ function settle(layout: Layout, pieces: PlacedPiece[], pieceId: string): Layout 
   );
 }
 
+/** Throws unless this is a piece type that new track can use. */
+function checkType(typeId: string): void {
+  if (!tryGetPieceType(typeId)) throw new CommandError(`Unknown piece type ${typeId}`);
+  // Saved layouts with these load as the T-switch, so they are not laid or counted.
+  if (OLD_T_SWITCHES.includes(typeId)) {
+    throw new CommandError(`Piece type ${typeId} is retired; use switch_t`);
+  }
+}
+
 export function createEmptyWorkspace(): WorkspaceDocument {
   return createWorkspace(emptyLayout());
 }
@@ -59,7 +68,7 @@ export function placePiece(
   flipped = false,
   z = 0,
 ): WorkspaceDocument {
-  if (!tryGetPieceType(typeId)) throw new CommandError(`Unknown piece type ${typeId}`);
+  checkType(typeId);
   const layout = activeLayout(doc);
   const piece = makePlacedPiece(typeId, { x, y, z, rotation, flipped });
   const snap = findSnap(piece, layout.pieces, layout.connections);
@@ -75,6 +84,7 @@ export function attachPiece(
   movingConnectorId: string,
   flipped = false,
 ): WorkspaceDocument {
+  checkType(typeId);
   const layout = activeLayout(doc);
   const target = layout.pieces.find((piece) => piece.id === targetPieceId);
   if (!target) throw new CommandError('Target piece not found');
@@ -237,9 +247,11 @@ export function setSwitch(
   const layout = activeLayout(doc);
   const piece = layout.pieces.find((item) => item.id === pieceId);
   if (!piece?.geometry.switchable) throw new CommandError('Piece is not a switch');
-  const allowed = isYSwitch(piece.typeId)
-    ? state === 'left' || state === 'right'
-    : state === 'main' || state === 'diverge';
+  const allowed = isTSwitch(piece.typeId)
+    ? state === 'main' || state === 'left' || state === 'right'
+    : isYSwitch(piece.typeId)
+      ? state === 'left' || state === 'right'
+      : state === 'main' || state === 'diverge';
   if (!allowed) {
     throw new CommandError(`Switch ${pieceId} cannot use state ${state}`);
   }
@@ -250,13 +262,7 @@ export function toggleSwitch(doc: WorkspaceDocument, pieceId: string): Workspace
   const layout = activeLayout(doc);
   const piece = layout.pieces.find((item) => item.id === pieceId);
   if (!piece?.geometry.switchable) throw new CommandError('Piece is not a switch');
-  const next = isYSwitch(piece.typeId)
-    ? piece.switchState === 'right'
-      ? 'left'
-      : 'right'
-    : piece.switchState === 'diverge'
-      ? 'main'
-      : 'diverge';
+  const next = nextAlternateState(piece);
   return updatePiece(doc, pieceId, { switchState: next });
 }
 
@@ -292,7 +298,7 @@ export function setCollectionQuantity(
   typeId: string,
   quantity: number,
 ): WorkspaceDocument {
-  if (!tryGetPieceType(typeId)) throw new CommandError(`Unknown piece type ${typeId}`);
+  checkType(typeId);
   return {
     ...doc,
     revision: doc.revision + 1,
@@ -304,9 +310,7 @@ export function upsertCollectionProduct(
   doc: WorkspaceDocument,
   product: WorkspaceDocument['collection']['products'][number],
 ): WorkspaceDocument {
-  if (!tryGetPieceType(product.typeId)) {
-    throw new CommandError(`Unknown piece type ${product.typeId}`);
-  }
+  checkType(product.typeId);
   return {
     ...doc,
     revision: doc.revision + 1,
@@ -338,9 +342,7 @@ export function setCollectionBulk(
     if (item.productId)
       collection = setProductQuantity(collection, item.productId, item.quantity);
     else if (item.typeId) {
-      if (!tryGetPieceType(item.typeId)) {
-        throw new CommandError(`Unknown piece type ${item.typeId}`);
-      }
+      checkType(item.typeId);
       collection = setQuantity(collection, item.typeId, item.quantity);
     } else throw new CommandError('Each item needs typeId or productId');
   }

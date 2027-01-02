@@ -8,7 +8,7 @@ import { localPoint, toLocalPoint } from '../geometry/pose';
 import type { Vec2 } from '../geometry/vec';
 import type { PieceGeometry, PlacedPiece } from '../layout/types';
 
-export const CATALOG_REVISION = '40mm-wooden-2027-01-g';
+export const CATALOG_REVISION = '40mm-wooden-2027-01-h';
 
 export function snapshotGeometry(type: PieceType): PieceGeometry {
   const geometry: PieceGeometry = {
@@ -145,4 +145,17 @@ export function isDeadEnd(piece: PlacedPiece, connectorId: string): boolean {
 /** True for a Y switch, whose states are left and right instead of main and diverge. */
 export function isYSwitch(typeId: string): boolean {
   return typeId === 'switch_y' || typeId === 'switch_y_sockets';
+}
+
+/** True for the T-switch, whose states name which two of its three ends are joined. */
+export function isTSwitch(typeId: string): boolean {
+  return typeId === 'switch_t';
+}
+
+/** The first T-switches, which loading turns into `switch_t`. */
+export const OLD_T_SWITCHES: readonly string[] = ['switch_t_left', 'switch_t_right'];
+
+/** The type to use now for a piece type id, which differs only for retired ones. */
+export function currentTypeId(typeId: string): string {
+  return OLD_T_SWITCHES.includes(typeId) ? 'switch_t' : typeId;
 }

@@ -53,6 +53,7 @@ import {
 } from './factories/straight-curve';
 import {
   makeCurvedSwitch,
+  makeOldTSwitch,
   makeTSwitch,
   makeYSwitch,
   LARGE_SWITCH,
@@ -240,8 +241,10 @@ export function buildPieceTypes(): PieceType[] {
     }),
     makeYSwitch(),
     ...makeSocketSwitches(),
-    makeTSwitch('left'),
-    makeTSwitch('right'),
+    makeTSwitch(),
+    // Saved layouts may still hold the first T-switches. Loading turns them into `switch_t`.
+    makeOldTSwitch('left'),
+    makeOldTSwitch('right'),
     makeCrossing('crossing', '4-way crossing (108 mm)', 'Crossing', CROSSING_ARM_MM),
     makeCrossing(
       'crossing_116',
