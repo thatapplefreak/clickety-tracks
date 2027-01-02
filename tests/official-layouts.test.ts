@@ -13,6 +13,7 @@ import {
 } from '../src/suggest';
 import { usedCounts } from '../src/suggest/inventory';
 import { createIdFactory } from '../src/suggest/rng';
+import { createTrainsOnLayout } from '../src/train/follower';
 import { ENGINE, CAR, Table, trainAt } from './train-layouts';
 
 const TABLE = { widthMm: 1200, depthMm: 900 };
@@ -100,9 +101,10 @@ describe('official set layouts', () => {
   it.each(loops)('runs a train around $id, run $index', ({ entry, run, start }) => {
     const layout = build(entry);
     const track = layout.pieces.slice(start, start + run.steps.length);
-    // Point a switch along the loop.
+    // Point a switch along the loop, and hold it there to follow one way round.
     const first = layout.pieces[0]!;
     if (run.from === 'diverge') first.switchState = 'diverge';
+    first.switchMode = 'manual';
     const table = new Table(layout, [
       trainAt('t', track[2]!.id, 20, { cars: [ENGINE, CAR] }),
     ]);
@@ -165,6 +167,75 @@ describe('official set layouts', () => {
       expect(passes.filter((id) => id === fork.id).length).toBeGreaterThan(1);
       // No open end: the train never goes down the siding or misses the other switch.
       expect(table.train('t').motion).toBe('running');
+    },
+  );
+
+  const alternating = ['official-edward-great', 'official-60th-anniversary'];
+
+  /** The official layout suggested to someone who owns the set it comes from. */
+  function suggested(entry: Official): Layout {
+    const result = suggest(setPieces(entry.setIds[0]!), {
+      seed: 1,
+      table: TABLE,
+      timeBudgetMs: 800,
+      maxResults: 6,
+    });
+    const found = [...result.layouts, ...result.setLayouts].find(
+      (item) => item.templateId === entry.id,
+    );
+    expect(found, entry.id).toBeTruthy();
+    return found!.layout;
+  }
+
+  it('marks only the layouts whose first switch splits the loop to alternate', () => {
+    const marked = OFFICIAL_LAYOUTS.filter((entry) => entry.alternateFirst);
+    expect(marked.map((entry) => entry.id)).toEqual(alternating);
+  });
+
+  it.each(OFFICIAL_LAYOUTS.filter((entry) => entry.alternateFirst))(
+    'suggests $id with trains taking both ways round in turn',
+    (entry) => {
+      const layout = suggested(entry);
+      const fork = layout.pieces[0]!;
+      expect(fork.switchMode).toBe('alternate');
+      expect(layout.safeRunning).toBe(true);
+      expect(layout.trains).toHaveLength(2);
+      // The first piece past the switch on each way round.
+      const ways = (['main', 'diverge'] as const).map((exit) => {
+        const joint = layout.connections.find(
+          (item) =>
+            (item.aPieceId === fork.id && item.aConnectorId === exit) ||
+            (item.bPieceId === fork.id && item.bConnectorId === exit),
+        )!;
+        return joint.aPieceId === fork.id ? joint.bPieceId : joint.aPieceId;
+      });
+      const table = new Table(layout, createTrainsOnLayout(layout));
+      const last = new Map(table.trains.map((train) => [train.id, train.pieceId]));
+      const taken = new Set<string>();
+      table.run(120, () => {
+        for (const train of table.trains) {
+          if (last.get(train.id) === fork.id && train.pieceId !== fork.id) {
+            taken.add(train.pieceId);
+          }
+          last.set(train.id, train.pieceId);
+        }
+      });
+      expect(table.events).toEqual([]);
+      for (const train of table.trains) expect(train.motion).toBe('running');
+      // Trains leave the switch by both ways round, taking turns.
+      for (const way of ways) expect(taken).toContain(way);
+    },
+  );
+
+  it.each(OFFICIAL_LAYOUTS.filter((entry) => !entry.alternateFirst))(
+    'suggests $id with its switches left as they are',
+    (entry) => {
+      const layout = suggested(entry);
+      for (const piece of layout.pieces) expect(piece.switchMode).toBeUndefined();
+      expect(layout.safeRunning).toBeUndefined();
+      expect(layout.trains.map((train) => train.direction)).toEqual(
+        build(entry).trains.map((train) => train.direction),
+      );
     },
   );
 
